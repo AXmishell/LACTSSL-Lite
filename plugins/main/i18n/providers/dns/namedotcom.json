@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.namedotcom.desc": "Manage DNS records through the Name.com's DNS service API.",
+    "meta.dns.namedotcom.label": "Name.com's DNS service"
+  },
+  "ja-JP": {
+    "meta.dns.namedotcom.desc": "Name.com の DNS サービス API を使用して DNS レコードを管理します。",
+    "meta.dns.namedotcom.label": "Name.com DNS サービス"
+  },
+  "ru-RU": {
+    "meta.dns.namedotcom.desc": "Управление DNS-записями через API сервиса DNS Name.com.",
+    "meta.dns.namedotcom.label": "DNS-сервис Name.com"
+  },
+  "zh-CN": {
+    "meta.dns.namedotcom.desc": "通过 Name.com's DNS service 接口管理 DNS 记录。",
+    "meta.dns.namedotcom.label": "Name.com's DNS service"
+  },
+  "zh-TW": {
+    "meta.dns.namedotcom.desc": "透過 Name.com DNS 服務 API 管理 DNS 記錄。",
+    "meta.dns.namedotcom.label": "Name.com DNS 服務"
+  }
+}

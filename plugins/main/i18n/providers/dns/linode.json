@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode"
+  },
+  "ja-JP": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode"
+  },
+  "ru-RU": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode"
+  },
+  "zh-CN": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode"
+  },
+  "zh-TW": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.volcengine_dcdn.desc": "Upload a certificate and bind Volcengine DCDN domains",
+    "meta.deploy.volcengine_dcdn.label": "Volcengine DCDN"
+  },
+  "ja-JP": {
+    "meta.deploy.volcengine_dcdn.desc": "証明書をアップロードし、Volcengine DCDN のドメインを紐付けます",
+    "meta.deploy.volcengine_dcdn.label": "Volcengine DCDN"
+  },
+  "ru-RU": {
+    "meta.deploy.volcengine_dcdn.desc": "Загрузите сертификат и привяжите домены Volcengine DCDN",
+    "meta.deploy.volcengine_dcdn.label": "Volcengine DCDN"
+  },
+  "zh-CN": {
+    "meta.deploy.volcengine_dcdn.desc": "上传证书并绑定火山引擎 DCDN 域名",
+    "meta.deploy.volcengine_dcdn.label": "火山引擎 DCDN"
+  },
+  "zh-TW": {
+    "meta.deploy.volcengine_dcdn.desc": "上傳憑證並綁定火山引擎 DCDN 網域",
+    "meta.deploy.volcengine_dcdn.label": "Volcengine DCDN"
+  }
+}

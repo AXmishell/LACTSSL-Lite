@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.exoscale.desc": "Manage DNS records through the Exoscale DNS API.",
+    "meta.dns.exoscale.label": "Exoscale DNS"
+  },
+  "ja-JP": {
+    "meta.dns.exoscale.desc": "Exoscale DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.exoscale.label": "Exoscale DNS"
+  },
+  "ru-RU": {
+    "meta.dns.exoscale.desc": "Управление DNS-записями через API Exoscale DNS.",
+    "meta.dns.exoscale.label": "Exoscale DNS"
+  },
+  "zh-CN": {
+    "meta.dns.exoscale.desc": "通过 Exoscale DNS 接口管理 DNS 记录。",
+    "meta.dns.exoscale.label": "Exoscale DNS"
+  },
+  "zh-TW": {
+    "meta.dns.exoscale.desc": "透過 Exoscale DNS API 管理 DNS 記錄。",
+    "meta.dns.exoscale.label": "Exoscale DNS"
+  }
+}

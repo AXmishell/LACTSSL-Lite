@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.oraclecloud.desc": "Manage DNS records through the Oracle Cloud DNS API.",
+    "meta.dns.oraclecloud.label": "Oracle Cloud DNS"
+  },
+  "ja-JP": {
+    "meta.dns.oraclecloud.desc": "Oracle Cloud DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.oraclecloud.label": "Oracle Cloud DNS"
+  },
+  "ru-RU": {
+    "meta.dns.oraclecloud.desc": "Управление DNS-записями через DNS API Oracle Cloud.",
+    "meta.dns.oraclecloud.label": "Oracle Cloud DNS"
+  },
+  "zh-CN": {
+    "meta.dns.oraclecloud.desc": "通过 Oracle Cloud DNS 接口管理 DNS 记录。",
+    "meta.dns.oraclecloud.label": "Oracle Cloud DNS"
+  },
+  "zh-TW": {
+    "meta.dns.oraclecloud.desc": "透過 Oracle Cloud DNS API 管理 DNS 記錄。",
+    "meta.dns.oraclecloud.label": "Oracle Cloud DNS"
+  }
+}

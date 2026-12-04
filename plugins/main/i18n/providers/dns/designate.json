@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.designate.desc": "Manage DNS records through the Designate DNSaaS for OpenStack API.",
+    "meta.dns.designate.label": "Designate DNSaaS for OpenStack"
+  },
+  "ja-JP": {
+    "meta.dns.designate.desc": "Designate DNSaaS for OpenStack API を使用して DNS レコードを管理します。",
+    "meta.dns.designate.label": "Designate DNSaaS for OpenStack"
+  },
+  "ru-RU": {
+    "meta.dns.designate.desc": "Управление DNS-записями через API Designate DNSaaS for OpenStack.",
+    "meta.dns.designate.label": "Designate DNSaaS for OpenStack"
+  },
+  "zh-CN": {
+    "meta.dns.designate.desc": "通过 Designate DNSaaS for OpenStack 接口管理 DNS 记录。",
+    "meta.dns.designate.label": "Designate DNSaaS for OpenStack"
+  },
+  "zh-TW": {
+    "meta.dns.designate.desc": "透過 Designate DNSaaS for OpenStack API 管理 DNS 記錄。",
+    "meta.dns.designate.label": "Designate DNSaaS for OpenStack"
+  }
+}

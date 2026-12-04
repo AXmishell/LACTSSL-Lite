@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.versio.desc": "Manage DNS records through the Versio DNS API.",
+    "meta.dns.versio.label": "Versio DNS"
+  },
+  "ja-JP": {
+    "meta.dns.versio.desc": "Versio DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.versio.label": "Versio DNS"
+  },
+  "ru-RU": {
+    "meta.dns.versio.desc": "Управление DNS-записями через API Versio DNS.",
+    "meta.dns.versio.label": "Versio DNS"
+  },
+  "zh-CN": {
+    "meta.dns.versio.desc": "通过 Versio DNS 接口管理 DNS 记录。",
+    "meta.dns.versio.label": "Versio DNS"
+  },
+  "zh-TW": {
+    "meta.dns.versio.desc": "透過 Versio DNS API 管理 DNS 記錄。",
+    "meta.dns.versio.label": "Versio DNS"
+  }
+}

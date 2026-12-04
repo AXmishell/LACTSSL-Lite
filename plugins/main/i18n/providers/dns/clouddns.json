@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.clouddns.desc": "Manage DNS records through the CloudDNS API API.",
+    "meta.dns.clouddns.label": "CloudDNS API"
+  },
+  "ja-JP": {
+    "meta.dns.clouddns.desc": "CloudDNS API を使用して DNS レコードを管理します。",
+    "meta.dns.clouddns.label": "CloudDNS API"
+  },
+  "ru-RU": {
+    "meta.dns.clouddns.desc": "Управление записями DNS через API CloudDNS.",
+    "meta.dns.clouddns.label": "CloudDNS API"
+  },
+  "zh-CN": {
+    "meta.dns.clouddns.desc": "通过 CloudDNS API 接口管理 DNS 记录。",
+    "meta.dns.clouddns.label": "CloudDNS API"
+  },
+  "zh-TW": {
+    "meta.dns.clouddns.desc": "透過 CloudDNS API 介面管理 DNS 記錄。",
+    "meta.dns.clouddns.label": "CloudDNS API"
+  }
+}

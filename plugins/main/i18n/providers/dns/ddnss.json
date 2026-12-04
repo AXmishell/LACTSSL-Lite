@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.ddnss.desc": "Manage DNS records through the DDNSS API.",
+    "meta.dns.ddnss.label": "DDNSS"
+  },
+  "ja-JP": {
+    "meta.dns.ddnss.desc": "DDNSS API を使用して DNS レコードを管理します。",
+    "meta.dns.ddnss.label": "DDNSS"
+  },
+  "ru-RU": {
+    "meta.dns.ddnss.desc": "Управление DNS-записями через API DDNSS.",
+    "meta.dns.ddnss.label": "DDNSS"
+  },
+  "zh-CN": {
+    "meta.dns.ddnss.desc": "通过 DDNSS 接口管理 DNS 记录。",
+    "meta.dns.ddnss.label": "DDNSS"
+  },
+  "zh-TW": {
+    "meta.dns.ddnss.desc": "透過 DDNSS API 管理 DNS 記錄。",
+    "meta.dns.ddnss.label": "DDNSS"
+  }
+}

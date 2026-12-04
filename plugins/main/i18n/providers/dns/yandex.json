@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.yandex.desc": "Manage DNS records through the Yandex PDD API.",
+    "meta.dns.yandex.label": "Yandex PDD"
+  },
+  "ja-JP": {
+    "meta.dns.yandex.desc": "Yandex PDD API を使用して DNS レコードを管理します。",
+    "meta.dns.yandex.label": "Yandex PDD"
+  },
+  "ru-RU": {
+    "meta.dns.yandex.desc": "Управление DNS-записями через API Yandex PDD.",
+    "meta.dns.yandex.label": "Yandex PDD"
+  },
+  "zh-CN": {
+    "meta.dns.yandex.desc": "通过 Yandex PDD 接口管理 DNS 记录。",
+    "meta.dns.yandex.label": "Yandex PDD"
+  },
+  "zh-TW": {
+    "meta.dns.yandex.desc": "透過 Yandex PDD API 管理 DNS 記錄。",
+    "meta.dns.yandex.label": "Yandex PDD"
+  }
+}

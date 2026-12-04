@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.timewebcloud.desc": "Manage DNS records through the Timeweb Cloud API.",
+    "meta.dns.timewebcloud.label": "Timeweb Cloud"
+  },
+  "ja-JP": {
+    "meta.dns.timewebcloud.desc": "Timeweb Cloud API を使用して DNS レコードを管理します。",
+    "meta.dns.timewebcloud.label": "Timeweb Cloud"
+  },
+  "ru-RU": {
+    "meta.dns.timewebcloud.desc": "Управление DNS-записями через API Timeweb Cloud.",
+    "meta.dns.timewebcloud.label": "Timeweb Cloud"
+  },
+  "zh-CN": {
+    "meta.dns.timewebcloud.desc": "通过 Timeweb Cloud 接口管理 DNS 记录。",
+    "meta.dns.timewebcloud.label": "Timeweb Cloud"
+  },
+  "zh-TW": {
+    "meta.dns.timewebcloud.desc": "透過 Timeweb Cloud API 管理 DNS 記錄。",
+    "meta.dns.timewebcloud.label": "Timeweb Cloud"
+  }
+}

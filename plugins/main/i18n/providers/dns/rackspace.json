@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.rackspace.desc": "Manage DNS records through the Rackspace DNS API.",
+    "meta.dns.rackspace.label": "Rackspace DNS"
+  },
+  "ja-JP": {
+    "meta.dns.rackspace.desc": "Rackspace DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.rackspace.label": "Rackspace DNS"
+  },
+  "ru-RU": {
+    "meta.dns.rackspace.desc": "Управление DNS-записями через DNS API Rackspace.",
+    "meta.dns.rackspace.label": "Rackspace DNS"
+  },
+  "zh-CN": {
+    "meta.dns.rackspace.desc": "通过 Rackspace DNS 接口管理 DNS 记录。",
+    "meta.dns.rackspace.label": "Rackspace DNS"
+  },
+  "zh-TW": {
+    "meta.dns.rackspace.desc": "透過 Rackspace DNS API 管理 DNS 記錄。",
+    "meta.dns.rackspace.label": "Rackspace DNS"
+  }
+}

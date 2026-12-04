@@ -1,0 +1,79 @@
+# 版本控制与 CI：镜像构建不需要
+.git
+.github
+.gitignore
+.dockerignore
+
+# 本地运行时数据与配置（由容器卷提供）
+data
+config
+config.yaml
+.env
+.env.*
+
+# 本地构建产物、测试与日志
+bin
+lactssl
+lactssl-*
+server
+# 构建产物不进入上下文：镜像内会从源码重新构建前端与二进制。
+dist
+out
+stage
+.release-work
+site
+coverage.out
+coverage.html
+coverage.txt
+*.coverprofile
+*.prof
+*.test
+*.exe
+*.sarif
+**/*.log
+**/*.pid
+**/*.tmp
+**/*.bak
+**/*.orig
+**/*.rej
+
+# 本地安全扫描工具（security.yml 会把 govulncheck/gosec 装到 .bin/）
+.bin
+
+# 插件构建产物
+plugins/tools/plugin/bin
+plugins/tools/plugin/dist
+plugins/tools/plugin/out
+plugins/tools/plugin/index.json*
+
+# 前端依赖与本地构建结果（镜像内重新构建）
+node_modules
+web/node_modules
+web/dist
+web/coverage
+web/.vite
+web/.cache
+internal/webui/dist
+internal/i18n/dist
+
+# 文档、工具与本地开发环境：镜像构建不需要
+docs-internal
+.cache
+.venv
+__pycache__
+**/*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+docker-compose*.yml
+README.md
+
+# 本地 go workspace（如临时启用）
+go.work
+go.work.sum
+
+# 编辑器 / 系统
+.idea
+.vscode
+.DS_Store
+Thumbs.db

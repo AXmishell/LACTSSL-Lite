@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.selectelv2.desc": "Manage DNS records through the Selectel Domains APIv2 API.",
+    "meta.dns.selectelv2.label": "Selectel Domains APIv2"
+  },
+  "ja-JP": {
+    "meta.dns.selectelv2.desc": "Selectel Domains APIv2 を使用して DNS レコードを管理します。",
+    "meta.dns.selectelv2.label": "Selectel Domains APIv2"
+  },
+  "ru-RU": {
+    "meta.dns.selectelv2.desc": "Управление DNS-записями через API Selectel Domains v2.",
+    "meta.dns.selectelv2.label": "Selectel Domains APIv2"
+  },
+  "zh-CN": {
+    "meta.dns.selectelv2.desc": "通过 Selectel Domains APIv2 接口管理 DNS 记录。",
+    "meta.dns.selectelv2.label": "Selectel Domains APIv2"
+  },
+  "zh-TW": {
+    "meta.dns.selectelv2.desc": "透過 Selectel Domains APIv2 管理 DNS 記錄。",
+    "meta.dns.selectelv2.label": "Selectel Domains APIv2"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.keyhelp.desc": "Manage DNS records through the KeyHelp API.",
+    "meta.dns.keyhelp.label": "KeyHelp"
+  },
+  "ja-JP": {
+    "meta.dns.keyhelp.desc": "KeyHelp API を使用して DNS レコードを管理します。",
+    "meta.dns.keyhelp.label": "KeyHelp"
+  },
+  "ru-RU": {
+    "meta.dns.keyhelp.desc": "Управление записями DNS через API KeyHelp.",
+    "meta.dns.keyhelp.label": "KeyHelp"
+  },
+  "zh-CN": {
+    "meta.dns.keyhelp.desc": "通过 KeyHelp 接口管理 DNS 记录。",
+    "meta.dns.keyhelp.label": "KeyHelp"
+  },
+  "zh-TW": {
+    "meta.dns.keyhelp.desc": "透過 KeyHelp API 管理 DNS 記錄。",
+    "meta.dns.keyhelp.label": "KeyHelp"
+  }
+}

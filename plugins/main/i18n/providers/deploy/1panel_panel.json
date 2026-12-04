@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.1panel_panel.desc": "Replace the SSL certificate used by the 1Panel panel itself",
+    "meta.deploy.1panel_panel.label": "1Panel Panel"
+  },
+  "ja-JP": {
+    "meta.deploy.1panel_panel.desc": "1Panel パネル自身が使用する SSL 証明書を置き換えます",
+    "meta.deploy.1panel_panel.label": "1Panel パネル"
+  },
+  "ru-RU": {
+    "meta.deploy.1panel_panel.desc": "Заменяет SSL-сертификат, используемый самой панелью 1Panel.",
+    "meta.deploy.1panel_panel.label": "Панель 1Panel"
+  },
+  "zh-CN": {
+    "meta.deploy.1panel_panel.desc": "替换 1Panel 面板自身的 SSL 证书",
+    "meta.deploy.1panel_panel.label": "1Panel 面板"
+  },
+  "zh-TW": {
+    "meta.deploy.1panel_panel.desc": "取代 1Panel 面板本身的 SSL 憑證",
+    "meta.deploy.1panel_panel.label": "1Panel 面板"
+  }
+}

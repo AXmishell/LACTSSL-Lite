@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.ns1.desc": "Manage DNS records through the NS1 DNS API.",
+    "meta.dns.ns1.label": "NS1 DNS"
+  },
+  "ja-JP": {
+    "meta.dns.ns1.desc": "NS1 DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.ns1.label": "NS1 DNS"
+  },
+  "ru-RU": {
+    "meta.dns.ns1.desc": "Управление DNS-записями через DNS API NS1.",
+    "meta.dns.ns1.label": "NS1 DNS"
+  },
+  "zh-CN": {
+    "meta.dns.ns1.desc": "通过 NS1 DNS 接口管理 DNS 记录。",
+    "meta.dns.ns1.label": "NS1 DNS"
+  },
+  "zh-TW": {
+    "meta.dns.ns1.desc": "透過 NS1 DNS API 管理 DNS 記錄。",
+    "meta.dns.ns1.label": "NS1 DNS"
+  }
+}

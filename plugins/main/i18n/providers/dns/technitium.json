@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.technitium.desc": "Manage DNS records through the Technitium API.",
+    "meta.dns.technitium.label": "Technitium"
+  },
+  "ja-JP": {
+    "meta.dns.technitium.desc": "Technitium API を使用して DNS レコードを管理します。",
+    "meta.dns.technitium.label": "Technitium"
+  },
+  "ru-RU": {
+    "meta.dns.technitium.desc": "Управление DNS-записями через API Technitium.",
+    "meta.dns.technitium.label": "Technitium"
+  },
+  "zh-CN": {
+    "meta.dns.technitium.desc": "通过 Technitium 接口管理 DNS 记录。",
+    "meta.dns.technitium.label": "Technitium"
+  },
+  "zh-TW": {
+    "meta.dns.technitium.desc": "透過 Technitium API 管理 DNS 記錄。",
+    "meta.dns.technitium.label": "Technitium"
+  }
+}

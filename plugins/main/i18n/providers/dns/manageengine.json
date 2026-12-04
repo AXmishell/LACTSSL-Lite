@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.manageengine.desc": "Manage DNS records through the ManageEngine CloudDNS API.",
+    "meta.dns.manageengine.label": "ManageEngine CloudDNS"
+  },
+  "ja-JP": {
+    "meta.dns.manageengine.desc": "ManageEngine CloudDNS API を使用して DNS レコードを管理します。",
+    "meta.dns.manageengine.label": "ManageEngine CloudDNS"
+  },
+  "ru-RU": {
+    "meta.dns.manageengine.desc": "Управление записями DNS через API ManageEngine CloudDNS.",
+    "meta.dns.manageengine.label": "ManageEngine CloudDNS"
+  },
+  "zh-CN": {
+    "meta.dns.manageengine.desc": "通过 ManageEngine CloudDNS 接口管理 DNS 记录。",
+    "meta.dns.manageengine.label": "ManageEngine CloudDNS"
+  },
+  "zh-TW": {
+    "meta.dns.manageengine.desc": "透過 ManageEngine CloudDNS API 管理 DNS 記錄。",
+    "meta.dns.manageengine.label": "ManageEngine CloudDNS"
+  }
+}

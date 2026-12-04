@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.limacity.desc": "Manage DNS records through the Lima-City DNS API.",
+    "meta.dns.limacity.label": "Lima-City DNS"
+  },
+  "ja-JP": {
+    "meta.dns.limacity.desc": "Lima-City DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.limacity.label": "Lima-City DNS"
+  },
+  "ru-RU": {
+    "meta.dns.limacity.desc": "Управление записями DNS через API Lima-City DNS.",
+    "meta.dns.limacity.label": "Lima-City DNS"
+  },
+  "zh-CN": {
+    "meta.dns.limacity.desc": "通过 Lima-City DNS 接口管理 DNS 记录。",
+    "meta.dns.limacity.label": "Lima-City DNS"
+  },
+  "zh-TW": {
+    "meta.dns.limacity.desc": "透過 Lima-City DNS API 管理 DNS 記錄。",
+    "meta.dns.limacity.label": "Lima-City DNS"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.netnod.desc": "Manage DNS records through the Netnod API.",
+    "meta.dns.netnod.label": "Netnod"
+  },
+  "ja-JP": {
+    "meta.dns.netnod.desc": "Netnod API を使用して DNS レコードを管理します。",
+    "meta.dns.netnod.label": "Netnod"
+  },
+  "ru-RU": {
+    "meta.dns.netnod.desc": "Управление DNS-записями через API Netnod.",
+    "meta.dns.netnod.label": "Netnod"
+  },
+  "zh-CN": {
+    "meta.dns.netnod.desc": "通过 Netnod 接口管理 DNS 记录。",
+    "meta.dns.netnod.label": "Netnod"
+  },
+  "zh-TW": {
+    "meta.dns.netnod.desc": "透過 Netnod API 管理 DNS 記錄。",
+    "meta.dns.netnod.label": "Netnod"
+  }
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="178" height="192" viewBox="0 0 178 192" role="img">
+  <title>Baota</title>
+  <defs>
+    <path id="baota-mark" d="M86.5 1.5 91.5 2.5C92.7 5 93 9 94.5 17L154 35C160 33.5 162.5 31.5 163.5 30.5L168 31 156 45H152L89 26 26 45H22L10 31 14.5 30.5C15.5 31.5 18 33.5 24 35L83.5 17C85 9 85.3 5 86.5 1.5ZM86 31C87 30 91 30 92 31 92.5 34 93.5 37 95 40L159 58C165 57.5 168 56 170 54.5L175 54 166 69H162L89 48 16 69H12L3 54 8 54.5C10 56 13 57.5 19 58L83 40C84.5 37 85.5 34 86 31ZM87 60 91 60 102 63 102 76 111.5 76 111.5 68 115 67 127 71 127 83 136 83 136 76 138 75 152 79 152 147C147 163 120 186 89 190 58 186 31 163 26 147L26 79 40 75 42 76 42 83 51 83 51 71 63 67 67 68 67 76 76 76 76 63Z"/>
+    <clipPath id="baota-left"><rect width="89" height="192"/></clipPath>
+    <clipPath id="baota-right"><rect x="89" width="89" height="192"/></clipPath>
+  </defs>
+  <use href="#baota-mark" xlink:href="#baota-mark" clip-path="url(#baota-left)" fill="#18852D"/>
+  <use href="#baota-mark" xlink:href="#baota-mark" clip-path="url(#baota-right)" fill="#20A53A"/>
+</svg>

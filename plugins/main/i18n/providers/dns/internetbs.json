@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.internetbs.desc": "Manage DNS records through the internet.bs API.",
+    "meta.dns.internetbs.label": "internet.bs"
+  },
+  "ja-JP": {
+    "meta.dns.internetbs.desc": "internet.bs API を使用して DNS レコードを管理します。",
+    "meta.dns.internetbs.label": "internet.bs"
+  },
+  "ru-RU": {
+    "meta.dns.internetbs.desc": "Управление записями DNS через API internet.bs.",
+    "meta.dns.internetbs.label": "internet.bs"
+  },
+  "zh-CN": {
+    "meta.dns.internetbs.desc": "通过 internet.bs 接口管理 DNS 记录。",
+    "meta.dns.internetbs.label": "internet.bs"
+  },
+  "zh-TW": {
+    "meta.dns.internetbs.desc": "透過 internet.bs API 管理 DNS 記錄。",
+    "meta.dns.internetbs.label": "internet.bs"
+  }
+}

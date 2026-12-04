@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.excedo.desc": "Manage DNS records through the Excedo API.",
+    "meta.dns.excedo.label": "Excedo"
+  },
+  "ja-JP": {
+    "meta.dns.excedo.desc": "Excedo API を使用して DNS レコードを管理します。",
+    "meta.dns.excedo.label": "Excedo"
+  },
+  "ru-RU": {
+    "meta.dns.excedo.desc": "Управление DNS-записями через API Excedo.",
+    "meta.dns.excedo.label": "Excedo"
+  },
+  "zh-CN": {
+    "meta.dns.excedo.desc": "通过 Excedo 接口管理 DNS 记录。",
+    "meta.dns.excedo.label": "Excedo"
+  },
+  "zh-TW": {
+    "meta.dns.excedo.desc": "透過 Excedo API 管理 DNS 記錄。",
+    "meta.dns.excedo.label": "Excedo"
+  }
+}

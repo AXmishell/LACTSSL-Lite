@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.baota_docker.desc": "Deploy an SSL certificate to a Baota Docker website",
+    "meta.deploy.baota_docker.label": "Baota Docker Website"
+  },
+  "ja-JP": {
+    "meta.deploy.baota_docker.desc": "BaoTa パネル API を使用して Docker サイトに SSL 証明書をデプロイします",
+    "meta.deploy.baota_docker.label": "Baota Docker サイト"
+  },
+  "ru-RU": {
+    "meta.deploy.baota_docker.desc": "Развёртывает SSL-сертификат на сайте Docker в панели Baota.",
+    "meta.deploy.baota_docker.label": "Сайт Docker в Baota"
+  },
+  "zh-CN": {
+    "meta.deploy.baota_docker.desc": "通过宝塔面板 API 为 Docker 网站部署 SSL 证书",
+    "meta.deploy.baota_docker.label": "宝塔 Docker 网站"
+  },
+  "zh-TW": {
+    "meta.deploy.baota_docker.desc": "透過寶塔面板 API 為 Docker 網站部署 SSL 憑證",
+    "meta.deploy.baota_docker.label": "寶塔 Docker 網站"
+  }
+}

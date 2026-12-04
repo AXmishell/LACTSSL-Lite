@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.safeline_portal.desc": "Update the certificate bound to the Safeline portal",
+    "meta.deploy.safeline_portal.label": "Safeline WAF Portal"
+  },
+  "ja-JP": {
+    "meta.deploy.safeline_portal.desc": "Safeline ポータルにバインドされている証明書を更新します",
+    "meta.deploy.safeline_portal.label": "Safeline WAF ポータル"
+  },
+  "ru-RU": {
+    "meta.deploy.safeline_portal.desc": "Обновляет сертификат, привязанный к порталу Safeline.",
+    "meta.deploy.safeline_portal.label": "Портал Safeline WAF"
+  },
+  "zh-CN": {
+    "meta.deploy.safeline_portal.desc": "更新雷池认证中心已绑定的证书",
+    "meta.deploy.safeline_portal.label": "雷池 WAF 认证中心"
+  },
+  "zh-TW": {
+    "meta.deploy.safeline_portal.desc": "更新雷池認證中心已綁定的憑證",
+    "meta.deploy.safeline_portal.label": "雷池 WAF 認證中心"
+  }
+}

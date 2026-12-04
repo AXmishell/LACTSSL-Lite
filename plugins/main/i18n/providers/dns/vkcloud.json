@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.vkcloud.desc": "Manage DNS records through the VK Cloud API.",
+    "meta.dns.vkcloud.label": "VK Cloud"
+  },
+  "ja-JP": {
+    "meta.dns.vkcloud.desc": "VK Cloud API を使用して DNS レコードを管理します。",
+    "meta.dns.vkcloud.label": "VK Cloud"
+  },
+  "ru-RU": {
+    "meta.dns.vkcloud.desc": "Управление DNS-записями через API VK Cloud.",
+    "meta.dns.vkcloud.label": "VK Cloud"
+  },
+  "zh-CN": {
+    "meta.dns.vkcloud.desc": "通过 VK Cloud 接口管理 DNS 记录。",
+    "meta.dns.vkcloud.label": "VK Cloud"
+  },
+  "zh-TW": {
+    "meta.dns.vkcloud.desc": "透過 VK Cloud API 管理 DNS 記錄。",
+    "meta.dns.vkcloud.label": "VK Cloud"
+  }
+}

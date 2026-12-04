@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.smtp.desc": "Send the certificate as a ZIP attachment to the selected mailboxes",
+    "meta.deploy.smtp.label": "Email Certificate"
+  },
+  "ja-JP": {
+    "meta.deploy.smtp.desc": "証明書を ZIP 添付ファイルとして指定したメールボックスに送信します",
+    "meta.deploy.smtp.label": "メールで証明書を送信"
+  },
+  "ru-RU": {
+    "meta.deploy.smtp.desc": "Отправляет сертификат вложением ZIP на указанные почтовые ящики.",
+    "meta.deploy.smtp.label": "Отправка сертификата по почте"
+  },
+  "zh-CN": {
+    "meta.deploy.smtp.desc": "将证书打包为 ZIP 附件发送到指定邮箱",
+    "meta.deploy.smtp.label": "邮件发送证书"
+  },
+  "zh-TW": {
+    "meta.deploy.smtp.desc": "將憑證打包為 ZIP 附件寄送到指定信箱",
+    "meta.deploy.smtp.label": "郵寄憑證"
+  }
+}

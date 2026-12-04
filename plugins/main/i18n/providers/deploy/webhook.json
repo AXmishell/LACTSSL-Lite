@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.webhook.desc": "Push the certificate as JSON to a URL",
+    "meta.deploy.webhook.label": "Webhook"
+  },
+  "ja-JP": {
+    "meta.deploy.webhook.desc": "証明書を JSON として指定した URL に送信します",
+    "meta.deploy.webhook.label": "Webhook"
+  },
+  "ru-RU": {
+    "meta.deploy.webhook.desc": "Отправьте сертификат в формате JSON на указанный URL",
+    "meta.deploy.webhook.label": "Webhook"
+  },
+  "zh-CN": {
+    "meta.deploy.webhook.desc": "将证书内容以 JSON 推送到指定接口",
+    "meta.deploy.webhook.label": "Webhook"
+  },
+  "zh-TW": {
+    "meta.deploy.webhook.desc": "將憑證以 JSON 推送到指定網址",
+    "meta.deploy.webhook.label": "Webhook"
+  }
+}

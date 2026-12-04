@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.uniteddomains.desc": "Manage DNS records through the United-Domains API.",
+    "meta.dns.uniteddomains.label": "United-Domains"
+  },
+  "ja-JP": {
+    "meta.dns.uniteddomains.desc": "United-Domains API を使用して DNS レコードを管理します。",
+    "meta.dns.uniteddomains.label": "United-Domains"
+  },
+  "ru-RU": {
+    "meta.dns.uniteddomains.desc": "Управление DNS-записями через API United-Domains.",
+    "meta.dns.uniteddomains.label": "United-Domains"
+  },
+  "zh-CN": {
+    "meta.dns.uniteddomains.desc": "通过 United-Domains 接口管理 DNS 记录。",
+    "meta.dns.uniteddomains.label": "United-Domains"
+  },
+  "zh-TW": {
+    "meta.dns.uniteddomains.desc": "透過 United-Domains API 管理 DNS 記錄。",
+    "meta.dns.uniteddomains.label": "United-Domains"
+  }
+}

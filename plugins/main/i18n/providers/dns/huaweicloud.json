@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.huaweicloud.desc": "Use a Huawei Cloud AccessKey ID / SecretAccessKey and Region",
+    "meta.dns.huaweicloud.label": "Huawei Cloud DNS"
+  },
+  "ja-JP": {
+    "meta.dns.huaweicloud.desc": "Huawei Cloud の AccessKey ID / SecretAccessKey と Region を使用します",
+    "meta.dns.huaweicloud.label": "Huawei Cloud DNS"
+  },
+  "ru-RU": {
+    "meta.dns.huaweicloud.desc": "Используйте AccessKey ID / SecretAccessKey и регион Huawei Cloud",
+    "meta.dns.huaweicloud.label": "Huawei Cloud DNS"
+  },
+  "zh-CN": {
+    "meta.dns.huaweicloud.desc": "使用华为云 AccessKey ID / SecretAccessKey 与 Region",
+    "meta.dns.huaweicloud.label": "华为云 DNS"
+  },
+  "zh-TW": {
+    "meta.dns.huaweicloud.desc": "使用 Huawei Cloud 的 AccessKey ID / SecretAccessKey 與 Region",
+    "meta.dns.huaweicloud.label": "Huawei Cloud DNS"
+  }
+}

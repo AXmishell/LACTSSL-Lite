@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.qiniu_kodo.desc": "Upload the certificate and bind Qiniu Cloud Kodo custom origin domains",
+    "meta.deploy.qiniu_kodo.label": "Qiniu Cloud Kodo"
+  },
+  "ja-JP": {
+    "meta.deploy.qiniu_kodo.desc": "証明書をアップロードし、Qiniu Cloud Kodo のカスタムオリジンドメインにバインドします",
+    "meta.deploy.qiniu_kodo.label": "Qiniu Cloud Kodo"
+  },
+  "ru-RU": {
+    "meta.deploy.qiniu_kodo.desc": "Загружает сертификат и привязывает пользовательские домены источника Qiniu Cloud Kodo.",
+    "meta.deploy.qiniu_kodo.label": "Qiniu Cloud Kodo"
+  },
+  "zh-CN": {
+    "meta.deploy.qiniu_kodo.desc": "上传证书并绑定七牛云 Kodo 自定义源站域名",
+    "meta.deploy.qiniu_kodo.label": "七牛云 Kodo"
+  },
+  "zh-TW": {
+    "meta.deploy.qiniu_kodo.desc": "上傳憑證並綁定七牛雲 Kodo 自訂源站網域",
+    "meta.deploy.qiniu_kodo.label": "七牛雲 Kodo"
+  }
+}

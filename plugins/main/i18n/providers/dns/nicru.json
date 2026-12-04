@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.nicru.desc": "Manage DNS records through the RU Center API.",
+    "meta.dns.nicru.label": "RU Center"
+  },
+  "ja-JP": {
+    "meta.dns.nicru.desc": "RU Center API を使用して DNS レコードを管理します。",
+    "meta.dns.nicru.label": "RU Center"
+  },
+  "ru-RU": {
+    "meta.dns.nicru.desc": "Управление DNS-записями через API RU Center.",
+    "meta.dns.nicru.label": "RU Center"
+  },
+  "zh-CN": {
+    "meta.dns.nicru.desc": "通过 RU Center 接口管理 DNS 记录。",
+    "meta.dns.nicru.label": "RU Center"
+  },
+  "zh-TW": {
+    "meta.dns.nicru.desc": "透過 RU Center API 管理 DNS 記錄。",
+    "meta.dns.nicru.label": "RU Center"
+  }
+}

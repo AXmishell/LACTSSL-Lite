@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.mijnhost.desc": "Manage DNS records through the mijn.host DNS API.",
+    "meta.dns.mijnhost.label": "mijn.host DNS"
+  },
+  "ja-JP": {
+    "meta.dns.mijnhost.desc": "mijn.host の DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.mijnhost.label": "mijn.host DNS"
+  },
+  "ru-RU": {
+    "meta.dns.mijnhost.desc": "Управление DNS-записями через DNS API mijn.host.",
+    "meta.dns.mijnhost.label": "mijn.host DNS"
+  },
+  "zh-CN": {
+    "meta.dns.mijnhost.desc": "通过 mijn.host DNS 接口管理 DNS 记录。",
+    "meta.dns.mijnhost.label": "mijn.host DNS"
+  },
+  "zh-TW": {
+    "meta.dns.mijnhost.desc": "透過 mijn.host DNS API 管理 DNS 記錄。",
+    "meta.dns.mijnhost.label": "mijn.host DNS"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.cdnfly.desc": "Update sites or certificates through the CDNfly API",
+    "meta.deploy.cdnfly.label": "CDNfly"
+  },
+  "ja-JP": {
+    "meta.deploy.cdnfly.desc": "CDNfly API を使用してサイトまたは証明書を更新します",
+    "meta.deploy.cdnfly.label": "CDNfly"
+  },
+  "ru-RU": {
+    "meta.deploy.cdnfly.desc": "Обновляет сайты или сертификаты через API CDNfly.",
+    "meta.deploy.cdnfly.label": "CDNfly"
+  },
+  "zh-CN": {
+    "meta.deploy.cdnfly.desc": "通过 CDNfly API 更新站点或证书",
+    "meta.deploy.cdnfly.label": "CDNfly"
+  },
+  "zh-TW": {
+    "meta.deploy.cdnfly.desc": "透過 CDNfly API 更新站點或憑證",
+    "meta.deploy.cdnfly.label": "CDNfly"
+  }
+}

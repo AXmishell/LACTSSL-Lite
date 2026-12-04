@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.dnsimple.desc": "DNSimple DNS using an OAuth Token and an optional custom API base URL",
+    "meta.dns.dnsimple.label": "DNSimple"
+  },
+  "ja-JP": {
+    "meta.dns.dnsimple.desc": "OAuth トークンと任意のカスタム API ベース URL を使用する DNSimple DNS",
+    "meta.dns.dnsimple.label": "DNSimple"
+  },
+  "ru-RU": {
+    "meta.dns.dnsimple.desc": "DNSimple DNS с использованием OAuth-токена и необязательного собственного базового URL API",
+    "meta.dns.dnsimple.label": "DNSimple"
+  },
+  "zh-CN": {
+    "meta.dns.dnsimple.desc": "DNSimple DNS，使用 OAuth Token，可自定义 API 地址",
+    "meta.dns.dnsimple.label": "DNSimple"
+  },
+  "zh-TW": {
+    "meta.dns.dnsimple.desc": "使用 OAuth 權杖與選填自訂 API 基礎網址的 DNSimple DNS",
+    "meta.dns.dnsimple.label": "DNSimple"
+  }
+}

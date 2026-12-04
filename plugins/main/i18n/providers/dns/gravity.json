@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.gravity.desc": "Manage DNS records through the Gravity API.",
+    "meta.dns.gravity.label": "Gravity"
+  },
+  "ja-JP": {
+    "meta.dns.gravity.desc": "Gravity API を使用して DNS レコードを管理します。",
+    "meta.dns.gravity.label": "Gravity"
+  },
+  "ru-RU": {
+    "meta.dns.gravity.desc": "Управление записями DNS через API Gravity.",
+    "meta.dns.gravity.label": "Gravity"
+  },
+  "zh-CN": {
+    "meta.dns.gravity.desc": "通过 Gravity 接口管理 DNS 记录。",
+    "meta.dns.gravity.label": "Gravity"
+  },
+  "zh-TW": {
+    "meta.dns.gravity.desc": "透過 Gravity API 管理 DNS 記錄。",
+    "meta.dns.gravity.label": "Gravity"
+  }
+}

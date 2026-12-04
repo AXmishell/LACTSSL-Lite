@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.sakuracloud.desc": "Manage DNS records through the SakuraCloud DNS API.",
+    "meta.dns.sakuracloud.label": "SakuraCloud DNS"
+  },
+  "ja-JP": {
+    "meta.dns.sakuracloud.desc": "SakuraCloud DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.sakuracloud.label": "SakuraCloud DNS"
+  },
+  "ru-RU": {
+    "meta.dns.sakuracloud.desc": "Управление DNS-записями через DNS API SakuraCloud.",
+    "meta.dns.sakuracloud.label": "SakuraCloud DNS"
+  },
+  "zh-CN": {
+    "meta.dns.sakuracloud.desc": "通过 SakuraCloud DNS 接口管理 DNS 记录。",
+    "meta.dns.sakuracloud.label": "SakuraCloud DNS"
+  },
+  "zh-TW": {
+    "meta.dns.sakuracloud.desc": "透過 SakuraCloud DNS API 管理 DNS 記錄。",
+    "meta.dns.sakuracloud.label": "SakuraCloud DNS"
+  }
+}

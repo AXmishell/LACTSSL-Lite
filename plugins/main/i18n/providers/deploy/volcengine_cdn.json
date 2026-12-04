@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.volcengine_cdn.desc": "Upload a certificate and update Volcengine CDN domains",
+    "meta.deploy.volcengine_cdn.label": "Volcengine CDN"
+  },
+  "ja-JP": {
+    "meta.deploy.volcengine_cdn.desc": "証明書をアップロードし、Volcengine CDN のドメインを更新します",
+    "meta.deploy.volcengine_cdn.label": "Volcengine CDN"
+  },
+  "ru-RU": {
+    "meta.deploy.volcengine_cdn.desc": "Загрузите сертификат и обновите домены Volcengine CDN",
+    "meta.deploy.volcengine_cdn.label": "Volcengine CDN"
+  },
+  "zh-CN": {
+    "meta.deploy.volcengine_cdn.desc": "上传证书并更新火山引擎 CDN 加速域名",
+    "meta.deploy.volcengine_cdn.label": "火山引擎 CDN"
+  },
+  "zh-TW": {
+    "meta.deploy.volcengine_cdn.desc": "上傳憑證並更新火山引擎 CDN 加速網域",
+    "meta.deploy.volcengine_cdn.label": "Volcengine CDN"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.constellix.desc": "Manage DNS records through the Constellix DNS API.",
+    "meta.dns.constellix.label": "Constellix DNS"
+  },
+  "ja-JP": {
+    "meta.dns.constellix.desc": "Constellix DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.constellix.label": "Constellix DNS"
+  },
+  "ru-RU": {
+    "meta.dns.constellix.desc": "Управление DNS-записями через API Constellix DNS.",
+    "meta.dns.constellix.label": "Constellix DNS"
+  },
+  "zh-CN": {
+    "meta.dns.constellix.desc": "通过 Constellix DNS 接口管理 DNS 记录。",
+    "meta.dns.constellix.label": "Constellix DNS"
+  },
+  "zh-TW": {
+    "meta.dns.constellix.desc": "透過 Constellix DNS API 管理 DNS 記錄。",
+    "meta.dns.constellix.label": "Constellix DNS"
+  }
+}

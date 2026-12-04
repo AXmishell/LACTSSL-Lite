@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.rainyun.desc": "Rainyun DNS using an account API Key",
+    "meta.dns.rainyun.label": "Rainyun DNS"
+  },
+  "ja-JP": {
+    "meta.dns.rainyun.desc": "アカウントの API キーを使用して Rainyun DNS を利用します。",
+    "meta.dns.rainyun.label": "Rainyun DNS"
+  },
+  "ru-RU": {
+    "meta.dns.rainyun.desc": "Rainyun DNS с использованием API-ключа аккаунта.",
+    "meta.dns.rainyun.label": "Rainyun DNS"
+  },
+  "zh-CN": {
+    "meta.dns.rainyun.desc": "雨云 DNS，使用账户 API Key",
+    "meta.dns.rainyun.label": "雨云 DNS"
+  },
+  "zh-TW": {
+    "meta.dns.rainyun.desc": "雨雲 DNS，使用帳號 API 金鑰。",
+    "meta.dns.rainyun.label": "雨雲 DNS"
+  }
+}

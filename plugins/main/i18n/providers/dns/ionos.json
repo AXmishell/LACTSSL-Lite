@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.ionos.desc": "Manage DNS records through the IONOS / 1\u00261 API.",
+    "meta.dns.ionos.label": "IONOS / 1\u00261"
+  },
+  "ja-JP": {
+    "meta.dns.ionos.desc": "IONOS / 1\u00261 API を使用して DNS レコードを管理します。",
+    "meta.dns.ionos.label": "IONOS / 1\u00261"
+  },
+  "ru-RU": {
+    "meta.dns.ionos.desc": "Управление записями DNS через API IONOS / 1\u00261.",
+    "meta.dns.ionos.label": "IONOS / 1\u00261"
+  },
+  "zh-CN": {
+    "meta.dns.ionos.desc": "通过 IONOS / 1\u00261 接口管理 DNS 记录。",
+    "meta.dns.ionos.label": "IONOS / 1\u00261"
+  },
+  "zh-TW": {
+    "meta.dns.ionos.desc": "透過 IONOS / 1\u00261 API 管理 DNS 記錄。",
+    "meta.dns.ionos.label": "IONOS / 1\u00261"
+  }
+}

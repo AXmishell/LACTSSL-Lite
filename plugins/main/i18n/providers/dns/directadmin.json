@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.directadmin.desc": "Manage DNS records through the DirectAdmin API.",
+    "meta.dns.directadmin.label": "DirectAdmin"
+  },
+  "ja-JP": {
+    "meta.dns.directadmin.desc": "DirectAdmin API を使用して DNS レコードを管理します。",
+    "meta.dns.directadmin.label": "DirectAdmin"
+  },
+  "ru-RU": {
+    "meta.dns.directadmin.desc": "Управление DNS-записями через API DirectAdmin.",
+    "meta.dns.directadmin.label": "DirectAdmin"
+  },
+  "zh-CN": {
+    "meta.dns.directadmin.desc": "通过 DirectAdmin 接口管理 DNS 记录。",
+    "meta.dns.directadmin.label": "DirectAdmin"
+  },
+  "zh-TW": {
+    "meta.dns.directadmin.desc": "透過 DirectAdmin API 管理 DNS 記錄。",
+    "meta.dns.directadmin.label": "DirectAdmin"
+  }
+}

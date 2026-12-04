@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.gcore.desc": "Manage DNS records through the Gcore API.",
+    "meta.dns.gcore.label": "Gcore"
+  },
+  "ja-JP": {
+    "meta.dns.gcore.desc": "Gcore API を使用して DNS レコードを管理します。",
+    "meta.dns.gcore.label": "Gcore"
+  },
+  "ru-RU": {
+    "meta.dns.gcore.desc": "Управление DNS-записями через API Gcore.",
+    "meta.dns.gcore.label": "Gcore"
+  },
+  "zh-CN": {
+    "meta.dns.gcore.desc": "通过 Gcore 接口管理 DNS 记录。",
+    "meta.dns.gcore.label": "Gcore"
+  },
+  "zh-TW": {
+    "meta.dns.gcore.desc": "透過 Gcore API 管理 DNS 記錄。",
+    "meta.dns.gcore.label": "Gcore"
+  }
+}

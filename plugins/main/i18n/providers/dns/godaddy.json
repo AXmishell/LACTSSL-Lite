@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy"
+  },
+  "ja-JP": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy"
+  },
+  "ru-RU": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy"
+  },
+  "zh-CN": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy"
+  },
+  "zh-TW": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy"
+  }
+}

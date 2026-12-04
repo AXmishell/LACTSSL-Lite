@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.active24.desc": "Manage DNS records through the Active24 API.",
+    "meta.dns.active24.label": "Active24"
+  },
+  "ja-JP": {
+    "meta.dns.active24.desc": "Active24 API を使用して DNS レコードを管理します。",
+    "meta.dns.active24.label": "Active24"
+  },
+  "ru-RU": {
+    "meta.dns.active24.desc": "Управление записями DNS через API Active24.",
+    "meta.dns.active24.label": "Active24"
+  },
+  "zh-CN": {
+    "meta.dns.active24.desc": "通过 Active24 接口管理 DNS 记录。",
+    "meta.dns.active24.label": "Active24"
+  },
+  "zh-TW": {
+    "meta.dns.active24.desc": "透過 Active24 介面管理 DNS 記錄。",
+    "meta.dns.active24.label": "Active24"
+  }
+}

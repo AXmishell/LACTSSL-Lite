@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.namecheap.desc": "Enable API access and configure the IP allowlist",
+    "meta.dns.namecheap.label": "Namecheap"
+  },
+  "ja-JP": {
+    "meta.dns.namecheap.desc": "API アクセスを有効化し、IP 許可リストを設定してください。",
+    "meta.dns.namecheap.label": "Namecheap"
+  },
+  "ru-RU": {
+    "meta.dns.namecheap.desc": "Включите доступ к API и настройте список разрешённых IP-адресов.",
+    "meta.dns.namecheap.label": "Namecheap"
+  },
+  "zh-CN": {
+    "meta.dns.namecheap.desc": "需要开启 API 访问并配置白名单 IP",
+    "meta.dns.namecheap.label": "Namecheap"
+  },
+  "zh-TW": {
+    "meta.dns.namecheap.desc": "需要啟用 API 存取並設定 IP 允許清單。",
+    "meta.dns.namecheap.label": "Namecheap"
+  }
+}

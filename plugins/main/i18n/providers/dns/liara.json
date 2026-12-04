@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.liara.desc": "Manage DNS records through the Liara DNS API.",
+    "meta.dns.liara.label": "Liara DNS"
+  },
+  "ja-JP": {
+    "meta.dns.liara.desc": "Liara DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.liara.label": "Liara DNS"
+  },
+  "ru-RU": {
+    "meta.dns.liara.desc": "Управление записями DNS через API Liara DNS.",
+    "meta.dns.liara.label": "Liara DNS"
+  },
+  "zh-CN": {
+    "meta.dns.liara.desc": "通过 Liara DNS 接口管理 DNS 记录。",
+    "meta.dns.liara.label": "Liara DNS"
+  },
+  "zh-TW": {
+    "meta.dns.liara.desc": "透過 Liara DNS API 管理 DNS 記錄。",
+    "meta.dns.liara.label": "Liara DNS"
+  }
+}

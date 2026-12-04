@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.azion.desc": "Manage DNS records through the Azion Edge DNS API.",
+    "meta.dns.azion.label": "Azion Edge DNS"
+  },
+  "ja-JP": {
+    "meta.dns.azion.desc": "Azion Edge DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.azion.label": "Azion Edge DNS"
+  },
+  "ru-RU": {
+    "meta.dns.azion.desc": "Управление записями DNS через API Azion Edge DNS.",
+    "meta.dns.azion.label": "Azion Edge DNS"
+  },
+  "zh-CN": {
+    "meta.dns.azion.desc": "通过 Azion Edge DNS 接口管理 DNS 记录。",
+    "meta.dns.azion.label": "Azion Edge DNS"
+  },
+  "zh-TW": {
+    "meta.dns.azion.desc": "透過 Azion Edge DNS 介面管理 DNS 記錄。",
+    "meta.dns.azion.label": "Azion Edge DNS"
+  }
+}

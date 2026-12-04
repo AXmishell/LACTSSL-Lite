@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.ucloud_cdn.desc": "Upload a certificate and update UCloud CDN HTTPS settings",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN"
+  },
+  "ja-JP": {
+    "meta.deploy.ucloud_cdn.desc": "証明書をアップロードし、UCloud CDN の HTTPS 設定を更新します",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN"
+  },
+  "ru-RU": {
+    "meta.deploy.ucloud_cdn.desc": "Загрузите сертификат и обновите настройки HTTPS в UCloud CDN",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN"
+  },
+  "zh-CN": {
+    "meta.deploy.ucloud_cdn.desc": "上传证书并更新 UCloud CDN 域名 HTTPS 配置",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN"
+  },
+  "zh-TW": {
+    "meta.deploy.ucloud_cdn.desc": "上傳憑證並更新 UCloud CDN 網域的 HTTPS 設定",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN"
+  }
+}

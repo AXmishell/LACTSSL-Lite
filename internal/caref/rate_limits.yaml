@@ -1,0 +1,63 @@
+version: 1
+updated_at: "2026-12-03"
+profiles:
+  letsencrypt:
+    status: published
+    source_url: https://letsencrypt.org/docs/rate-limits/
+    source_updated: "2026-08-05"
+    last_synced: "2026-12-03"
+    items:
+      - {scope: ip, metric: new_account, limit: 10, window_seconds: 10800}
+      - {scope: ipv6_48, metric: new_account, limit: 500, window_seconds: 10800}
+      - {scope: account, metric: new_order, limit: 300, window_seconds: 10800, note_key: ca.rateLimitNoteRefill}
+      - {scope: registered_domain, metric: certificate, limit: 50, window_seconds: 604800, note_key: ca.rateLimitNoteGlobal}
+      - {scope: identifier, metric: exact_identifier_set, limit: 5, window_seconds: 604800, note_key: ca.rateLimitNoteGlobal}
+      - {scope: identifier, metric: authz_failure, limit: 5, window_seconds: 3600, note_key: ca.rateLimitNotePerAccount}
+      - {scope: identifier, metric: consecutive_authz_failure, limit: 1152, window_seconds: 0, note_key: ca.rateLimitNotePause}
+      - {scope: ip, metric: http_request, endpoint: /acme/new-nonce, limit: 20, window_seconds: 1, burst: 10}
+      - {scope: ip, metric: http_request, endpoint: /acme/new-account, limit: 5, window_seconds: 1, burst: 15}
+      - {scope: ip, metric: http_request, endpoint: /acme/new-order, limit: 300, window_seconds: 1, burst: 200}
+      - {scope: ip, metric: http_request, endpoint: /acme/revoke-cert, limit: 10, window_seconds: 1, burst: 100}
+      - {scope: ip, metric: http_request, endpoint: /acme/renewal-info, limit: 1000, window_seconds: 1, burst: 100}
+      - {scope: ip, metric: http_request, endpoint: "/acme/*", limit: 250, window_seconds: 1, burst: 125}
+      - {scope: ip, metric: http_request, endpoint: /directory, limit: 40, window_seconds: 1, burst: 40}
+  zerossl:
+    status: unpublished
+    last_synced: "2026-12-03"
+    note_key: ca.rateLimitNoteUnpublished
+    items: []
+  google:
+    status: partial
+    source_url: https://cloud.google.com/certificate-manager/docs/quotas
+    source_updated: "2026-12-01"
+    last_synced: "2026-12-03"
+    note_key: ca.rateLimitNoteGTSScope
+    items:
+      - {scope: project, metric: new_order, limit: 100, window_seconds: 3600}
+      - {scope: project, metric: new_account, limit: 25, window_seconds: 60}
+      - {scope: project, metric: new_account, limit: 100, window_seconds: 3600}
+      - {scope: project, metric: authorization, limit: 300, window_seconds: 3600}
+      - {scope: project, metric: authz_poll, limit: 600, window_seconds: 60}
+      - {scope: project, metric: challenge, limit: 100, window_seconds: 60}
+      - {scope: project, metric: cert_poll, limit: 50, window_seconds: 60}
+      - {scope: project, metric: revocation, limit: 25, window_seconds: 30}
+  litessl:
+    status: unpublished
+    last_synced: "2026-12-03"
+    note_key: ca.rateLimitNoteUnpublished
+    items: []
+  zotrus:
+    status: unpublished
+    last_synced: "2026-12-03"
+    note_key: ca.rateLimitNoteUnpublished
+    items: []
+  actalis:
+    status: unpublished
+    last_synced: "2026-12-03"
+    note_key: ca.rateLimitNoteUnpublished
+    items: []
+  sslcom:
+    status: unpublished
+    last_synced: "2026-12-03"
+    note_key: ca.rateLimitNoteUnpublished
+    items: []

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.mydnsjp.desc": "Manage DNS records through the MyDNS.jp API.",
+    "meta.dns.mydnsjp.label": "MyDNS.jp"
+  },
+  "ja-JP": {
+    "meta.dns.mydnsjp.desc": "MyDNS.jp API を使用して DNS レコードを管理します。",
+    "meta.dns.mydnsjp.label": "MyDNS.jp"
+  },
+  "ru-RU": {
+    "meta.dns.mydnsjp.desc": "Управление DNS-записями через API MyDNS.jp.",
+    "meta.dns.mydnsjp.label": "MyDNS.jp"
+  },
+  "zh-CN": {
+    "meta.dns.mydnsjp.desc": "通过 MyDNS.jp 接口管理 DNS 记录。",
+    "meta.dns.mydnsjp.label": "MyDNS.jp"
+  },
+  "zh-TW": {
+    "meta.dns.mydnsjp.desc": "透過 MyDNS.jp API 管理 DNS 記錄。",
+    "meta.dns.mydnsjp.label": "MyDNS.jp"
+  }
+}

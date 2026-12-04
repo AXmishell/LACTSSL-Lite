@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.spaceship.desc": "Spaceship DNS using an API Key and API Secret",
+    "meta.dns.spaceship.label": "Spaceship"
+  },
+  "ja-JP": {
+    "meta.dns.spaceship.desc": "API キーと API シークレットを使用する Spaceship DNS です。",
+    "meta.dns.spaceship.label": "Spaceship"
+  },
+  "ru-RU": {
+    "meta.dns.spaceship.desc": "Spaceship DNS с использованием API-ключа и API-секрета.",
+    "meta.dns.spaceship.label": "Spaceship"
+  },
+  "zh-CN": {
+    "meta.dns.spaceship.desc": "Spaceship DNS，使用 API Key 与 API Secret",
+    "meta.dns.spaceship.label": "Spaceship"
+  },
+  "zh-TW": {
+    "meta.dns.spaceship.desc": "Spaceship DNS，使用 API 金鑰與 API Secret",
+    "meta.dns.spaceship.label": "Spaceship"
+  }
+}

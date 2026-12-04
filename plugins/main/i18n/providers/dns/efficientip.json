@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.efficientip.desc": "Manage DNS records through the Efficient IP API.",
+    "meta.dns.efficientip.label": "Efficient IP"
+  },
+  "ja-JP": {
+    "meta.dns.efficientip.desc": "Efficient IP API を使用して DNS レコードを管理します。",
+    "meta.dns.efficientip.label": "Efficient IP"
+  },
+  "ru-RU": {
+    "meta.dns.efficientip.desc": "Управление DNS-записями через API Efficient IP.",
+    "meta.dns.efficientip.label": "Efficient IP"
+  },
+  "zh-CN": {
+    "meta.dns.efficientip.desc": "通过 Efficient IP 接口管理 DNS 记录。",
+    "meta.dns.efficientip.label": "Efficient IP"
+  },
+  "zh-TW": {
+    "meta.dns.efficientip.desc": "透過 Efficient IP API 管理 DNS 記錄。",
+    "meta.dns.efficientip.label": "Efficient IP"
+  }
+}

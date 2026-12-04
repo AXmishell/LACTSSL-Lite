@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.hurricane.desc": "Manage DNS records through the Hurricane Electric API.",
+    "meta.dns.hurricane.label": "Hurricane Electric"
+  },
+  "ja-JP": {
+    "meta.dns.hurricane.desc": "Hurricane Electric API を使用して DNS レコードを管理します。",
+    "meta.dns.hurricane.label": "Hurricane Electric"
+  },
+  "ru-RU": {
+    "meta.dns.hurricane.desc": "Управление записями DNS через API Hurricane Electric.",
+    "meta.dns.hurricane.label": "Hurricane Electric"
+  },
+  "zh-CN": {
+    "meta.dns.hurricane.desc": "通过 Hurricane Electric 接口管理 DNS 记录。",
+    "meta.dns.hurricane.label": "Hurricane Electric"
+  },
+  "zh-TW": {
+    "meta.dns.hurricane.desc": "透過 Hurricane Electric API 管理 DNS 記錄。",
+    "meta.dns.hurricane.label": "Hurricane Electric"
+  }
+}

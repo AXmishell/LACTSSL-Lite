@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.zonomi.desc": "Manage DNS records through the Zonomi DNS API.",
+    "meta.dns.zonomi.label": "Zonomi DNS"
+  },
+  "ja-JP": {
+    "meta.dns.zonomi.desc": "Zonomi DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.zonomi.label": "Zonomi DNS"
+  },
+  "ru-RU": {
+    "meta.dns.zonomi.desc": "Управление DNS-записями через API Zonomi DNS.",
+    "meta.dns.zonomi.label": "Zonomi DNS"
+  },
+  "zh-CN": {
+    "meta.dns.zonomi.desc": "通过 Zonomi DNS 接口管理 DNS 记录。",
+    "meta.dns.zonomi.label": "Zonomi DNS"
+  },
+  "zh-TW": {
+    "meta.dns.zonomi.desc": "透過 Zonomi DNS API 管理 DNS 記錄。",
+    "meta.dns.zonomi.label": "Zonomi DNS"
+  }
+}

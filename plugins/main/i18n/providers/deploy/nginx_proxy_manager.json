@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.nginx_proxy_manager.desc": "Upload a custom certificate and bind it to NPM proxy hosts",
+    "meta.deploy.nginx_proxy_manager.label": "Nginx Proxy Manager"
+  },
+  "ja-JP": {
+    "meta.deploy.nginx_proxy_manager.desc": "カスタム証明書をアップロードし、NPM のプロキシホストにバインドします",
+    "meta.deploy.nginx_proxy_manager.label": "Nginx Proxy Manager"
+  },
+  "ru-RU": {
+    "meta.deploy.nginx_proxy_manager.desc": "Загружает пользовательский сертификат и привязывает его к прокси-хостам NPM.",
+    "meta.deploy.nginx_proxy_manager.label": "Nginx Proxy Manager"
+  },
+  "zh-CN": {
+    "meta.deploy.nginx_proxy_manager.desc": "上传自定义证书并绑定 NPM 代理主机",
+    "meta.deploy.nginx_proxy_manager.label": "Nginx Proxy Manager"
+  },
+  "zh-TW": {
+    "meta.deploy.nginx_proxy_manager.desc": "上傳自訂憑證並綁定 NPM 代理主機",
+    "meta.deploy.nginx_proxy_manager.label": "Nginx Proxy Manager"
+  }
+}

@@ -1,0 +1,40 @@
+# 发布镜像：复用 .github/workflows/release.yml 中 binaries Job 产出的静态二进制。
+#
+# CI 会组装一个自包含的构建上下文（dist/docker-context）：
+#   Dockerfile
+#   entrypoint.sh
+#   lactssl-linux-amd64/lactssl
+#   lactssl-linux-arm64/lactssl
+#
+# 两个二进制均为 musl 静态链接，与 Alpine 运行镜像的 libc 一致。
+# 运行阶段与根目录 Dockerfile 保持一致（用户、目录、入口脚本），仅二进制来源不同。
+#
+# 本地验证示例（需先产出对应架构的二进制）：
+#   make linux LINUX_ARCH=amd64
+#   rm -rf /tmp/lactssl-ctx && mkdir -p /tmp/lactssl-ctx/lactssl-linux-amd64
+#   cp dist/lactssl-linux-amd64 /tmp/lactssl-ctx/lactssl-linux-amd64/lactssl
+#   cp docker/entrypoint.sh /tmp/lactssl-ctx/
+#   cp docker/Dockerfile.release /tmp/lactssl-ctx/Dockerfile
+#   docker buildx build --platform linux/amd64 -t lactssl-lite:test /tmp/lactssl-ctx
+
+FROM alpine:3.22
+
+# buildx 会按目标平台注入 amd64 / arm64，用于选择对应目录下的二进制。
+ARG TARGETARCH
+
+RUN apk add --no-cache ca-certificates tzdata su-exec \
+    && addgroup -S -g 1000 lactssl \
+    && adduser -S -D -H -u 1000 -G lactssl -h /app lactssl \
+    && mkdir -p /app/data /app/config \
+    && chown -R lactssl:lactssl /app
+WORKDIR /app
+COPY lactssl-linux-${TARGETARCH}/lactssl /app/lactssl
+COPY entrypoint.sh /usr/local/bin/lactssl-entrypoint
+RUN chmod 0755 /app/lactssl /usr/local/bin/lactssl-entrypoint
+
+# 入口脚本在 root 下启动时按 PUID/PGID 调整数据目录权限并降权运行；
+# 以其他用户启动时直接执行二进制。
+EXPOSE 8080
+VOLUME ["/app/data", "/app/config"]
+ENTRYPOINT ["/usr/local/bin/lactssl-entrypoint"]
+CMD ["-config", "/app/config/config.yaml"]

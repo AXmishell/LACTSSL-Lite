@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.baota.desc": "Upload the certificate to the BaoTa panel for a website, a Docker website, or the panel's own SSL certificate",
+    "meta.deploy.baota.label": "BaoTa Panel"
+  },
+  "ja-JP": {
+    "meta.deploy.baota.desc": "証明書を BaoTa パネルにアップロードし、Web サイト、Docker サイト、またはパネル自身の SSL 証明書に適用します",
+    "meta.deploy.baota.label": "BaoTa パネル"
+  },
+  "ru-RU": {
+    "meta.deploy.baota.desc": "Загружает сертификат в панель BaoTa для сайта, сайта в Docker или SSL-сертификата самой панели.",
+    "meta.deploy.baota.label": "Панель BaoTa"
+  },
+  "zh-CN": {
+    "meta.deploy.baota.desc": "上传证书到宝塔面板，可部署到指定网站、Docker 网站或替换面板自身的 SSL 证书",
+    "meta.deploy.baota.label": "宝塔面板"
+  },
+  "zh-TW": {
+    "meta.deploy.baota.desc": "上傳憑證到寶塔面板，可部署到指定網站、Docker 網站或取代面板本身的 SSL 憑證",
+    "meta.deploy.baota.label": "寶塔面板"
+  }
+}

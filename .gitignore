@@ -1,0 +1,86 @@
+/data/
+/config/
+/config.yaml
+*.db
+*.db-shm
+*.db-wal
+
+.env
+.env.*
+!.env.example
+
+# 构建产物
+/lactssl
+/lactssl-*
+/server
+/dist/
+/out/
+/stage/
+/site/
+/release/
+/.release-work/
+/.bin/
+
+# Go 测试、覆盖率与性能分析
+coverage.out
+coverage.html
+coverage.txt
+*.coverprofile
+*.prof
+*.test
+*.exe
+
+# 安全扫描产物（含具体漏洞信息，不适合入库）
+*.sarif
+
+# 前端依赖与构建产物
+/node_modules/
+/web/node_modules/
+/web/dist/
+/web/coverage/
+/web/.vite/
+/web/.cache/
+/web/*.tsbuildinfo
+/internal/webui/dist/
+/internal/i18n/dist/
+
+# 日志、PID 与临时文件
+*.log
+*.pid
+*.tmp
+.tmp-*
+*.bak
+*.orig
+*.rej
+
+# 内部文档
+/docs-internal/
+
+# Python（生成 favicon 等脚本）
+__pycache__/
+*.py[cod]
+*.egg-info/
+/.venv/
+/.pytest_cache/
+/.mypy_cache/
+/.ruff_cache/
+
+# Go 本地工作区
+go.work
+go.work.sum
+
+# 插件构建产物
+/plugins/tools/plugin/bin/
+/plugins/tools/plugin/dist/
+/plugins/tools/plugin/out/
+/plugins/tools/plugin/index.json*
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~

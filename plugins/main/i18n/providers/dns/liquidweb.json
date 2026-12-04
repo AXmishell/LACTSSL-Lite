@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.liquidweb.desc": "Manage DNS records through the Liquid Web API.",
+    "meta.dns.liquidweb.label": "Liquid Web"
+  },
+  "ja-JP": {
+    "meta.dns.liquidweb.desc": "Liquid Web API を使用して DNS レコードを管理します。",
+    "meta.dns.liquidweb.label": "Liquid Web"
+  },
+  "ru-RU": {
+    "meta.dns.liquidweb.desc": "Управление записями DNS через API Liquid Web.",
+    "meta.dns.liquidweb.label": "Liquid Web"
+  },
+  "zh-CN": {
+    "meta.dns.liquidweb.desc": "通过 Liquid Web 接口管理 DNS 记录。",
+    "meta.dns.liquidweb.label": "Liquid Web"
+  },
+  "zh-TW": {
+    "meta.dns.liquidweb.desc": "透過 Liquid Web API 管理 DNS 記錄。",
+    "meta.dns.liquidweb.label": "Liquid Web"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.btwaf.desc": "Deploy a site certificate through the Baota WAF API",
+    "meta.deploy.btwaf.label": "Baota WAF"
+  },
+  "ja-JP": {
+    "meta.deploy.btwaf.desc": "Baota WAF API を使用してサイトに証明書をデプロイします",
+    "meta.deploy.btwaf.label": "Baota WAF"
+  },
+  "ru-RU": {
+    "meta.deploy.btwaf.desc": "Развёртывает сертификат сайта через API Baota WAF.",
+    "meta.deploy.btwaf.label": "Baota WAF"
+  },
+  "zh-CN": {
+    "meta.deploy.btwaf.desc": "通过宝塔 WAF API 为站点部署证书",
+    "meta.deploy.btwaf.label": "宝塔 WAF"
+  },
+  "zh-TW": {
+    "meta.deploy.btwaf.desc": "透過寶塔 WAF API 為站點部署憑證",
+    "meta.deploy.btwaf.label": "寶塔 WAF"
+  }
+}

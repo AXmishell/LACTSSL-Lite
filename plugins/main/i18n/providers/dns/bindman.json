@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.bindman.desc": "Manage DNS records through the Bindman API.",
+    "meta.dns.bindman.label": "Bindman"
+  },
+  "ja-JP": {
+    "meta.dns.bindman.desc": "Bindman API を使用して DNS レコードを管理します。",
+    "meta.dns.bindman.label": "Bindman"
+  },
+  "ru-RU": {
+    "meta.dns.bindman.desc": "Управление записями DNS через API Bindman.",
+    "meta.dns.bindman.label": "Bindman"
+  },
+  "zh-CN": {
+    "meta.dns.bindman.desc": "通过 Bindman 接口管理 DNS 记录。",
+    "meta.dns.bindman.label": "Bindman"
+  },
+  "zh-TW": {
+    "meta.dns.bindman.desc": "透過 Bindman 介面管理 DNS 記錄。",
+    "meta.dns.bindman.label": "Bindman"
+  }
+}

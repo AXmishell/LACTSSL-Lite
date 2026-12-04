@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.1panel_site.desc": "Update a website HTTPS certificate through the 1Panel API",
+    "meta.deploy.1panel_site.label": "1Panel Website"
+  },
+  "ja-JP": {
+    "meta.deploy.1panel_site.desc": "1Panel API を使用して Web サイトの HTTPS 証明書を更新します",
+    "meta.deploy.1panel_site.label": "1Panel サイト"
+  },
+  "ru-RU": {
+    "meta.deploy.1panel_site.desc": "Обновляет HTTPS-сертификат сайта через API 1Panel.",
+    "meta.deploy.1panel_site.label": "Сайт 1Panel"
+  },
+  "zh-CN": {
+    "meta.deploy.1panel_site.desc": "通过 1Panel API 更新网站 HTTPS 证书",
+    "meta.deploy.1panel_site.label": "1Panel 网站"
+  },
+  "zh-TW": {
+    "meta.deploy.1panel_site.desc": "透過 1Panel API 更新網站 HTTPS 憑證",
+    "meta.deploy.1panel_site.label": "1Panel 網站"
+  }
+}

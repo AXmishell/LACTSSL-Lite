@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.stackpath.desc": "Manage DNS records through the Stackpath DNS API.",
+    "meta.dns.stackpath.label": "Stackpath DNS"
+  },
+  "ja-JP": {
+    "meta.dns.stackpath.desc": "Stackpath DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.stackpath.label": "Stackpath DNS"
+  },
+  "ru-RU": {
+    "meta.dns.stackpath.desc": "Управление DNS-записями через API Stackpath DNS.",
+    "meta.dns.stackpath.label": "Stackpath DNS"
+  },
+  "zh-CN": {
+    "meta.dns.stackpath.desc": "通过 Stackpath DNS 接口管理 DNS 记录。",
+    "meta.dns.stackpath.label": "Stackpath DNS"
+  },
+  "zh-TW": {
+    "meta.dns.stackpath.desc": "透過 Stackpath DNS API 管理 DNS 記錄。",
+    "meta.dns.stackpath.label": "Stackpath DNS"
+  }
+}

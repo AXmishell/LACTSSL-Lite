@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.scaleway.desc": "Manage DNS records through the Scaleway Domains API API.",
+    "meta.dns.scaleway.label": "Scaleway Domains API"
+  },
+  "ja-JP": {
+    "meta.dns.scaleway.desc": "Scaleway Domains API を使用して DNS レコードを管理します。",
+    "meta.dns.scaleway.label": "Scaleway Domains API"
+  },
+  "ru-RU": {
+    "meta.dns.scaleway.desc": "Управление DNS-записями через API Scaleway Domains.",
+    "meta.dns.scaleway.label": "Scaleway Domains API"
+  },
+  "zh-CN": {
+    "meta.dns.scaleway.desc": "通过 Scaleway Domains API 接口管理 DNS 记录。",
+    "meta.dns.scaleway.label": "Scaleway Domains API"
+  },
+  "zh-TW": {
+    "meta.dns.scaleway.desc": "透過 Scaleway Domains API 管理 DNS 記錄。",
+    "meta.dns.scaleway.label": "Scaleway Domains API"
+  }
+}

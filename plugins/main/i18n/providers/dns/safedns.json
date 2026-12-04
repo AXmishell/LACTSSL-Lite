@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.safedns.desc": "Manage DNS records through the ANS SafeDNS API.",
+    "meta.dns.safedns.label": "ANS SafeDNS"
+  },
+  "ja-JP": {
+    "meta.dns.safedns.desc": "ANS SafeDNS API を使用して DNS レコードを管理します。",
+    "meta.dns.safedns.label": "ANS SafeDNS"
+  },
+  "ru-RU": {
+    "meta.dns.safedns.desc": "Управление DNS-записями через API ANS SafeDNS.",
+    "meta.dns.safedns.label": "ANS SafeDNS"
+  },
+  "zh-CN": {
+    "meta.dns.safedns.desc": "通过 ANS SafeDNS 接口管理 DNS 记录。",
+    "meta.dns.safedns.label": "ANS SafeDNS"
+  },
+  "zh-TW": {
+    "meta.dns.safedns.desc": "透過 ANS SafeDNS API 管理 DNS 記錄。",
+    "meta.dns.safedns.label": "ANS SafeDNS"
+  }
+}

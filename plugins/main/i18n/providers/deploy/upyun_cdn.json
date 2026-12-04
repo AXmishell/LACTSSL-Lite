@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.upyun_cdn.desc": "Upload a certificate and deploy it to Upyun CDN/USS domains",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN"
+  },
+  "ja-JP": {
+    "meta.deploy.upyun_cdn.desc": "証明書をアップロードし、Upyun CDN/USS ドメインにデプロイします",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN"
+  },
+  "ru-RU": {
+    "meta.deploy.upyun_cdn.desc": "Загрузите сертификат и разверните его в доменах Upyun CDN/USS",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN"
+  },
+  "zh-CN": {
+    "meta.deploy.upyun_cdn.desc": "上传证书并部署到又拍云 CDN/USS 域名",
+    "meta.deploy.upyun_cdn.label": "又拍云 CDN"
+  },
+  "zh-TW": {
+    "meta.deploy.upyun_cdn.desc": "上傳憑證並部署到又拍雲 CDN/USS 網域",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN"
+  }
+}

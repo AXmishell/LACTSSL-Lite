@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.iij.desc": "Manage DNS records through the IIJ DNS API.",
+    "meta.dns.iij.label": "IIJ DNS"
+  },
+  "ja-JP": {
+    "meta.dns.iij.desc": "IIJ DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.iij.label": "IIJ DNS"
+  },
+  "ru-RU": {
+    "meta.dns.iij.desc": "Управление записями DNS через API IIJ DNS.",
+    "meta.dns.iij.label": "IIJ DNS"
+  },
+  "zh-CN": {
+    "meta.dns.iij.desc": "通过 IIJ DNS 接口管理 DNS 记录。",
+    "meta.dns.iij.label": "IIJ DNS"
+  },
+  "zh-TW": {
+    "meta.dns.iij.desc": "透過 IIJ DNS API 管理 DNS 記錄。",
+    "meta.dns.iij.label": "IIJ DNS"
+  }
+}

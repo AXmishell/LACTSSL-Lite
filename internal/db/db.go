@@ -1,0 +1,131 @@
+// Package db 负责数据库连接与基础表结构初始化。
+//
+// Lite 版不提供历史数据迁移：打开数据库时只执行幂等的 CREATE TABLE/INDEX
+// IF NOT EXISTS，保证全新库可以直接使用；旧库结构与当前程序不一致时不会
+// 自动改写，需要由部署方自行处理。
+//
+// 唯一的例外是 logs 表：合并方案要求每行都有 category。若已有旧库的 logs
+// 表缺少该列，这里会补一个默认值为 operation 的列，避免直接查询时报错。
+// 这不属于历史数据迁移，旧 system_logs 表中的数据不会被搬迁。
+package db
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+// ensureSchema 创建缺失的表与索引。所有语句都是 IF NOT EXISTS，可重复执行。
+func ensureSchema(conn *Handle) error {
+	if err := ensureLogsCategoryColumn(conn); err != nil {
+		return err
+	}
+	if err := ensureCARateLimitSourceColumn(conn); err != nil {
+		return err
+	}
+	for _, stmt := range schemaStatements() {
+		if _, err := conn.Exec(stmt); err != nil {
+			return fmt.Errorf("初始化数据库表失败: %w", err)
+		}
+	}
+	return nil
+}
+
+// ensureLogsCategoryColumn 为旧库中已存在但缺少 category 列的 logs 表补列。
+// 全新库不会命中这里，交给后续的 CREATE TABLE 建表。
+func ensureLogsCategoryColumn(conn *Handle) error {
+	var table string
+	err := conn.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='logs'`).Scan(&table)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("检查 logs 表失败: %w", err)
+	}
+	rows, err := conn.Query(`PRAGMA table_info(logs)`)
+	if err != nil {
+		return fmt.Errorf("读取 logs 表结构失败: %w", err)
+	}
+	defer rows.Close()
+	hasCategory := false
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			columnTyp string
+			notNull   int
+			defaultV  sql.NullString
+			pk        int
+		)
+		if err := rows.Scan(&cid, &name, &columnTyp, &notNull, &defaultV, &pk); err != nil {
+			return fmt.Errorf("读取 logs 表结构失败: %w", err)
+		}
+		if name == "category" {
+			hasCategory = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("读取 logs 表结构失败: %w", err)
+	}
+	// 显式关闭结果集再执行 ALTER。连接池限制为 1，虽然后续 Next 返回 false
+	// 时 database/sql 会自动关闭，但这里不依赖该隐式行为。
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("读取 logs 表结构失败: %w", err)
+	}
+	if hasCategory {
+		return nil
+	}
+	if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN category TEXT NOT NULL DEFAULT 'operation'`); err != nil {
+		return fmt.Errorf("为 logs 表补充 category 列失败: %w", err)
+	}
+	return nil
+}
+
+// ensureCARateLimitSourceColumn 为早期实际限速表补充 source 列。
+// 该表在实际限速功能迭代中新增，旧库可能已存在但没有来源标记。
+func ensureCARateLimitSourceColumn(conn *Handle) error {
+	var table string
+	err := conn.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='ca_rate_limits'`).Scan(&table)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("检查 ca_rate_limits 表失败: %w", err)
+	}
+	rows, err := conn.Query(`PRAGMA table_info(ca_rate_limits)`)
+	if err != nil {
+		return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
+	}
+	hasSource := false
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			columnTyp string
+			notNull   int
+			defaultV  sql.NullString
+			pk        int
+		)
+		if err := rows.Scan(&cid, &name, &columnTyp, &notNull, &defaultV, &pk); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
+		}
+		if name == "source" {
+			hasSource = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
+	}
+	if hasSource {
+		return nil
+	}
+	if _, err := conn.Exec(`ALTER TABLE ca_rate_limits ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'`); err != nil {
+		return fmt.Errorf("为 ca_rate_limits 表补充 source 列失败: %w", err)
+	}
+	return nil
+}

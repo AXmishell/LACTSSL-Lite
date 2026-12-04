@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.volcengine.desc": "Use a Volcengine AccessKey / SecretKey with an optional custom API upstream",
+    "meta.dns.volcengine.label": "Volcengine DNS"
+  },
+  "ja-JP": {
+    "meta.dns.volcengine.desc": "Volcengine の AccessKey / SecretKey を使用し、API 上流を任意で指定できます。",
+    "meta.dns.volcengine.label": "Volcengine DNS"
+  },
+  "ru-RU": {
+    "meta.dns.volcengine.desc": "Использование AccessKey / SecretKey Volcengine с необязательным собственным вышестоящим API.",
+    "meta.dns.volcengine.label": "Volcengine DNS"
+  },
+  "zh-CN": {
+    "meta.dns.volcengine.desc": "使用火山引擎 AccessKey / SecretKey，可自定义 API 上游地址",
+    "meta.dns.volcengine.label": "火山引擎 DNS"
+  },
+  "zh-TW": {
+    "meta.dns.volcengine.desc": "使用火山引擎 AccessKey / SecretKey，可自訂 API 上游位址",
+    "meta.dns.volcengine.label": "火山引擎 DNS"
+  }
+}

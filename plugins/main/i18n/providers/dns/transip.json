@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.transip.desc": "Manage DNS records through the TransIP API.",
+    "meta.dns.transip.label": "TransIP"
+  },
+  "ja-JP": {
+    "meta.dns.transip.desc": "TransIP API を使用して DNS レコードを管理します。",
+    "meta.dns.transip.label": "TransIP"
+  },
+  "ru-RU": {
+    "meta.dns.transip.desc": "Управление DNS-записями через API TransIP.",
+    "meta.dns.transip.label": "TransIP"
+  },
+  "zh-CN": {
+    "meta.dns.transip.desc": "通过 TransIP 接口管理 DNS 记录。",
+    "meta.dns.transip.label": "TransIP"
+  },
+  "zh-TW": {
+    "meta.dns.transip.desc": "透過 TransIP API 管理 DNS 記錄。",
+    "meta.dns.transip.label": "TransIP"
+  }
+}

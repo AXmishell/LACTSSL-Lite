@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.ispconfigddns.desc": "Manage DNS records through the ISPConfig 3 Dynamic DNS (DDNS) Module API.",
+    "meta.dns.ispconfigddns.label": "ISPConfig 3 Dynamic DNS (DDNS) Module"
+  },
+  "ja-JP": {
+    "meta.dns.ispconfigddns.desc": "ISPConfig 3 Dynamic DNS (DDNS) Module API を使用して DNS レコードを管理します。",
+    "meta.dns.ispconfigddns.label": "ISPConfig 3 Dynamic DNS (DDNS) Module"
+  },
+  "ru-RU": {
+    "meta.dns.ispconfigddns.desc": "Управление записями DNS через API ISPConfig 3 Dynamic DNS (DDNS) Module.",
+    "meta.dns.ispconfigddns.label": "ISPConfig 3 Dynamic DNS (DDNS) Module"
+  },
+  "zh-CN": {
+    "meta.dns.ispconfigddns.desc": "通过 ISPConfig 3 Dynamic DNS (DDNS) Module 接口管理 DNS 记录。",
+    "meta.dns.ispconfigddns.label": "ISPConfig 3 Dynamic DNS (DDNS) Module"
+  },
+  "zh-TW": {
+    "meta.dns.ispconfigddns.desc": "透過 ISPConfig 3 Dynamic DNS (DDNS) Module API 管理 DNS 記錄。",
+    "meta.dns.ispconfigddns.label": "ISPConfig 3 Dynamic DNS (DDNS) Module"
+  }
+}

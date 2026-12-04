@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.cloudns.desc": "ClouDNS API using an Auth ID and password",
+    "meta.dns.cloudns.label": "ClouDNS"
+  },
+  "ja-JP": {
+    "meta.dns.cloudns.desc": "Auth ID とパスワードを使用する ClouDNS API",
+    "meta.dns.cloudns.label": "ClouDNS"
+  },
+  "ru-RU": {
+    "meta.dns.cloudns.desc": "API ClouDNS с использованием Auth ID и пароля",
+    "meta.dns.cloudns.label": "ClouDNS"
+  },
+  "zh-CN": {
+    "meta.dns.cloudns.desc": "ClouDNS API，使用 Auth ID 与密码",
+    "meta.dns.cloudns.label": "ClouDNS"
+  },
+  "zh-TW": {
+    "meta.dns.cloudns.desc": "ClouDNS API，使用 Auth ID 與密碼",
+    "meta.dns.cloudns.label": "ClouDNS"
+  }
+}

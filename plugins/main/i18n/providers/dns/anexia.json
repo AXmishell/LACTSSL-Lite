@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.anexia.desc": "Manage DNS records through the Anexia CloudDNS API.",
+    "meta.dns.anexia.label": "Anexia CloudDNS"
+  },
+  "ja-JP": {
+    "meta.dns.anexia.desc": "Anexia CloudDNS API を使用して DNS レコードを管理します。",
+    "meta.dns.anexia.label": "Anexia CloudDNS"
+  },
+  "ru-RU": {
+    "meta.dns.anexia.desc": "Управление записями DNS через API Anexia CloudDNS.",
+    "meta.dns.anexia.label": "Anexia CloudDNS"
+  },
+  "zh-CN": {
+    "meta.dns.anexia.desc": "通过 Anexia CloudDNS 接口管理 DNS 记录。",
+    "meta.dns.anexia.label": "Anexia CloudDNS"
+  },
+  "zh-TW": {
+    "meta.dns.anexia.desc": "透過 Anexia CloudDNS 介面管理 DNS 記錄。",
+    "meta.dns.anexia.label": "Anexia CloudDNS"
+  }
+}

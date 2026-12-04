@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.epik.desc": "Manage DNS records through the Epik API.",
+    "meta.dns.epik.label": "Epik"
+  },
+  "ja-JP": {
+    "meta.dns.epik.desc": "Epik API を使用して DNS レコードを管理します。",
+    "meta.dns.epik.label": "Epik"
+  },
+  "ru-RU": {
+    "meta.dns.epik.desc": "Управление DNS-записями через API Epik.",
+    "meta.dns.epik.label": "Epik"
+  },
+  "zh-CN": {
+    "meta.dns.epik.desc": "通过 Epik 接口管理 DNS 记录。",
+    "meta.dns.epik.label": "Epik"
+  },
+  "zh-TW": {
+    "meta.dns.epik.desc": "透過 Epik API 管理 DNS 記錄。",
+    "meta.dns.epik.label": "Epik"
+  }
+}

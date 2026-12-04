@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.aliyun_dcdn.desc": "Update DCDN domain certificates through the Aliyun API",
+    "meta.deploy.aliyun_dcdn.label": "Aliyun DCDN"
+  },
+  "ja-JP": {
+    "meta.deploy.aliyun_dcdn.desc": "Alibaba Cloud の DCDN API でドメイン証明書を更新します",
+    "meta.deploy.aliyun_dcdn.label": "Aliyun DCDN"
+  },
+  "ru-RU": {
+    "meta.deploy.aliyun_dcdn.desc": "Обновляет сертификаты доменов DCDN через API Alibaba Cloud.",
+    "meta.deploy.aliyun_dcdn.label": "Aliyun DCDN"
+  },
+  "zh-CN": {
+    "meta.deploy.aliyun_dcdn.desc": "调用阿里云全站加速 DCDN 接口更新域名证书",
+    "meta.deploy.aliyun_dcdn.label": "阿里云 DCDN"
+  },
+  "zh-TW": {
+    "meta.deploy.aliyun_dcdn.desc": "呼叫阿里雲全站加速 DCDN 介面更新網域憑證",
+    "meta.deploy.aliyun_dcdn.label": "阿里雲 DCDN"
+  }
+}

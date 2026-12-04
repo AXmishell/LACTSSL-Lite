@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.volcengine.desc": "Upload the certificate and deploy it to Volcengine CDN or DCDN according to the selected target",
+    "meta.deploy.volcengine.label": "Volcengine"
+  },
+  "ja-JP": {
+    "meta.deploy.volcengine.desc": "証明書をアップロードし、選択した対象に応じて Volcengine CDN または DCDN にデプロイします",
+    "meta.deploy.volcengine.label": "Volcengine"
+  },
+  "ru-RU": {
+    "meta.deploy.volcengine.desc": "Загрузите сертификат и разверните его в Volcengine CDN или DCDN в зависимости от выбранной цели",
+    "meta.deploy.volcengine.label": "Volcengine"
+  },
+  "zh-CN": {
+    "meta.deploy.volcengine.desc": "上传证书并按所选对象部署到火山引擎 CDN 或 DCDN",
+    "meta.deploy.volcengine.label": "火山引擎"
+  },
+  "zh-TW": {
+    "meta.deploy.volcengine.desc": "上傳憑證並依所選對象部署到火山引擎 CDN 或 DCDN",
+    "meta.deploy.volcengine.label": "Volcengine"
+  }
+}

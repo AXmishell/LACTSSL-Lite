@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.brandit.desc": "Manage DNS records through the Brandit API.",
+    "meta.dns.brandit.label": "Brandit"
+  },
+  "ja-JP": {
+    "meta.dns.brandit.desc": "Brandit API を使用して DNS レコードを管理します。",
+    "meta.dns.brandit.label": "Brandit"
+  },
+  "ru-RU": {
+    "meta.dns.brandit.desc": "Управление записями DNS через API Brandit.",
+    "meta.dns.brandit.label": "Brandit"
+  },
+  "zh-CN": {
+    "meta.dns.brandit.desc": "通过 Brandit 接口管理 DNS 记录。",
+    "meta.dns.brandit.label": "Brandit"
+  },
+  "zh-TW": {
+    "meta.dns.brandit.desc": "透過 Brandit 介面管理 DNS 記錄。",
+    "meta.dns.brandit.label": "Brandit"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.servercow.desc": "Manage DNS records through the Servercow DNS API.",
+    "meta.dns.servercow.label": "Servercow DNS"
+  },
+  "ja-JP": {
+    "meta.dns.servercow.desc": "Servercow DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.servercow.label": "Servercow DNS"
+  },
+  "ru-RU": {
+    "meta.dns.servercow.desc": "Управление DNS-записями через API Servercow DNS.",
+    "meta.dns.servercow.label": "Servercow DNS"
+  },
+  "zh-CN": {
+    "meta.dns.servercow.desc": "通过 Servercow DNS 接口管理 DNS 记录。",
+    "meta.dns.servercow.label": "Servercow DNS"
+  },
+  "zh-TW": {
+    "meta.dns.servercow.desc": "透過 Servercow DNS API 管理 DNS 記錄。",
+    "meta.dns.servercow.label": "Servercow DNS"
+  }
+}

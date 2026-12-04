@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.checkdomain.desc": "Manage DNS records through the CheckDomain DNS API.",
+    "meta.dns.checkdomain.label": "CheckDomain DNS"
+  },
+  "ja-JP": {
+    "meta.dns.checkdomain.desc": "CheckDomain DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.checkdomain.label": "CheckDomain DNS"
+  },
+  "ru-RU": {
+    "meta.dns.checkdomain.desc": "Управление записями DNS через API CheckDomain DNS.",
+    "meta.dns.checkdomain.label": "CheckDomain DNS"
+  },
+  "zh-CN": {
+    "meta.dns.checkdomain.desc": "通过 CheckDomain DNS 接口管理 DNS 记录。",
+    "meta.dns.checkdomain.label": "CheckDomain DNS"
+  },
+  "zh-TW": {
+    "meta.dns.checkdomain.desc": "透過 CheckDomain DNS 介面管理 DNS 記錄。",
+    "meta.dns.checkdomain.label": "CheckDomain DNS"
+  }
+}

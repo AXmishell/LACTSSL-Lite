@@ -1,0 +1,17 @@
+services:
+  lactssl:
+    image: ghcr.io/axmishell/lactssl-lite:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    restart: unless-stopped
+    networks: [1panel-network]
+
+networks:
+  1panel-network:
+    external: true

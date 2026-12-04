@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.nicmanager.desc": "Manage DNS records through the Nicmanager DNS API.",
+    "meta.dns.nicmanager.label": "Nicmanager DNS"
+  },
+  "ja-JP": {
+    "meta.dns.nicmanager.desc": "Nicmanager DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.nicmanager.label": "Nicmanager DNS"
+  },
+  "ru-RU": {
+    "meta.dns.nicmanager.desc": "Управление DNS-записями через DNS API Nicmanager.",
+    "meta.dns.nicmanager.label": "Nicmanager DNS"
+  },
+  "zh-CN": {
+    "meta.dns.nicmanager.desc": "通过 Nicmanager DNS 接口管理 DNS 记录。",
+    "meta.dns.nicmanager.label": "Nicmanager DNS"
+  },
+  "zh-TW": {
+    "meta.dns.nicmanager.desc": "透過 Nicmanager DNS API 管理 DNS 記錄。",
+    "meta.dns.nicmanager.label": "Nicmanager DNS"
+  }
+}

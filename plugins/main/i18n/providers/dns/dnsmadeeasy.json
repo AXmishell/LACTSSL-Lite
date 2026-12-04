@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.dnsmadeeasy.desc": "DNS Made Easy using an API Key / Secret, with optional Sandbox mode",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy"
+  },
+  "ja-JP": {
+    "meta.dns.dnsmadeeasy.desc": "API キー / シークレットを使用し、任意で Sandbox モードを利用できる DNS Made Easy",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy"
+  },
+  "ru-RU": {
+    "meta.dns.dnsmadeeasy.desc": "DNS Made Easy с использованием API-ключа / секрета и необязательного режима Sandbox",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy"
+  },
+  "zh-CN": {
+    "meta.dns.dnsmadeeasy.desc": "DNS Made Easy，使用 API Key / Secret，可切换 Sandbox",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy"
+  },
+  "zh-TW": {
+    "meta.dns.dnsmadeeasy.desc": "使用 API 金鑰 / 密鑰，可選用 Sandbox 模式的 DNS Made Easy",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy"
+  }
+}

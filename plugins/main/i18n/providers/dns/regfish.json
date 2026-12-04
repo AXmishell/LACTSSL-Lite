@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.regfish.desc": "Manage DNS records through the Regfish API.",
+    "meta.dns.regfish.label": "Regfish"
+  },
+  "ja-JP": {
+    "meta.dns.regfish.desc": "Regfish API を使用して DNS レコードを管理します。",
+    "meta.dns.regfish.label": "Regfish"
+  },
+  "ru-RU": {
+    "meta.dns.regfish.desc": "Управление DNS-записями через API Regfish.",
+    "meta.dns.regfish.label": "Regfish"
+  },
+  "zh-CN": {
+    "meta.dns.regfish.desc": "通过 Regfish 接口管理 DNS 记录。",
+    "meta.dns.regfish.label": "Regfish"
+  },
+  "zh-TW": {
+    "meta.dns.regfish.desc": "透過 Regfish API 管理 DNS 記錄。",
+    "meta.dns.regfish.label": "Regfish"
+  }
+}

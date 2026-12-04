@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.deploy.plesk.desc": "Deploy website certificates through the Plesk HTTP API",
+    "meta.deploy.plesk.label": "Plesk"
+  },
+  "ja-JP": {
+    "meta.deploy.plesk.desc": "Plesk HTTP API を使用して Web サイトの証明書をデプロイします",
+    "meta.deploy.plesk.label": "Plesk"
+  },
+  "ru-RU": {
+    "meta.deploy.plesk.desc": "Развёртывает сертификаты сайтов через HTTP API Plesk.",
+    "meta.deploy.plesk.label": "Plesk"
+  },
+  "zh-CN": {
+    "meta.deploy.plesk.desc": "通过 Plesk HTTP API 部署网站证书",
+    "meta.deploy.plesk.label": "Plesk"
+  },
+  "zh-TW": {
+    "meta.deploy.plesk.desc": "透過 Plesk HTTP API 部署網站憑證",
+    "meta.deploy.plesk.label": "Plesk"
+  }
+}

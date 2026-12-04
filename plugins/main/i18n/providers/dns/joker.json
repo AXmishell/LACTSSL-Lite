@@ -1,0 +1,22 @@
+{
+  "en-US": {
+    "meta.dns.joker.desc": "Manage DNS records through the joker.com API.",
+    "meta.dns.joker.label": "joker.com"
+  },
+  "ja-JP": {
+    "meta.dns.joker.desc": "joker.com API を使用して DNS レコードを管理します。",
+    "meta.dns.joker.label": "joker.com"
+  },
+  "ru-RU": {
+    "meta.dns.joker.desc": "Управление записями DNS через API joker.com.",
+    "meta.dns.joker.label": "joker.com"
+  },
+  "zh-CN": {
+    "meta.dns.joker.desc": "通过 joker.com 接口管理 DNS 记录。",
+    "meta.dns.joker.label": "joker.com"
+  },
+  "zh-TW": {
+    "meta.dns.joker.desc": "透過 joker.com API 管理 DNS 記錄。",
+    "meta.dns.joker.label": "joker.com"
+  }
+}
