@@ -108,6 +108,14 @@ func (s *Server) cryptoUnlock(c *gin.Context) {
 			return
 		}
 	}
+	// 全局并发上限：Argon2id 每次约占用 64 MiB 内存，必须限制同时执行的解锁请求数，
+	// 否则多 IP 并发可耗尽进程内存。达到上限时立即返回 429，不排队等待。
+	if !s.unlockSlots.TryAcquire() {
+		rateLimited(c, time.Second)
+		return
+	}
+	// defer 必须在 Unlock 之前注册，保证成功、失败及提前返回的所有路径都会释放槽位。
+	defer s.unlockSlots.Release()
 	if err := s.Keys.Unlock(c.Request.Context(), body.Passphrase); err != nil {
 		switch {
 		case errors.Is(err, keyring.ErrInvalidPassphrase):

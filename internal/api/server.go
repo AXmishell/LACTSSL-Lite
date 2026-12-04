@@ -119,6 +119,9 @@ type Server struct {
 	limiter  *rateLimiter
 	// unlockGuard 在单 IP 限流之外做进程级失败退避，抵御多 IP 分布式口令爆破。
 	unlockGuard *unlockGuard
+	// unlockSlots 是进程级解锁并发上限，避免多 IP 并发请求同时执行 Argon2id
+	// 耗尽内存与 CPU。
+	unlockSlots *concurrencyLimiter
 	// RateLimits 是各接口的限流阈值，零值表示全部使用内置默认值。
 	RateLimits ratelimit.Config
 	startedAt  time.Time
@@ -161,6 +164,7 @@ func New(st *store.Store, a *auth.Manager, mgr *service.Manager, entry string, w
 		RateLimits:        rateLimits,
 		limiter:           newRateLimiter(rateLimits.MaxKeys),
 		unlockGuard:       newUnlockGuard(),
+		unlockSlots:       newConcurrencyLimiter(maxConcurrentCryptoUnlocks),
 		startedAt:         time.Now(),
 		passkeyCeremonies: make(map[string]passkeyCeremony),
 	}
