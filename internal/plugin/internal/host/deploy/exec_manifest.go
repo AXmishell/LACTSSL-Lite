@@ -13,6 +13,9 @@ const FeatureMergedDeployers = pluginproto.FeatureMergedDeployers
 // FeatureDynamicOptions 告知插件脚本宿主支持 options 子命令与动态选项元数据。
 const FeatureDynamicOptions = pluginproto.FeatureDynamicOptions
 
+// FeatureChallengeWrite 告知插件脚本宿主支持 HTTP-01 验证文件写入能力。
+const FeatureChallengeWrite = pluginproto.FeatureChallengeWrite
+
 // Manifest 是 Lua 插件脚本通过 `manifest` 子命令输出的协议描述。
 type Manifest = pluginproto.DeployManifest
 

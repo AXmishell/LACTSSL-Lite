@@ -22,11 +22,10 @@ var publicAPIRoutes = map[string]bool{
 	"GET /api/auth/passkey/available":     true,
 	"POST /api/auth/passkey/login/begin":  true,
 	"POST /api/auth/passkey/login/finish": true,
-	// 数据库加密状态与解锁/恢复必须匿名可用：重启后会话可能仍有效，
-	// 但 TOTP 密钥与敏感数据在解锁前无法读取，登录流程无法完成。
-	"GET /api/crypto/status":   true,
-	"POST /api/crypto/unlock":  true,
-	"POST /api/crypto/recover": true,
+	// 数据库加密状态需要匿名可读，供登录页与路由守卫判断下一步；
+	// 解锁/恢复改为登录后调用：锁定态允许密码/通行密钥登录，
+	// 未登录请求不能直接尝试加密口令或恢复密钥。
+	"GET /api/crypto/status": true,
 }
 
 // normalizeAPIPath 把 /<entry>/api 路由模板归一成 /api，

@@ -75,6 +75,16 @@ function clampRenewDays(value: unknown, fallback: number): number {
   return Math.min(MAX_RENEW_DAYS, Math.max(MIN_RENEW_DAYS, Math.trunc(numeric)))
 }
 
+function normalizeFlowMode(value: unknown): FlowMode {
+  if (value === 'target_http01') return 'target_http01'
+  if (value === 'target_beta') return 'target_beta'
+  return 'standard'
+}
+
+function isTargetFlow(mode: FlowMode): boolean {
+  return mode !== 'standard'
+}
+
 function cleanName(value: unknown): string {
   if (typeof value !== 'string') return ''
   return Array.from(value.trim()).slice(0, MAX_NODE_NAME).join('')
@@ -225,7 +235,7 @@ export function readLastTaskConfig(): LastTaskConfig | null {
     return {
       version: 1,
       saved_at: typeof parsed.saved_at === 'string' ? parsed.saved_at : '',
-      flow_mode: parsed.flow_mode === 'target_beta' ? 'target_beta' : 'standard',
+      flow_mode: normalizeFlowMode(parsed.flow_mode),
       ca_mode: parsed.ca_mode === 'pool' ? 'pool' : 'single',
       ca: typeof parsed.ca === 'string' ? parsed.ca : '',
       ca_pool_id:
@@ -253,13 +263,13 @@ export function writeLastTaskConfig(source: LastTaskConfigSource, ctx: ReuseCont
   // 写入时先清洗一次，避免把失效引用和 secret 字段落到 localStorage。
   // Beta 流程不执行部署节点，快照也不保留它们，避免切回标准流程时出现幽灵模块。
   const nodes =
-    source.flow_mode === 'target_beta'
+    isTargetFlow(source.flow_mode)
       ? source.pipeline.filter((node) => node.type !== 'deploy')
       : source.pipeline
   const config: LastTaskConfig = {
     version: 1,
     saved_at: new Date().toISOString(),
-    flow_mode: source.flow_mode === 'target_beta' ? 'target_beta' : 'standard',
+    flow_mode: normalizeFlowMode(source.flow_mode),
     ca_mode: source.ca_mode === 'pool' ? 'pool' : 'single',
     ca: source.ca_mode === 'pool' ? '' : String(source.ca || ''),
     ca_pool_id:
@@ -288,7 +298,7 @@ export function buildCreateDefaults(
 
   const ca = resolveCA(base, last, ctx)
   const candidates =
-    last.flow_mode === 'target_beta'
+    isTargetFlow(last.flow_mode)
       ? last.pipeline.filter((node) => node.type !== 'deploy')
       : last.pipeline
   const sanitized = sanitizePipeline(candidates, ctx)
@@ -299,7 +309,7 @@ export function buildCreateDefaults(
       : [applyNode(), ...sanitized]
 
   return {
-    flow_mode: last.flow_mode === 'target_beta' ? 'target_beta' : 'standard',
+    flow_mode: normalizeFlowMode(last.flow_mode),
     ca_mode: ca.ca_mode,
     ca: ca.ca,
     ca_pool_id: ca.ca_pool_id,

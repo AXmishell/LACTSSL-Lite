@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"regexp"
@@ -37,6 +38,10 @@ type ACMERequest struct {
 	Email   string
 	EABKid  string
 	EABHMAC string
+	// Challenge 选择验证方式：dns01（默认）或 http01。
+	Challenge string
+	// HTTP01 是 HTTP-01 验证文件的写入实现；Challenge 为 http01 时必填。
+	HTTP01 acmeclient.HTTP01Provider
 }
 
 // ACMEResult 是签发结果。
@@ -292,21 +297,32 @@ func (m *Manager) Obtain(ctx context.Context, req ACMERequest) (result *ACMEResu
 	}
 
 	stage = "resolve_dns"
-	routes, accounts, err := m.resolveACMEDNSRoutes(req)
-	if err != nil {
-		return nil, err
-	}
-	provider, undo, err := newRoutedDNSProvider(routes, accounts)
-	if err != nil {
-		return nil, err
-	}
-	defer undo()
-	// 按 DNS 账户加锁，避免任务签发同时向同一服务商写入/清理 TXT 记录。
-	// 多账户按 ID 排序后依次加锁。
-	unlockDNS := m.lockDNSAccounts(DNSRouteAccountIDs(routes))
-	defer unlockDNS()
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	http01 := isHTTP01Challenge(req.Challenge)
+	var provider dnsprovider.Provider
+	if http01 {
+		// HTTP-01 不需要也不允许解析 DNS 路由或持有 DNS 锁：验证文件由
+		// 站点侧 presenter 写入，失败时不会留下任何 DNS 记录。
+		if req.HTTP01 == nil {
+			return nil, errors.New("http-01 challenge requires an HTTP-01 provider")
+		}
+	} else {
+		routes, accounts, err := m.resolveACMEDNSRoutes(req)
+		if err != nil {
+			return nil, err
+		}
+		routedProvider, undo, err := newRoutedDNSProvider(routes, accounts)
+		if err != nil {
+			return nil, err
+		}
+		defer undo()
+		// 按 DNS 账户加锁，避免任务签发同时向同一服务商写入/清理 TXT 记录。
+		// 多账户按 ID 排序后依次加锁。
+		unlockDNS := m.lockDNSAccounts(DNSRouteAccountIDs(routes))
+		defer unlockDNS()
+		provider = routedProvider
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 	}
 
 	stage = "create_client"
@@ -316,6 +332,15 @@ func (m *Manager) Obtain(ctx context.Context, req ACMERequest) (result *ACMEResu
 			return nil, limited
 		}
 		return nil, err
+	}
+	if http01 {
+		stage = "configure_http01"
+		if err := client.SetChallengeType("http-01"); err != nil {
+			return nil, fmt.Errorf("configure http-01 challenge type: %w", err)
+		}
+		if err := client.SetHTTP01Provider(req.HTTP01); err != nil {
+			return nil, fmt.Errorf("configure http-01 provider: %w", err)
+		}
 	}
 
 	stage = "new_order"
@@ -543,6 +568,17 @@ func caDirectoryURL(ca CADef, keyType certcrypto.KeyType) string {
 		return ca.RSAURL
 	}
 	return ca.URL
+}
+
+// isHTTP01Challenge 判断请求是否使用 HTTP-01 验证。
+// 空值与 dns-01 保持原有 DNS 流程。
+func isHTTP01Challenge(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "http01", "http-01":
+		return true
+	default:
+		return false
+	}
 }
 
 // certificateKeyType 把界面上的私钥类型转换为证书密钥类型。

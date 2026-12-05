@@ -165,6 +165,17 @@ func (s *Server) handleSetup(c *gin.Context) {
 	ok(c, resp)
 }
 
+// loginRequiresTOTP 判断本次登录是否必须校验 TOTP。
+// 锁定态下 TOTP 密钥以 v2 加密存储、当前进程无法读取，此时跳过 TOTP，
+// 由登录后的加密口令作为第二因子。只要密钥可读（包括解锁与登录并发发生
+// 的竞态），仍强制执行 TOTP；密钥为空且已解锁时也走校验，避免静默降级。
+func (s *Server) loginRequiresTOTP(user *model.User) bool {
+	if user == nil || !user.TOTPEnabled {
+		return false
+	}
+	return user.TOTPSecret != "" || !s.databaseLocked()
+}
+
 func (s *Server) handleLogin(c *gin.Context) {
 	var body struct {
 		Email    string `json:"email"`
@@ -175,12 +186,9 @@ func (s *Server) handleLogin(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	// 数据库锁定时不建立新会话：TOTP 密钥可能以 v2 加密存储，且前端应
-	// 先进入 /unlock。返回 423 让前端跳转解锁页，而不是误报 TOTP 失败。
-	if s.databaseLocked() {
-		failKey(c, http.StatusLocked, "api.error.database_locked")
-		return
-	}
+	// 锁定态允许先登录再解锁：密码哈希不加密，可直接校验；TOTP 密钥是
+	// v2 加密列，锁定时不可读，因此锁定态登录跳过 TOTP，由加密口令作为
+	// 第二因子。数据库已解锁时仍按原逻辑强制校验 TOTP。
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 
 	// 登录限流：IP 维度在密码校验前扣减，成功后归还；账户维度只对失败扣减，
@@ -215,7 +223,7 @@ func (s *Server) handleLogin(c *gin.Context) {
 		failKey(c, http.StatusUnauthorized, "api.error.bad_credentials")
 		return
 	}
-	if user.TOTPEnabled {
+	if s.loginRequiresTOTP(user) {
 		if strings.TrimSpace(body.TOTP) == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"success":       false,
@@ -248,7 +256,8 @@ func (s *Server) handleLogin(c *gin.Context) {
 	s.resetLoginFailures(c, user.ID)
 	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.login_success", map[string]any{"ip": s.clientIP(c)})
 	s.notifyLogin(c, user, model.SecurityEventLoginPassword, "password", false)
-	ok(c, gin.H{"expire_at": expire, "user": user})
+	// unlock_required 让前端在登录成功后确认是否先进入 /unlock。
+	ok(c, gin.H{"expire_at": expire, "user": user, "unlock_required": s.databaseLocked()})
 }
 
 // handleLogout 清除会话 Cookie。令牌本身无状态，客户端也可能已过期，因此不要求登录，

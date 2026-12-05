@@ -2,15 +2,14 @@
   <el-dialog
     v-model="dialogVisible"
     :title="editingId ? t('tasks.editTitle') : t('tasks.createTitle')"
-    width="min(1240px, 94vw)"
-    top="4vh"
+    fullscreen
+    modal-class="task-pipeline-modal"
     destroy-on-close
-    :class="['task-pipeline-dialog', form.flow_mode === 'target_beta' ? 'is-beta' : '']"
+    class="task-pipeline-dialog"
   >
     <div class="dialog-head">
       <div class="dialog-head-main">
         <el-input v-model="form.name" :placeholder="t('tasks.namePlaceholder')" maxlength="60" clearable />
-        <span class="dialog-hint">{{ form.flow_mode === 'target_beta' ? t('tasks.betaHint') : t('tasks.pipelineHint') }}</span>
       </div>
       <div class="dialog-enable">
         <span class="muted">{{ form.enabled ? t('tasks.enabled') : t('tasks.paused') }}</span>
@@ -22,8 +21,9 @@
       <el-radio-group v-model="form.flow_mode" @change="onFlowModeChange">
         <el-radio-button value="standard">{{ t('tasks.flowStandard') }}</el-radio-button>
         <el-radio-button value="target_beta">{{ t('tasks.flowTargetBeta') }}</el-radio-button>
+        <el-radio-button value="target_http01">{{ t('tasks.flowTargetHTTP01') }}</el-radio-button>
       </el-radio-group>
-      <span class="muted">{{ form.flow_mode === 'target_beta' ? t('tasks.betaModeHint') : t('tasks.standardModeHint') }}</span>
+      <span class="muted">{{ isHTTP01 ? t('tasks.http01ModeHint') : isTargetFlow ? t('tasks.betaModeHint') : t('tasks.standardModeHint') }}</span>
       <div v-if="!editingId && lastConfigApplied" class="last-config-hint">
         <span>
           {{ reusedDeployCount
@@ -353,16 +353,20 @@
     <div v-else class="beta-editor">
       <div class="beta-main">
         <TargetFlowEditor
+          ref="targetFlowRef"
           v-model="form.target_flow"
           :deploy-accounts="deployAccounts"
           :public-ca="!isPrivateCA"
           :no-key-storage="form.no_key_storage"
+          :flow-mode="form.flow_mode"
+          :challenge="isHTTP01 ? 'http01' : 'dns01'"
+          :fullscreen="true"
         />
       </div>
 
       <aside class="beta-side">
         <div class="beta-side-head">
-          <span class="beta-side-step">5</span>
+          <span class="beta-side-step"><el-icon><Setting /></el-icon></span>
           <div>
             <div class="beta-side-title">{{ t('tasks.betaStepSettings') }}</div>
             <div class="beta-side-sub">{{ t('tasks.betaStepSettingsHint') }}</div>
@@ -372,7 +376,7 @@
         <section class="beta-settings">
           <div class="beta-settings-title">{{ t('tasks.betaApplySettings') }}</div>
         <el-form label-position="top" class="config-form">
-          <el-form-item v-if="!isPrivateCA && !isZotrusCA" :label="t('tasks.dnsAccount')" required>
+          <el-form-item v-if="!isHTTP01 && !isPrivateCA && !isZotrusCA" :label="t('tasks.dnsAccount')" required>
             <el-select v-model="form.dns_account_id" :placeholder="t('tasks.dnsPlaceholder')" style="width: 100%">
               <el-option :label="t('tasks.dnsAutoOption')" :value="0" />
               <el-option v-for="item in dnsAccounts" :key="item.id" :label="`${item.name} · ${dnsLabel(item.provider)}`" :value="item.id" />
@@ -380,6 +384,7 @@
             <div v-if="!dnsAccounts.length" class="form-help warn">{{ t('tasks.noDns') }}</div>
             <div v-else-if="!form.dns_account_id" class="form-help">{{ t('tasks.dnsAutoBetaHint') }}</div>
           </el-form-item>
+          <div v-else-if="isHTTP01" class="config-tip" style="margin-bottom: 12px">{{ t('tasks.http01Hint') }}</div>
           <div v-else-if="isZotrusCA" class="config-tip" style="margin-bottom: 12px">{{ t('tasks.zotrusBetaUnsupported') }}</div>
           <div v-else class="config-tip" style="margin-bottom: 12px">{{ t('tasks.privateCADnsTip') }}</div>
           <el-form-item :label="t('tasks.caMode')">
@@ -406,10 +411,10 @@
             <el-form-item v-else :label="t('tasks.caLabel')">
               <el-select v-model="form.ca" style="width: 100%" @change="onCAValueChange">
                 <el-option-group :label="t('tasks.publicCA')">
-                  <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" :disabled="ca.value === 'zotrus' && form.flow_mode === 'target_beta'" />
+                  <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" :disabled="ca.value === 'zotrus' && isTargetFlow" />
                 </el-option-group>
                 <el-option-group v-if="meta?.private_cas?.length" :label="t('tasks.privateCA')">
-                  <el-option v-for="ca in meta?.private_cas || []" :key="ca.value" :label="ca.label" :value="ca.value" />
+                  <el-option v-for="ca in meta?.private_cas || []" :key="ca.value" :label="ca.label" :value="ca.value" :disabled="isHTTP01" />
                 </el-option-group>
               </el-select>
             </el-form-item>
@@ -420,6 +425,18 @@
               <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2Hint') }}</div>
             </el-form-item>
           </div>
+          <el-form-item v-if="isHTTP01" :label="t('tasks.http01Title')">
+            <div class="http01-settings">
+              <div class="config-tip" style="margin-bottom: 2px">{{ t('tasks.http01AutoCleanupHint') }}</div>
+              <div class="http01-row">
+                <div class="http01-row-main">
+                  <span>{{ t('tasks.http01Probe') }}</span>
+                  <div class="form-help">{{ t('tasks.http01ProbeHint') }}</div>
+                </div>
+                <el-switch v-model="http01Probe" />
+              </div>
+            </div>
+          </el-form-item>
           <div class="grid grid-2" style="gap: 0 16px">
             <el-form-item :label="t('tasks.autoRenew')">
               <div class="flex gap-10">
@@ -481,7 +498,7 @@
 
     <template #footer>
       <el-button @click="dialogVisible = false">{{ t('tasks.cancel') }}</el-button>
-      <el-button type="primary" :loading="saving" @click="save">{{ editingId ? t('tasks.saveChanges') : t('tasks.createAndRun') }}</el-button>
+      <el-button type="primary" :loading="saving || checkingPlan" @click="save">{{ editingId ? t('tasks.saveChanges') : t('tasks.createAndRun') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -490,7 +507,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, ArrowUp, Bell, Delete, DocumentAdd, Plus, Rank, UploadFilled } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowUp, Bell, Delete, DocumentAdd, Plus, Rank, Setting, UploadFilled } from '@element-plus/icons-vue'
 import { api } from '../../api'
 import { loadSettings } from '../../store'
 import { enabledNotifyChannels } from '../../notifyChannels'
@@ -511,6 +528,7 @@ import {
   createPipelineNode,
   defaultPipeline,
   defaultTargetFlow,
+  isTargetFlowMode,
   normalizeTargetFlowConfig,
   taskPipelineForRow
 } from '../../composables/useTaskPayload'
@@ -547,11 +565,13 @@ const deployAccounts = computed(() => props.deployAccounts)
 const dialogVisible = ref(false)
 const editingId = ref(0)
 const saving = ref(false)
+const checkingPlan = ref(false)
 const notifySettings = ref<Settings | null>(null)
 const availableNotifyChannels = computed(() => enabledNotifyChannels(notifySettings.value))
 // 新建任务时是否已应用“上一次配置”快照；点击“使用默认配置”后隐藏提示。
 const lastConfigApplied = ref(false)
 const selectedNodeId = ref('apply')
+const targetFlowRef = ref<{ ensureFresh: () => Promise<boolean> } | null>(null)
 const pipelineListRef = ref<HTMLElement | null>(null)
 const verifyingNode = ref(false)
 const nodeVerifyResult = ref<VerifyResult | null>(null)
@@ -576,11 +596,20 @@ const form = reactive<TaskFormState>({
 
 const isPrivateCA = computed(() => form.ca_mode === 'single' && form.ca.startsWith('private-ca:'))
 const isZotrusCA = computed(() => form.ca_mode === 'single' && form.ca === 'zotrus')
+const isTargetFlow = computed(() => isTargetFlowMode(form.flow_mode))
+const isHTTP01 = computed(() => form.flow_mode === 'target_http01')
+
+const http01Probe = computed({
+  get: () => form.target_flow.http01?.probe_before_submit === true,
+  set: (value: boolean) => {
+    form.target_flow.http01 = { ...(form.target_flow.http01 || {}), probe_before_submit: value }
+  }
+})
 
 // 域名输入框聚焦时暂不提示单行校验结果，避免还没输入完就被判为不合法。
 const domainsEditing = ref(false)
 const domainInvalidLines = computed(() =>
-  form.flow_mode === 'standard' ? invalidDomainLines(form.domainsText) : []
+  !isTargetFlow.value ? invalidDomainLines(form.domainsText) : []
 )
 const visibleDomainInvalidLines = computed(() => (domainsEditing.value ? [] : domainInvalidLines.value))
 
@@ -642,12 +671,12 @@ const selectedDeployAccount = computed(() =>
 )
 // 标准流程的证书域名同时用于部署节点自动匹配网站名称；目标流程 Beta 由预览选择站点。
 const matchDeployDomains = computed(() =>
-  form.flow_mode === 'standard' ? [...new Set(splitLines(form.domainsText))] : []
+  !isTargetFlow.value ? [...new Set(splitLines(form.domainsText))] : []
 )
 const selectedCAPool = computed(() => (meta.value?.ca_pools || []).find((pool) => pool.id === form.ca_pool_id) || null)
 const betaNotifyNode = computed(() => form.pipeline.find((node) => node.type === 'notify') || null)
 const reusedDeployCount = computed(() =>
-  form.flow_mode === 'target_beta'
+  isTargetFlow.value
     ? 0
     : form.pipeline.filter((node) => node.type === 'deploy').length
 )
@@ -667,12 +696,29 @@ function onCAModeChange(mode: 'single' | 'pool'): void {
 }
 
 function onFlowModeChange(mode: FlowMode): void {
-  if (mode === 'target_beta') {
+  if (mode !== 'standard') {
     if (!form.pipeline.some((node) => node.type === 'apply')) {
       form.pipeline.unshift({ id: 'apply', type: 'apply', name: '', enabled: true, config: {} })
     }
     if (!form.pipeline.some((node) => node.type === 'notify')) {
       form.pipeline.push(createPipelineNode('notify', deployAccounts.value))
+    }
+  }
+  if (!form.target_flow.http01) {
+    form.target_flow.http01 = { keep_challenge: false, retention_days: 0, probe_before_submit: false }
+  }
+  form.target_flow.challenge = mode === 'target_http01' ? 'http01' : 'dns01'
+  if (mode === 'target_http01') {
+    form.dns_account_id = 0
+    form.dns_routes = []
+    resetDNSResolve()
+    // HTTP-01 只能配合公共 ACME CA；切到该模式时主动避开私有 CA 与零信。
+    if (
+      form.ca_mode === 'single' &&
+      (form.ca.startsWith('private-ca:') || form.ca === 'zotrus')
+    ) {
+      form.ca =
+        meta.value?.cas?.find((ca) => ca.value !== 'zotrus')?.value || 'letsencrypt'
     }
   }
   selectedNodeId.value = 'apply'
@@ -889,6 +935,7 @@ async function openCreate(): Promise<void> {
     enabled: true,
     target_flow: defaultTargetFlow()
   })
+  form.target_flow.challenge = form.flow_mode === 'target_http01' ? 'http01' : 'dns01'
   // 快照里的 DNS 账户只是软默认值：不标记为手动选择，域名自动匹配仍可覆盖。
   dnsAutoApplied.value = false
   dnsManualSelected.value = false
@@ -912,6 +959,7 @@ function useDefaultCreateConfig(): void {
     enabled: form.enabled,
     target_flow: defaultTargetFlow()
   })
+  form.target_flow.challenge = mode === 'target_http01' ? 'http01' : 'dns01'
   lastConfigApplied.value = false
   dnsAutoApplied.value = false
   dnsManualSelected.value = false
@@ -946,6 +994,14 @@ async function openEdit(row: Task): Promise<void> {
   const poolID = applyConfig?.ca_pool_id || row.ca_pool_id || 0
   const caValue = applyConfig?.ca || row.ca
   const savedRoutes = row.dns_routes || []
+  const flowMode: FlowMode =
+    row.flow_mode === 'target_http01'
+      ? 'target_http01'
+      : row.flow_mode === 'target_beta'
+        ? 'target_beta'
+        : 'standard'
+  const targetFlow = normalizeTargetFlowConfig(row.target_flow)
+  targetFlow.challenge = flowMode === 'target_http01' ? 'http01' : 'dns01'
   Object.assign(form, {
     name: row.name,
     domainsText: (row.domains || []).join('\n'),
@@ -960,8 +1016,8 @@ async function openEdit(row: Task): Promise<void> {
     renew_days: row.renew_days,
     enabled: row.enabled,
     pipeline,
-    flow_mode: row.flow_mode === 'target_beta' ? 'target_beta' : 'standard',
-    target_flow: normalizeTargetFlowConfig(row.target_flow)
+    flow_mode: flowMode,
+    target_flow: targetFlow
   })
   if (savedRoutes.length) {
     loadSavedRoutes(savedRoutes)
@@ -978,7 +1034,7 @@ async function openEdit(row: Task): Promise<void> {
 
 async function save(): Promise<void> {
   const domains = splitLines(form.domainsText)
-  if (form.flow_mode !== 'target_beta') {
+  if (!isTargetFlow.value) {
     // 逐行校验，只提示具体不合法的行，避免整份列表一次性被判失败。
     const invalid = invalidDomainLines(form.domainsText)
     if (invalid.length) {
@@ -994,7 +1050,7 @@ async function save(): Promise<void> {
     selectedNodeId.value = 'apply'
     return
   }
-  if (form.flow_mode === 'target_beta') {
+  if (isTargetFlow.value) {
     if (!form.target_flow.sources?.length) {
       ElMessage.warning(t('tasks.betaTargetRequired'))
       return
@@ -1003,13 +1059,35 @@ async function save(): Promise<void> {
       ElMessage.warning(t('tasks.betaTargetRequired'))
       return
     }
+    if (isHTTP01.value) {
+      const wildcardExtra = Object.values(form.target_flow.policy?.extra_domains || {})
+        .flat()
+        .some((domain) => String(domain || '').trim().startsWith('*.'))
+      if (wildcardExtra) {
+        ElMessage.warning(t('tasks.http01WildcardUnsupported'))
+        return
+      }
+    }
+    // 图形化控制模式下，保存前必须有一份与当前配置一致且成功的预览，
+    // 避免把执行期才会暴露的分组错误（无站点、单站点超限等）带进任务。
+    checkingPlan.value = true
+    let fresh = false
+    try {
+      fresh = targetFlowRef.value ? await targetFlowRef.value.ensureFresh() : true
+    } finally {
+      checkingPlan.value = false
+    }
+    if (!fresh) {
+      ElMessage.warning(t('tasks.betaPreviewRequired'))
+      return
+    }
   } else if (!domains.length) {
     ElMessage.warning(t('tasks.domainsRequired'))
     selectedNodeId.value = 'apply'
     return
   }
   await ensureDNSAccountForSave(domains)
-  if (!isPrivateCA.value && form.flow_mode !== 'target_beta' && !form.dns_account_id && !form.dns_routes.length) {
+  if (!isPrivateCA.value && !isTargetFlow.value && !form.dns_account_id && !form.dns_routes.length) {
     ElMessage.warning(t('tasks.dnsRequired'))
     selectedNodeId.value = 'apply'
     return
@@ -1026,7 +1104,7 @@ async function save(): Promise<void> {
   }
   if (
     form.no_key_storage &&
-    form.flow_mode === 'standard' &&
+    !isTargetFlow.value &&
     !form.pipeline.some((node) => node.type === 'deploy' && node.enabled)
   ) {
     ElMessage.warning(t('tasks.noKeyStorageDeployRequired'))
@@ -1034,7 +1112,7 @@ async function save(): Promise<void> {
     return
   }
   for (const node of form.pipeline) {
-    if (form.flow_mode === 'target_beta') continue
+    if (isTargetFlow.value) continue
     if (node.type !== 'deploy' || !node.enabled) continue
     const account = deployAccounts.value.find((item) => item.id === node.config.deploy_account_id)
     if (!account) {
@@ -1094,10 +1172,11 @@ defineExpose({ openCreate, openEdit })
 }
 .dialog-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 18px;
-  padding-bottom: 16px;
+  height: 32px;
+  padding: 0px;
   border-bottom: 1px solid #eef2f8;
 }
 .dialog-head-main {
@@ -1107,18 +1186,12 @@ defineExpose({ openCreate, openEdit })
 .dialog-head-main .el-input {
   max-width: 520px;
 }
-.dialog-hint {
-  display: block;
-  margin-top: 8px;
-  font-size: 12px;
-  color: #94a3b8;
-}
 .dialog-enable {
   display: flex;
   align-items: center;
   gap: 10px;
   flex: none;
-  padding-top: 6px;
+  padding-top: 0;
 }
 .pipeline-editor {
   display: grid;
@@ -1439,9 +1512,15 @@ defineExpose({ openCreate, openEdit })
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 0 14px;
-  margin-bottom: 14px;
+  padding: 0;
+  margin: 0;
   border-bottom: 1px solid var(--kp-border);
+}
+/* Element Plus 2.14 用 outline 画单选按钮边框，outline 画在盒子外侧，
+   会和输入框（inset 边框）、画布（普通 border）的可见边缘错开 1px。
+   把 outline 收进盒子 1px，让三段内容的左边框落在同一条线上。 */
+.flow-mode-bar :deep(.el-radio-button__inner) {
+  outline-offset: -1px;
 }
 .last-config-hint {
   display: flex;
@@ -1460,7 +1539,7 @@ defineExpose({ openCreate, openEdit })
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 16px;
   align-items: start;
-  margin-top: 18px;
+  margin: 0;
 }
 .beta-main {
   min-width: 0;
@@ -1527,23 +1606,110 @@ defineExpose({ openCreate, openEdit })
   color: #94a3b8;
   font-size: 13px;
 }
-/* Beta 弹窗固定为一屏：只滚动编辑器主体，底部保存按钮始终可见。 */
-:global(.task-pipeline-dialog.is-beta .el-dialog__body) {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - 200px);
+/* 任务编辑器固定为工作区全屏：左侧让出固定侧栏，顶部不再保留顶栏。 */
+:global(.el-overlay.task-pipeline-modal) {
+  left: var(--kp-sidebar-w);
+  top: 0;
+  right: 0;
+  bottom: 0;
   overflow: hidden;
 }
-.task-pipeline-dialog.is-beta .beta-editor {
+/* 内部定位层必须改为绝对定位，否则 fixed 仍会以浏览器视口为参照。 */
+:global(.el-overlay.task-pipeline-modal .el-overlay-dialog) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+@media (max-width: 860px) {
+  :global(.el-overlay.task-pipeline-modal) {
+    left: 0;
+  }
+}
+
+/* 弹窗本身改成上中下三段式，标题栏和底部按钮固定，只有编辑器滚动。 */
+:global(.el-dialog.task-pipeline-dialog.is-fullscreen) {
+  width: 100% !important;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--kp-border);
+  box-shadow: none;
+}
+:global(.el-dialog.task-pipeline-dialog.is-fullscreen .el-dialog__header) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: var(--kp-topbar-h);
+  margin: 0;
+  padding: 0 52px 0 20px;
+  border-bottom: 1px solid var(--kp-border);
+  box-sizing: border-box;
+}
+/* 关闭按钮的定位参照是 .el-dialog，按标题栏高度做垂直居中。 */
+:global(.el-dialog.task-pipeline-dialog.is-fullscreen .el-dialog__headerbtn) {
+  top: calc((var(--kp-topbar-h) - 48px) / 2);
+}
+:global(.el-dialog.task-pipeline-dialog.is-fullscreen .el-dialog__body) {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 4px;
+  max-height: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px;
 }
-@media (max-width: 1220px) {
-  .beta-editor {
+:global(.el-dialog.task-pipeline-dialog.is-fullscreen .el-dialog__footer) {
+  flex: none;
+  padding: 12px 20px;
+  border-top: 1px solid var(--kp-border);
+  background: #fff;
+}
+
+/* 标题区与模式切换条固定在主体顶部，不随编辑器滚动。 */
+:global(.task-pipeline-dialog.is-fullscreen .dialog-head),
+:global(.task-pipeline-dialog.is-fullscreen .flow-mode-bar) {
+  flex: none;
+}
+:global(.task-pipeline-dialog.is-fullscreen .beta-editor),
+:global(.task-pipeline-dialog.is-fullscreen .pipeline-editor) {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0;
+}
+
+/* 宽屏：左编辑区与右侧设置各自滚动，流程条在左列内吸顶。 */
+@media (min-width: 1441px) {
+  :global(.task-pipeline-dialog.is-fullscreen .beta-editor) {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 22vw, 420px);
+    align-items: stretch;
+    overflow: hidden;
+  }
+  :global(.task-pipeline-dialog.is-fullscreen .beta-main),
+  :global(.task-pipeline-dialog.is-fullscreen .beta-side) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+  }
+}
+
+/* 窄屏：两列改单列，只保留编辑器外层一个滚动容器。 */
+@media (max-width: 1440px) {
+  :global(.task-pipeline-dialog.is-fullscreen .beta-editor) {
     grid-template-columns: 1fr;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+  }
+  :global(.task-pipeline-dialog.is-fullscreen .beta-main),
+  :global(.task-pipeline-dialog.is-fullscreen .beta-side) {
+    min-height: auto;
+    overflow: visible;
   }
   .beta-side {
     display: grid;
@@ -1557,7 +1723,53 @@ defineExpose({ openCreate, openEdit })
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 全屏时取消证书组的内层高度限制，交给列级滚动统一处理。 */
+:global(.task-pipeline-dialog.is-fullscreen .tf-groups) {
+  max-height: none;
+}
+
+/* 普通流程同样撑满工作区。 */
+:global(.task-pipeline-dialog.is-fullscreen .pipeline-editor) {
+  min-height: 0;
+  overflow: hidden;
+}
+:global(.task-pipeline-dialog.is-fullscreen .pipeline-flow) {
+  max-height: none;
+  min-height: 0;
+}
+:global(.task-pipeline-dialog.is-fullscreen .pipeline-list) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+:global(.task-pipeline-dialog.is-fullscreen .pipeline-config) {
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+}
+.http01-settings {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.http01-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.http01-row-main {
+  min-width: 0;
+}
+.http01-row .form-help {
+  margin-top: 2px;
+}
+
 @media (max-width: 760px) {
+  .http01-row {
+    align-items: flex-start;
+  }
   .beta-editor {
     gap: 12px;
   }
@@ -1566,9 +1778,6 @@ defineExpose({ openCreate, openEdit })
   }
   .beta-side .grid-2 {
     grid-template-columns: 1fr;
-  }
-  :global(.task-pipeline-dialog.is-beta .el-dialog__body) {
-    max-height: calc(100vh - 170px);
   }
 }
 </style>

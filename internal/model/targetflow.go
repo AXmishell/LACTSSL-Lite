@@ -4,10 +4,22 @@ import "time"
 
 // 任务流程模式。standard 是原有的「先申请、再部署」流程；
 // target_beta 会先读取目标站点，再按证书分配策略申请与部署。
+// target_http01 在目标流程基础上使用 HTTP-01 校验，直接把验证文件写入目标站点。
 const (
-	FlowStandard   = "standard"
-	FlowTargetBeta = "target_beta"
+	FlowStandard     = "standard"
+	FlowTargetBeta   = "target_beta"
+	FlowTargetHTTP01 = "target_http01"
 )
+
+// IsTargetFlow 判断流程模式是否为目标流程（standard 以外均为目标流程）。
+func IsTargetFlow(mode string) bool {
+	switch mode {
+	case FlowTargetBeta, FlowTargetHTTP01:
+		return true
+	default:
+		return false
+	}
+}
 
 // 目标流程 Beta 的证书分配策略。
 const (
@@ -16,6 +28,7 @@ const (
 	StrategyPerBaseDomain = "per_base_domain"
 	StrategySingle        = "single"
 	StrategyPerSource     = "per_source"
+	StrategyWildcard      = "wildcard"
 	StrategyCustom        = "custom"
 )
 
@@ -41,10 +54,25 @@ type TargetFlowConfig struct {
 	Sources   []TargetSource `json:"sources,omitempty"`
 	Selection SiteSelection  `json:"selection"`
 	Policy    CertPolicy     `json:"policy"`
+	// SiteDomains 按站点手动补充域名，键是 TargetSite.Key（accountID|identifier）。
+	// 手动域名合并到读取结果，用于站点本身没有绑定域名的场景。
+	SiteDomains map[string][]string `json:"site_domains,omitempty"`
 	// Overrides 用于「自定义分组」：每个分组显式列出站点稳定键。
 	Overrides []CertGroupOverride `json:"group_overrides,omitempty"`
+	// Challenge 是校验方式：dns01 | http01。
+	Challenge string `json:"challenge,omitempty"`
+	// HTTP01 保存 HTTP-01 校验的附加选项。
+	HTTP01 HTTP01Config `json:"http01,omitempty"`
 	// LastResult 只保留最近一次执行的摘要，供任务列表展示。
 	LastResult *TargetFlowResult `json:"last_result,omitempty"`
+}
+
+// HTTP01Config 是 target_http01 流程的校验选项。
+// 验证文件默认在签发完成后删除；KeepChallenge 仅用于需要人工排查的临时场景。
+type HTTP01Config struct {
+	KeepChallenge     bool `json:"keep_challenge,omitempty"`
+	RetentionDays     int  `json:"retention_days,omitempty"`
+	ProbeBeforeSubmit bool `json:"probe_before_submit,omitempty"`
 }
 
 // TargetSource 描述一个用于读取站点的部署目标。
@@ -99,18 +127,23 @@ type TargetFlowSummary struct {
 // TargetSite 是目标系统中读取到的一个可部署站点。
 type TargetSite struct {
 	// Key 是跨次发现的稳定键：accountID|identifier，缺省时退回 accountID|value。
-	Key            string   `json:"key"`
-	AccountID      int64    `json:"account_id"`
-	AccountName    string   `json:"account_name,omitempty"`
-	AccountType    string   `json:"account_type,omitempty"`
-	Value          string   `json:"value"`
-	Name           string   `json:"name,omitempty"`
-	Domains        []string `json:"domains"`
-	Selected       bool     `json:"selected"`
-	Status         string   `json:"status"`
-	Warnings       []string `json:"warnings,omitempty"`
-	SiteField      string   `json:"site_field,omitempty"`
-	MultipleValues bool     `json:"multiple_values,omitempty"`
+	Key         string   `json:"key"`
+	AccountID   int64    `json:"account_id"`
+	AccountName string   `json:"account_name,omitempty"`
+	AccountType string   `json:"account_type,omitempty"`
+	Value       string   `json:"value"`
+	Name        string   `json:"name,omitempty"`
+	Domains     []string `json:"domains"`
+	// ExcludedDomains 是因公共 CA 限制被排除、不参与证书申请的域名（如 IP）。
+	// 仅用于界面展示，不会进入证书组。
+	ExcludedDomains []string `json:"excluded_domains,omitempty"`
+	Selected        bool     `json:"selected"`
+	Status          string   `json:"status"`
+	Warnings        []string `json:"warnings,omitempty"`
+	SiteField       string   `json:"site_field,omitempty"`
+	MultipleValues  bool     `json:"multiple_values,omitempty"`
+	// Webroot 是站点根目录，HTTP-01 校验文件会写入其 .well-known/acme-challenge。
+	Webroot string `json:"webroot,omitempty"`
 }
 
 // CertGroup 是一张待申请/待复用证书及其关联站点。

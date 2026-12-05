@@ -110,6 +110,8 @@ type DeployPlanObject struct {
 	Domains []string `json:"domains,omitempty"`
 	// Identifiers 是对象的稳定 ID 等别名，仅用于匹配用户显式选择值。
 	Identifiers []string `json:"identifiers,omitempty"`
+	// Webroot 是站点根目录，供 HTTP-01 验证文件定位使用。
+	Webroot string `json:"webroot,omitempty"`
 }
 
 // DeployPlanResponse 是 plan 的 stdout 响应。
@@ -119,6 +121,28 @@ type DeployPlanResponse struct {
 	Field    string             `json:"field"`
 	Multiple bool               `json:"multiple,omitempty"`
 	Objects  []DeployPlanObject `json:"objects"`
+}
+
+// DeployChallengeRequest 是 challenge 的 stdin 请求。
+// present 写入 HTTP-01 验证文件，cleanup 删除该文件。
+type DeployChallengeRequest struct {
+	Action   string            `json:"action"` // present | cleanup
+	Protocol string            `json:"protocol,omitempty"`
+	Provider string            `json:"provider"`
+	Domain   string            `json:"domain"`
+	Site     string            `json:"site,omitempty"`
+	Token    string            `json:"token"`
+	KeyAuth  string            `json:"key_auth"`
+	Auth     map[string]string `json:"auth,omitempty"`
+	Config   map[string]string `json:"config,omitempty"`
+	Locale   string            `json:"locale,omitempty"`
+}
+
+// DeployChallengeResponse 是 challenge 的 stdout 响应。
+type DeployChallengeResponse struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message,omitempty"`
+	Path    string `json:"path,omitempty"`
 }
 
 // DeployRequest 是 deploy / verify 的 stdin 请求。

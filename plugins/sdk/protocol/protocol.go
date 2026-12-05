@@ -38,6 +38,11 @@ const FeatureVerifyWrite = "verify-write-v1"
 // FeaturePlan 表示宿主支持 plan 子命令，可在批量部署前读取可部署对象。
 const FeaturePlan = "plan-v1"
 
+// FeatureChallengeWrite 表示部署目标支持 HTTP-01 验证文件的写入与清理，
+// 宿主通过 challenge 子命令把 keyAuth 写到目标站点的
+// .well-known/acme-challenge/<token> 并在需要时删除。
+const FeatureChallengeWrite = "challenge-write-v1"
+
 // FeatureRecordWrite 表示 present / cleanup 请求可以携带 record_name、
 // record_value、record_type，从而写入任意名称与值的记录（例如 ZoTrus 风格的
 // 自定义 TXT 记录）。宿主在环境变量中声明该特性；服务商在 manifest 的

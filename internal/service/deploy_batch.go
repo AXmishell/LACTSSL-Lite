@@ -16,6 +16,8 @@ type DeployObject struct {
 	Name        string
 	Domains     []string
 	Identifiers []string
+	// Webroot 是面板站点的网站根目录，供 HTTP-01 验证文件写入使用。
+	Webroot string
 }
 
 // DeployObjectPlan 是目标系统返回的部署对象清单。
@@ -94,6 +96,7 @@ func (m *Manager) PlanDeployObjects(ctx context.Context, account *model.DeployAc
 			Name:        object.Name,
 			Domains:     object.Domains,
 			Identifiers: object.Identifiers,
+			Webroot:     object.Webroot,
 		})
 	}
 	return out, nil

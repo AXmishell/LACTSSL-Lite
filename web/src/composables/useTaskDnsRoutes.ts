@@ -98,10 +98,15 @@ export function useTaskDnsRoutes(options: TaskDnsRoutesOptions) {
     dnsManualSelected.value = routes.length > 1
   }
 
+  function usesHTTP01Challenge(): boolean {
+    return form.flow_mode === 'target_http01' || form.target_flow?.challenge === 'http01'
+  }
+
   function scheduleDNSResolve(): void {
     if (
       !dialogVisible.value ||
       form.flow_mode !== 'standard' ||
+      usesHTTP01Challenge() ||
       isPrivateCA.value ||
       !dnsAccounts.value.length
     ) {
@@ -196,7 +201,7 @@ export function useTaskDnsRoutes(options: TaskDnsRoutesOptions) {
 
   // 保存前把尚未完成的匹配立即跑完，避免用户在防抖窗口内直接提交时用到默认账户。
   async function ensureDNSAccountForSave(domains: string[]): Promise<void> {
-    if (form.flow_mode !== 'standard' || isPrivateCA.value) return
+    if (form.flow_mode !== 'standard' || usesHTTP01Challenge() || isPrivateCA.value) return
     if (!domains.length || !dnsAccounts.value.length || dnsManualSelected.value) return
     if (dnsResolve.status === 'matched' || dnsResolve.status === 'failed') return
     if (dnsResolveTimer) {

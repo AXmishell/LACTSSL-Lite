@@ -200,11 +200,7 @@ func (s *Server) handlePasskeyAvailability(c *gin.Context) {
 }
 
 func (s *Server) handlePasskeyLoginBegin(c *gin.Context) {
-	// 与登录 finish 一致：数据库锁定时先引导前端去 /unlock，不发起无意义的通行密钥挑战。
-	if s.databaseLocked() {
-		failKey(c, http.StatusLocked, "api.error.database_locked")
-		return
-	}
+	// 通行密钥凭据不加密，锁定态也可以完成登录；解锁在登录之后进行。
 	if allowed, wait := s.allow(ratelimit.PasskeyLoginBegin, "passkey:login:begin:"+s.clientRateKey(c)); !allowed {
 		rateLimited(c, wait)
 		return
@@ -228,11 +224,7 @@ func (s *Server) handlePasskeyLoginBegin(c *gin.Context) {
 }
 
 func (s *Server) handlePasskeyLoginFinish(c *gin.Context) {
-	// 与密码登录一致：锁定期间不建立新会话，先引导到 /unlock。
-	if s.databaseLocked() {
-		failKey(c, http.StatusLocked, "api.error.database_locked")
-		return
-	}
+	// 与密码登录一致：锁定态允许先登录，登录成功后由前端进入 /unlock。
 	var body passkeyCredentialBody
 	if err := c.ShouldBindJSON(&body); err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
@@ -290,7 +282,7 @@ func (s *Server) handlePasskeyLoginFinish(c *gin.Context) {
 	s.resetLoginFailures(c, user.ID)
 	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.passkey_login_success", map[string]any{"ip": s.clientIP(c)})
 	s.notifyLogin(c, user, model.SecurityEventLoginPasskey, "passkey", false)
-	ok(c, gin.H{"expire_at": expire, "user": user})
+	ok(c, gin.H{"expire_at": expire, "user": user, "unlock_required": s.databaseLocked()})
 }
 
 // updatePasskeyCredential 保存认证后更新的签名计数与凭据标记。

@@ -41,6 +41,17 @@ make docker
 
 首次启动会在当前目录生成 `config.yaml` 与 `data/`。
 
+在 Windows 上从源码构建（需要 PowerShell 7、Go、Node.js 与 MinGW-w64）：
+
+```powershell
+pwsh -File scripts/build-windows.ps1
+# 或直接运行
+scripts\build-windows.cmd
+```
+
+产物位于 `dist/`：`lactssl.exe`、`lactssl.exe.sha256` 与 `lactssl_<版本>_windows_amd64.zip`。
+可通过 `-Version`、`-BuildTime`、`-Arch`、`-SkipWeb`、`-NoZip` 调整构建行为。
+
 
 
 ## 首次初始化
@@ -51,14 +62,6 @@ make docker
 4. 在 `/dns` 添加 DNS 账户，在 `/tasks` 创建证书任务。
 5. 可选：在 `/deploy` 添加部署目标，在 `/monitors` 添加外部证书监控。
 
-## 数据库加密
-
-- 数据库**始终**是 SQLCipher 全库加密，没有明文模式。
-- 密钥来源优先级：
-  1. 环境变量 `LACTSSL_LITE_DB_KEY`（64 位十六进制）。
-  2. 自动生成并保存到 `data/db.key`（权限 `0600`）。
-- 字段级加密（`enc:v2:`）由初始化时设置的加密口令保护，密钥环包含独立的恢复密钥。
-- 备份会包含数据库与 `config.yaml`；加密备份请使用强口令并妥善保存。
 
 ## 配置
 

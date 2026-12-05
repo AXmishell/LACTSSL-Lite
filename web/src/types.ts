@@ -561,8 +561,9 @@ export interface PipelineNode {
   config: PipelineConfig
 }
 
-export type FlowMode = 'standard' | 'target_beta'
-export type CertStrategy = 'smart' | 'per_site' | 'per_base_domain' | 'single' | 'per_source' | 'custom'
+export type FlowMode = 'standard' | 'target_beta' | 'target_http01'
+export type ChallengeType = 'dns01' | 'http01'
+export type CertStrategy = 'smart' | 'per_site' | 'per_base_domain' | 'single' | 'per_source' | 'wildcard' | 'custom'
 export type SiteSelectionMode = 'all' | 'selected' | 'smart'
 export type TargetSiteStatus = 'ready' | 'covered' | 'duplicate' | 'invalid' | 'skipped'
 
@@ -601,12 +602,22 @@ export interface TargetFlowResult {
   warnings?: string[]
 }
 
+export interface Http01Config {
+  keep_challenge?: boolean
+  retention_days?: number
+  probe_before_submit?: boolean
+}
+
 export interface TargetFlowConfig {
   sources: TargetSource[]
   selection: SiteSelection
   policy: CertPolicy
+  // 按目标站点 key（accountID|identifier）手动补充的域名，合并到站点读取结果。
+  site_domains?: Record<string, string[]>
   group_overrides?: CertGroupOverride[]
   last_result?: TargetFlowResult | null
+  challenge?: ChallengeType
+  http01?: Http01Config
 }
 
 export interface TargetFlowSummary {
@@ -623,6 +634,8 @@ export interface TargetSite {
   value: string
   name?: string
   domains: string[]
+  // 公共 CA 不接受、仅用于界面展示的域名（如 IP），不会进入证书组。
+  excluded_domains?: string[]
   selected: boolean
   status: TargetSiteStatus
   warnings?: string[]
@@ -652,6 +665,22 @@ export interface TargetFlowPreview {
   recommendation: StrategyRecommendation
   warnings?: string[]
   summary: TargetFlowSummary
+}
+
+export type TargetFlowNodeKind = 'source' | 'site' | 'group' | 'plan'
+
+export interface TargetFlowNodeSelection {
+  kind: TargetFlowNodeKind
+  id: string
+}
+
+export interface TargetFlowGraphSummary {
+  siteCount: number
+  selectedCount: number
+  groupCount: number
+  orderCount: number
+  reuseCount: number
+  riskCount: number
 }
 
 export interface Task {
@@ -894,6 +923,8 @@ export interface AuthResult {
   recovery_key?: string
   // 兼容后端在登录响应中直接携带锁定状态的场景。
   locked?: boolean
+  // 登录成功但数据库仍锁定，前端需要先进入解锁页。
+  unlock_required?: boolean
 }
 
 // CryptoStatus 是数据库加密服务的公共状态，未登录也可读取。

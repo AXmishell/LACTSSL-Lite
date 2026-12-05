@@ -111,12 +111,12 @@
 
 <script setup lang="ts">
 import { Document, Download, Lock } from '@element-plus/icons-vue'
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { api, copyText, errorText, loginPath } from '../api'
-import { loadCryptoStatus } from '../store'
+import { loadCryptoStatus, loadUser } from '../store'
 
 interface RecoverResult {
   unlocked: boolean
@@ -132,6 +132,15 @@ const errorMessage = ref('')
 // 新恢复密钥仅保存在当前页面内存中，确认后立即清空。
 const newRecoveryKey = ref('')
 const saved = ref(false)
+
+// 恢复接口要求先登录；无有效会话时回到登录页。
+onMounted(async () => {
+  try {
+    await loadUser(true)
+  } catch (_) {
+    await router.replace(loginPath)
+  }
+})
 
 async function submit(): Promise<void> {
   if (loading.value) return
@@ -200,7 +209,8 @@ function downloadKey(): void {
 function continueToLogin(): void {
   if (!saved.value) return
   newRecoveryKey.value = ''
-  router.replace(loginPath)
+  // 恢复成功后数据库已解锁，且当前会话仍然有效，直接进入控制台。
+  router.replace('/dashboard')
 }
 
 function backToLogin(): void {

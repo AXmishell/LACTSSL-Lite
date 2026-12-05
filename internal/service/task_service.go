@@ -72,7 +72,7 @@ func (s *TaskService) NextRunForTask(task *model.Task) *time.Time {
 		// 由 scheduler.retryZotrus 负责自动重试。
 		return nil
 	}
-	if task.FlowMode == model.FlowTargetBeta {
+	if model.IsTargetFlow(task.FlowMode) {
 		if !task.AutoRenew {
 			return nil
 		}
@@ -113,7 +113,7 @@ func (s *TaskService) TaskBodyDNSAccountIDs(body *TaskInput) []int64 {
 	if len(ids) == 0 && body.DNSAccountID > 0 {
 		ids = []int64{body.DNSAccountID}
 	}
-	if len(ids) > 0 || body.FlowMode != model.FlowTargetBeta {
+	if len(ids) > 0 || !model.IsTargetFlow(body.FlowMode) || body.FlowMode == model.FlowTargetHTTP01 {
 		return ids
 	}
 	bindings, err := s.store.ListEnabledDNSZoneBindings()
@@ -136,7 +136,7 @@ func (s *TaskService) TaskDNSAccountIDs(task *model.Task) []int64 {
 	if task.DNSAccountID > 0 {
 		return []int64{task.DNSAccountID}
 	}
-	if task.FlowMode == model.FlowTargetBeta {
+	if model.IsTargetFlow(task.FlowMode) && task.FlowMode != model.FlowTargetHTTP01 {
 		bindings, err := s.store.ListEnabledDNSZoneBindings()
 		if err != nil {
 			return nil
@@ -226,7 +226,7 @@ func (s *TaskService) TaskUsesDeployCommand(flowMode string, nodes []model.Pipel
 	if pipelineUsesDeployCommand(nodes) {
 		return true
 	}
-	if flowMode != model.FlowTargetBeta {
+	if !model.IsTargetFlow(flowMode) {
 		return false
 	}
 	for _, source := range targetFlow.Sources {
@@ -291,7 +291,7 @@ func RequiresDeployExecution(nodes []model.PipelineNode) bool {
 // RequiresDeployExecutionFor 判断任务流程是否会实际执行部署节点。
 // 目标流程 Beta 总会执行部署阶段。
 func RequiresDeployExecutionFor(flowMode string, nodes []model.PipelineNode, targetFlow model.TargetFlowConfig) bool {
-	if flowMode == model.FlowTargetBeta {
+	if model.IsTargetFlow(flowMode) {
 		return true
 	}
 	return RequiresDeployExecution(nodes)

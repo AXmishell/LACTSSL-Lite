@@ -58,6 +58,7 @@ func (s *Server) handleMeta(c *gin.Context) {
 		"deploy_types":  service.LocalizeDeployTypes(current),
 		"challenges": []gin.H{
 			{"value": "dns01", "label": i18n.T(current, "meta.challenge.dns01.label", nil), "desc": i18n.T(current, "meta.challenge.dns01.desc", nil)},
+			{"value": "http01", "label": i18n.T(current, "meta.challenge.http01.label", nil), "desc": i18n.T(current, "meta.challenge.http01.desc", nil)},
 		},
 		"key_types": []gin.H{
 			{"value": "ecdsa", "label": i18n.T(current, "meta.key.ecdsa.label", nil)},

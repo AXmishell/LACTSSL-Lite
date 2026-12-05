@@ -1,6 +1,7 @@
 package service
 
 import (
+	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -43,10 +44,10 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 	preservedRoutes := body.PreservedDNSRoutes
 	body.DNSRoutes = nil
 	body.FlowMode = normalizeFlowMode(body.FlowMode)
-	if body.FlowMode != model.FlowStandard && body.FlowMode != model.FlowTargetBeta {
+	if body.FlowMode != model.FlowStandard && !model.IsTargetFlow(body.FlowMode) {
 		return i18n.E("task.error.flow_mode_unsupported", "mode", body.FlowMode)
 	}
-	if body.FlowMode == model.FlowTargetBeta {
+	if model.IsTargetFlow(body.FlowMode) {
 		if err := s.normalizeTargetFlow(body); err != nil {
 			return err
 		}
@@ -61,11 +62,36 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 		}
 		body.TargetFlow = model.TargetFlowConfig{}
 	}
-	body.Challenge = strings.TrimSpace(body.Challenge)
-	if body.Challenge != "" && body.Challenge != "dns01" {
-		return i18n.E("task.error.dns01_only")
+	body.Challenge = strings.ToLower(strings.TrimSpace(body.Challenge))
+	switch body.FlowMode {
+	case model.FlowTargetHTTP01:
+		if body.Challenge != "" && body.Challenge != "http01" {
+			return i18n.E("task.error.dns01_only")
+		}
+		body.Challenge = "http01"
+		body.TargetFlow.Challenge = "http01"
+	case model.FlowTargetBeta:
+		if body.Challenge != "" && body.Challenge != "dns01" {
+			return i18n.E("task.error.dns01_only")
+		}
+		body.Challenge = "dns01"
+		body.TargetFlow.Challenge = "dns01"
+	default:
+		if body.Challenge != "" && body.Challenge != "dns01" {
+			return i18n.E("task.error.dns01_only")
+		}
+		body.Challenge = "dns01"
 	}
-	body.Challenge = "dns01"
+	if body.FlowMode == model.FlowTargetHTTP01 {
+		for _, domain := range body.Domains {
+			if strings.HasPrefix(strings.TrimSpace(domain), "*.") {
+				return i18n.E("task.error.http01_wildcard_unsupported")
+			}
+			if isIPLiteral(domain) {
+				return i18n.E("task.error.domain_invalid", "domain", domain)
+			}
+		}
+	}
 	if body.CA != "" && body.CAPoolID > 0 {
 		return i18n.E("task.error.ca_and_pool_conflict")
 	}
@@ -107,7 +133,7 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 		}
 	}
 	isZotrusCA := !isPrivateCA && body.CAPoolID == 0 && strings.TrimSpace(body.CA) == "zotrus"
-	if isZotrusCA && body.FlowMode == model.FlowTargetBeta {
+	if isZotrusCA && model.IsTargetFlow(body.FlowMode) {
 		return i18n.E("zotrus.beta_unsupported")
 	}
 	if isZotrusCA {
@@ -117,7 +143,30 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 			}
 		}
 	}
-	if !isPrivateCA {
+	if body.FlowMode == model.FlowTargetHTTP01 {
+		// HTTP-01 只能用于公共 ACME CA；私有 CA、零信和 SM2 均不支持。
+		if isPrivateCA {
+			return i18n.E("task.error.ca_unsupported")
+		}
+		if body.CAPoolID > 0 {
+			if pool, err := s.store.GetCAPool(body.CAPoolID); err == nil && pool != nil {
+				for _, item := range pool.EnabledItems() {
+					if _, ok := ParsePrivateCAValue(item.CAValue); ok {
+						return i18n.E("task.error.ca_unsupported")
+					}
+					if strings.EqualFold(strings.TrimSpace(item.CAValue), "zotrus") {
+						return i18n.E("zotrus.beta_unsupported")
+					}
+				}
+			}
+		}
+		if body.CAPoolID == 0 {
+			if _, err := s.manager.ResolveCA(body.CA); err != nil {
+				return i18n.E("task.error.ca_unsupported")
+			}
+		}
+	}
+	if !isPrivateCA && body.FlowMode != model.FlowTargetHTTP01 {
 		applyRoutes := func() error {
 			routes := preservedRoutes
 			if body.DNSAccountID > 0 || !DNSRoutesCoverDomains(routes, body.Domains) {
@@ -178,6 +227,9 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 	default:
 		return i18n.E("task.error.key_type_unsupported")
 	}
+	if body.FlowMode == model.FlowTargetHTTP01 && body.KeyType == "sm2" {
+		return i18n.E("task.error.key_type_unsupported")
+	}
 	if body.KeyType == "sm2" && (!isZotrusCA || body.CAPoolID != 0) {
 		return i18n.E("task.error.sm2_ca_required")
 	}
@@ -188,7 +240,7 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 		return i18n.E("task.error.renew_days_range")
 	}
 	if body.Name = strings.TrimSpace(body.Name); body.Name == "" {
-		if body.FlowMode == model.FlowTargetBeta {
+		if model.IsTargetFlow(body.FlowMode) {
 			body.Name = i18n.T(i18n.Normalize(s.setting("language", string(i18n.Default))), "task.target_flow.default_name", nil)
 		} else {
 			body.Name = body.Domains[0]
@@ -232,17 +284,28 @@ func normalizeFlowMode(value string) string {
 		return model.FlowStandard
 	case model.FlowTargetBeta:
 		return model.FlowTargetBeta
+	case model.FlowTargetHTTP01:
+		return model.FlowTargetHTTP01
 	default:
 		return strings.ToLower(strings.TrimSpace(value))
 	}
 }
 
-// normalizeTargetFlow 校验目标流程 Beta 的来源、站点选取和证书分配策略。
+// normalizeTargetFlow 校验目标流程的来源、站点选取和证书分配策略。
 func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 	current := i18n.Normalize(s.setting("language", string(i18n.Default)))
 	cfg := &body.TargetFlow
-	if body.FlowMode != model.FlowTargetBeta {
+	if !model.IsTargetFlow(body.FlowMode) {
 		return nil
+	}
+	http01 := body.FlowMode == model.FlowTargetHTTP01
+	if http01 {
+		cfg.Challenge = "http01"
+		if cfg.HTTP01.RetentionDays < 0 || cfg.HTTP01.RetentionDays > 3650 {
+			return i18n.E("task.error.http01_retention_invalid")
+		}
+	} else {
+		cfg.Challenge = "dns01"
 	}
 	if len(cfg.Sources) == 0 {
 		return i18n.E("task.error.target_flow_source_required")
@@ -267,6 +330,9 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		def, found := DeployTypeInfo(account.Type)
 		if !found {
 			return i18n.E("api.error.deploy_type_unsupported")
+		}
+		if http01 && !hasDeployCapability(def.Capabilities, "challenge-write-v1") {
+			return i18n.E("task.error.http01_source_unsupported", "name", account.Name)
 		}
 		merged := MergeDeployConfig(def, account.Config, source.DeployConfig)
 		deployCfg := FilterDeployConfig(def, merged)
@@ -323,11 +389,15 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		strategy = model.StrategySmart
 	}
 	switch strategy {
-	case model.StrategySmart, model.StrategyPerSite, model.StrategyPerBaseDomain, model.StrategySingle, model.StrategyPerSource, model.StrategyCustom:
+	case model.StrategySmart, model.StrategyPerSite, model.StrategyPerBaseDomain, model.StrategySingle, model.StrategyPerSource, model.StrategyWildcard, model.StrategyCustom:
 	default:
 		return i18n.E("task.error.target_flow_strategy_invalid", "strategy", strategy)
 	}
 	cfg.Policy.Strategy = strategy
+	if strategy == model.StrategyWildcard && http01 {
+		// 通配符证书只能通过 DNS-01 校验签发。
+		return i18n.E("task.error.http01_wildcard_unsupported")
+	}
 	if cfg.Policy.MaxDomainsPerCert <= 0 {
 		cfg.Policy.MaxDomainsPerCert = 100
 	}
@@ -340,11 +410,47 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 	for key, domains := range cfg.Policy.ExtraDomains {
 		normalized := util.NormalizeDomains(domains)
 		for _, domain := range normalized {
+			if http01 && strings.HasPrefix(domain, "*.") {
+				return i18n.E("task.error.http01_wildcard_unsupported")
+			}
+			if http01 && isIPLiteral(domain) {
+				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
+			}
 			if !util.ValidDomain(domain) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
 		}
 		cfg.Policy.ExtraDomains[key] = normalized
+	}
+	if len(cfg.SiteDomains) > maxTargetFlowSites {
+		return i18n.E("task.error.target_flow_too_many_sites", "max", maxTargetFlowSites)
+	}
+	for rawKey, domains := range cfg.SiteDomains {
+		key := strings.TrimSpace(rawKey)
+		if key == "" {
+			delete(cfg.SiteDomains, rawKey)
+			continue
+		}
+		normalized := util.NormalizeDomains(domains)
+		for _, domain := range normalized {
+			if http01 && strings.HasPrefix(domain, "*.") {
+				return i18n.E("task.error.http01_wildcard_unsupported")
+			}
+			if http01 && isIPLiteral(domain) {
+				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
+			}
+			if !util.ValidDomain(domain) {
+				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
+			}
+		}
+		if len(normalized) == 0 {
+			delete(cfg.SiteDomains, rawKey)
+			continue
+		}
+		if key != rawKey {
+			delete(cfg.SiteDomains, rawKey)
+		}
+		cfg.SiteDomains[key] = normalized
 	}
 	if len(cfg.Overrides) > 100 {
 		return i18n.E("task.error.target_flow_too_many_groups", "max", 100)
@@ -356,6 +462,12 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		override.Sites = normalizeStringList(override.Sites)
 		override.Domains = util.NormalizeDomains(override.Domains)
 		for _, domain := range override.Domains {
+			if http01 && strings.HasPrefix(domain, "*.") {
+				return i18n.E("task.error.http01_wildcard_unsupported")
+			}
+			if http01 && isIPLiteral(domain) {
+				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
+			}
 			if !util.ValidDomain(domain) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
@@ -388,6 +500,21 @@ func validateFieldsExcept(fields []FieldDef, config map[string]string, skip map[
 		}
 	}
 	return nil
+}
+
+// isIPLiteral 判断字符串是否为 IPv4/IPv6 地址。
+func isIPLiteral(value string) bool {
+	return net.ParseIP(strings.TrimSpace(value)) != nil
+}
+
+// hasDeployCapability 判断能力列表中是否声明了指定能力。
+func hasDeployCapability(values []string, want string) bool {
+	for _, value := range values {
+		if strings.TrimSpace(value) == want {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizeStringList(values []string) []string {

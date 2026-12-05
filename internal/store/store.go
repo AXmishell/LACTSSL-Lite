@@ -992,10 +992,12 @@ func (s *Store) DueTasks(now time.Time) ([]model.Task, error) {
 }
 
 func normalizeFlowMode(value string) string {
-	if value == model.FlowTargetBeta {
-		return model.FlowTargetBeta
+	switch value {
+	case model.FlowTargetBeta, model.FlowTargetHTTP01:
+		return value
+	default:
+		return model.FlowStandard
 	}
-	return model.FlowStandard
 }
 
 func scanTask(row interface{ Scan(...any) error }) (*model.Task, error) {
@@ -1274,9 +1276,9 @@ func (f CertCleanupFilter) where(dialect db.Dialect, now time.Time) (string, []a
 	}
 	if f.KeepLatestPerTask {
 		conditions = append(conditions, `id NOT IN (SELECT MAX(id) FROM certificates WHERE task_id > 0 GROUP BY task_id)`)
-		// 目标流程 Beta 一个任务可能有多张当前有效证书，不能按“每个任务一张”
-		// 清理，否则会误删其他证书组。开启保留策略时对 Beta 证书整体跳过清理。
-		conditions = append(conditions, `task_id NOT IN (SELECT id FROM tasks WHERE flow_mode='target_beta')`)
+		// 目标流程一个任务可能有多张当前有效证书，不能按“每个任务一张”
+		// 清理，否则会误删其他证书组。开启保留策略时对目标流程证书整体跳过清理。
+		conditions = append(conditions, `task_id NOT IN (SELECT id FROM tasks WHERE flow_mode IN ('target_beta','target_http01'))`)
 	}
 	if len(conditions) == 0 {
 		return `1=1`, nil

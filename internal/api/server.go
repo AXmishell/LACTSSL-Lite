@@ -336,6 +336,7 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.GET("/tasks", s.listTasks)
 	g.POST("/tasks", s.createTask)
 	g.POST("/tasks/target-flow/preview", s.previewTargetFlow)
+	g.POST("/tasks/target-flow/plan", s.planTargetFlow)
 	g.PUT("/tasks/:id", s.updateTask)
 	g.DELETE("/tasks/:id", s.deleteTask)
 	g.POST("/tasks/:id/run", s.runTask)
@@ -719,7 +720,7 @@ func localizeLogs(c *gin.Context, list []model.LogEntry) []model.LogEntry {
 func localizeTasks(c *gin.Context, list []model.Task) []model.Task {
 	for index := range list {
 		list[index].Message = localize(c, list[index].Message)
-		if list[index].FlowMode == model.FlowTargetBeta {
+		if model.IsTargetFlow(list[index].FlowMode) {
 			if result := list[index].TargetFlow.LastResult; result != nil {
 				list[index].TargetFlowSummary = &model.TargetFlowSummary{
 					SiteCount:  result.SiteCount,
@@ -783,11 +784,25 @@ func (s *Server) serveSPA(c *gin.Context) {
 		return
 	}
 
-	// 登录、安装、解锁与恢复页面：必须先在门禁入口拿到门禁 Cookie。
-	// 已登录用户也允许打开，避免门禁过期后无法进入登录页重新登录。
-	// 数据库锁定后 TOTP 密钥可能不可读，解锁页必须在未登录状态也能访问。
-	if p == "/login" || p == "/install" || p == "/unlock" || p == "/recover" {
+	// 登录与安装页：必须先在门禁入口拿到门禁 Cookie；已登录用户也允许打开，
+	// 避免门禁过期后无法进入登录页重新登录。
+	if p == "/login" || p == "/install" {
 		if !s.hasEntryCookie(c) && s.sessionUser(c) == nil {
+			s.entryNotFound(c)
+			return
+		}
+		s.serveIndex(c)
+		return
+	}
+
+	// 解锁与恢复页：新流程要求先登录再解锁。未登录时回到登录页；
+	// 已有有效会话（例如开启会话保持后重启）可直接进入解锁页。
+	if p == "/unlock" || p == "/recover" {
+		if s.sessionUser(c) == nil {
+			if s.hasEntryCookie(c) {
+				c.Redirect(http.StatusFound, "/login")
+				return
+			}
 			s.entryNotFound(c)
 			return
 		}

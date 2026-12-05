@@ -121,6 +121,12 @@ type DeployPlanObject = deployimpl.PlanObject
 // DeployPlanResult 是目标系统当前可部署对象的清单。
 type DeployPlanResult = deployimpl.PlanResult
 
+// DeployChallengeRequest 是一次 HTTP-01 验证文件写入/清理请求。
+type DeployChallengeRequest = deployimpl.ChallengeRequest
+
+// DeployChallengeResult 是验证文件写入/清理的结果。
+type DeployChallengeResult = deployimpl.ChallengeResult
+
 // DeployDiscoverConfig 是外部部署插件扫描配置。
 type DeployDiscoverConfig = deployimpl.DiscoverConfig
 
@@ -146,6 +152,8 @@ var (
 	ErrDeployPlanUnsupported = deployimpl.ErrPlanUnsupported
 	// ErrDeployVerifyUnsupported 表示部署目标未声明 verify-v1 能力或未实现只读探测。
 	ErrDeployVerifyUnsupported = deployimpl.ErrVerifyUnsupported
+	// ErrDeployChallengeUnsupported 表示部署目标未声明 challenge-write-v1 能力或未实现验证文件写入。
+	ErrDeployChallengeUnsupported = deployimpl.ErrChallengeUnsupported
 )
 
 // Notifier 是通知渠道的统一接口。
@@ -337,6 +345,9 @@ const DeployFeatureMergedDeployers = deployimpl.FeatureMergedDeployers
 // DeployFeatureDynamicOptions 告知插件脚本宿主支持 options 子命令与动态选项元数据。
 const DeployFeatureDynamicOptions = deployimpl.FeatureDynamicOptions
 
+// DeployFeatureChallengeWrite 告知插件脚本宿主支持 HTTP-01 验证文件写入能力。
+const DeployFeatureChallengeWrite = deployimpl.FeatureChallengeWrite
+
 // InspectDeployScript 探测并校验单个部署插件脚本。
 func InspectDeployScript(path string, cfg DeployDiscoverConfig) (DeployManifest, string, error) {
 	return deployimpl.InspectScript(path, cfg)
@@ -353,6 +364,11 @@ func ListDeployOptions(ctx context.Context, id string, req DeployOptionsRequest)
 // PlanDeploy 调用外部部署插件脚本的 plan 子命令读取可部署对象。
 func PlanDeploy(ctx context.Context, id string, req DeployPlanRequest) (DeployPlanResult, error) {
 	return deployimpl.Plan(ctx, id, req)
+}
+
+// WriteDeployChallenge 调用外部部署插件脚本写入或清理 HTTP-01 验证文件。
+func WriteDeployChallenge(ctx context.Context, id string, req DeployChallengeRequest) (DeployChallengeResult, error) {
+	return deployimpl.Challenge(ctx, id, req)
 }
 
 // BuiltinNotifyChannels 返回按 ID 排序的内置通知渠道元数据。

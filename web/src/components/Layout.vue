@@ -24,29 +24,6 @@
           </div>
         </template>
       </nav>
-
-      <div class="sidebar-foot">
-        <el-dropdown trigger="click" placement="top-start" @command="handleUserCommand">
-          <div class="user-chip">
-            <div class="avatar">{{ initial }}</div>
-            <div class="user-meta">
-              <div class="user-mail">{{ user?.email || t('nav.userNotLoggedIn') }}</div>
-              <div class="user-role">{{ t('nav.admin') }} · {{ t('nav.personal') }}</div>
-            </div>
-            <el-icon style="color: #94a3b8"><ArrowUp /></el-icon>
-          </div>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="settings">
-                <el-icon><Setting /></el-icon>{{ t('nav.settings') }}
-              </el-dropdown-item>
-              <el-dropdown-item command="logout" divided>
-                <el-icon><SwitchButton /></el-icon>{{ t('nav.logout') }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </div>
     </aside>
 
     <div class="overlay" :class="{ show: mobileOpen }" @click="mobileOpen = false"></div>
@@ -95,6 +72,26 @@
               <el-icon size="17"><Refresh /></el-icon>
             </el-button>
           </el-tooltip>
+          <el-dropdown trigger="click" placement="bottom-end" @command="handleUserCommand">
+            <div class="user-chip">
+              <div class="avatar">{{ initial }}</div>
+              <div class="user-meta">
+                <div class="user-mail">{{ user?.email || t('nav.userNotLoggedIn') }}</div>
+                <div class="user-role">{{ t('nav.admin') }} · {{ t('nav.personal') }}</div>
+              </div>
+              <el-icon style="color: #94a3b8"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="settings">
+                  <el-icon><Setting /></el-icon>{{ t('nav.settings') }}
+                </el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <el-icon><SwitchButton /></el-icon>{{ t('nav.logout') }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </header>
 
@@ -132,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowUp, Bell, Box, Connection, Document, Key, Lock, Menu, Monitor, Odometer, Promotion, Refresh, Setting, SwitchButton, Tickets, UploadFilled } from '@element-plus/icons-vue'
+import { ArrowDown, Bell, Box, Connection, Document, Key, Lock, Menu, Monitor, Odometer, Promotion, Refresh, Setting, SwitchButton, Tickets, UploadFilled } from '@element-plus/icons-vue'
 import { computed, onMounted, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'

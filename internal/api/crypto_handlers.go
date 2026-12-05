@@ -31,8 +31,8 @@ func (s *Server) databaseLocked() bool {
 }
 
 // lockedStateAllowedRoutes 是数据库锁定期间仍允许访问的受保护接口。
-// 解锁与恢复必须保持可用，否则用户无法在重启后进入系统；
-// Me/Logout 用于前端识别状态并清理会话。
+// 这些接口都要求已登录：解锁/恢复用于登录后完成解锁，Me/Logout 用于
+// 前端识别状态并清理会话。
 var lockedStateAllowedRoutes = map[string]bool{
 	"GET /api/auth/me":         true,
 	"POST /api/auth/logout":    true,
@@ -68,12 +68,16 @@ func (s *Server) cryptoStatus(c *gin.Context) {
 	})
 }
 
-// cryptoUnlock 使用独立口令解锁数据库加密。该接口公开，因为 TOTP 密钥可能
-// 以 v2 加密存储，登录流程在解锁前无法完成。Argon2id 在 keyring 内执行，
-// 这里额外按 IP 做严格限流。
+// cryptoUnlock 使用独立口令解锁数据库加密。该接口要求先登录：锁定态允许
+// 密码/通行密钥登录，未登录请求不能直接尝试加密口令。Argon2id 在 keyring
+// 内执行，这里额外按 IP 做严格限流。
 func (s *Server) cryptoUnlock(c *gin.Context) {
 	if s.Keys == nil || !s.Keys.Initialized() {
 		failKey(c, http.StatusBadRequest, "api.error.encryption_not_initialized")
+		return
+	}
+	if getUser(c) == nil {
+		failKey(c, http.StatusUnauthorized, "api.error.unauthorized")
 		return
 	}
 	// 已解锁时不再校验口令：否则运行期会长期暴露一个匿名口令验证 oracle。
@@ -139,10 +143,15 @@ func (s *Server) cryptoUnlock(c *gin.Context) {
 }
 
 // cryptoRecover 使用恢复密钥重置口令并返回新的恢复密钥。
-// 旧恢复密钥在成功后立即失效，新密钥只在此响应中出现一次。
+// 与解锁一致，该接口要求先登录；旧恢复密钥在成功后立即失效，
+// 新密钥只在此响应中出现一次。
 func (s *Server) cryptoRecover(c *gin.Context) {
 	if s.Keys == nil || !s.Keys.Initialized() {
 		failKey(c, http.StatusBadRequest, "api.error.encryption_not_initialized")
+		return
+	}
+	if getUser(c) == nil {
+		failKey(c, http.StatusUnauthorized, "api.error.unauthorized")
 		return
 	}
 	rateKey := "crypto:recover:" + s.clientRateKey(c)

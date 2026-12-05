@@ -35,7 +35,7 @@ func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, e
 	// 解锁后由各自的 tick 自动恢复，而不是永久退出。
 	manager.SecretsReady = func() bool { return !vault.Initialized() || vault.Unlocked() }
 	if vault.Initialized() && !vault.Unlocked() {
-		logger.Warn("数据库敏感数据已加密且当前处于锁定状态，请访问 /unlock 页面解锁后再使用管理功能")
+		logger.Warn("数据库敏感数据已加密且当前处于锁定状态，请先登录，再访问 /unlock 页面解锁后使用管理功能")
 	}
 	// 把系统根证书、导入的内部 CA 与私有 CA 合并成一个信任链文件。
 	// Lua 插件进程、部署命令与通知渠道进程通过 SSL_CERT_FILE 读取它，

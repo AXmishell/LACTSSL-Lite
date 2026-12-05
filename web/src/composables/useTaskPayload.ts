@@ -24,13 +24,45 @@ export function defaultTargetFlow(): TargetFlowConfig {
     sources: [],
     selection: { mode: 'all', keys: [] },
     policy: { strategy: 'smart', max_domains_per_cert: 100, extra_domains: {} },
-    group_overrides: []
+    site_domains: {},
+    group_overrides: [],
+    challenge: 'dns01',
+    http01: { keep_challenge: false, retention_days: 0, probe_before_submit: false }
   }
+}
+
+export function isTargetFlowMode(mode: FlowMode | undefined): boolean {
+  return !!mode && mode !== 'standard'
+}
+
+function normalizeRetentionDays(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  return Math.min(3650, Math.max(0, Math.trunc(value)))
+}
+
+// 手动域名为空或重复时丢弃，避免保存无效键和重复域名。
+function normalizeSiteDomains(input?: Record<string, string[]>): Record<string, string[]> {
+  const result: Record<string, string[]> = {}
+  for (const [key, values] of Object.entries(input || {})) {
+    const siteKey = String(key || '').trim()
+    if (!siteKey) continue
+    const domains: string[] = []
+    const seen = new Set<string>()
+    for (const item of values || []) {
+      const domain = String(item || '').trim()
+      if (!domain || seen.has(domain)) continue
+      seen.add(domain)
+      domains.push(domain)
+    }
+    if (domains.length) result[siteKey] = domains
+  }
+  return result
 }
 
 export function normalizeTargetFlowConfig(input?: TargetFlowConfig | null): TargetFlowConfig {
   const base = defaultTargetFlow()
   if (!input) return base
+  const http01 = input.http01 || {}
   return {
     sources: (input.sources || []).map((source) => ({
       deploy_account_id: source.deploy_account_id,
@@ -48,8 +80,15 @@ export function normalizeTargetFlowConfig(input?: TargetFlowConfig | null): Targ
       ...(input.policy || {}),
       extra_domains: { ...(input.policy?.extra_domains || {}) }
     },
+    site_domains: normalizeSiteDomains(input.site_domains),
     group_overrides: [...(input.group_overrides || [])],
-    last_result: input.last_result || null
+    last_result: input.last_result || null,
+    challenge: input.challenge === 'http01' ? 'http01' : 'dns01',
+    http01: {
+      keep_challenge: http01.keep_challenge === true,
+      retention_days: normalizeRetentionDays(http01.retention_days),
+      probe_before_submit: http01.probe_before_submit === true
+    }
   }
 }
 
@@ -135,9 +174,11 @@ export function taskPipelineForRow(row: Task, deployAccounts: DeployAccount[]): 
 }
 
 export function buildTaskPayload(form: TaskFormState): TaskPayload {
-  const domains = form.flow_mode === 'target_beta' ? [] : splitLines(form.domainsText)
+  const target = isTargetFlowMode(form.flow_mode)
+  const http01 = form.flow_mode === 'target_http01'
+  const domains = target ? [] : splitLines(form.domainsText)
   const pipeline: PipelineNode[] = form.pipeline
-    .filter((node) => form.flow_mode !== 'target_beta' || node.type !== 'deploy')
+    .filter((node) => !target || node.type !== 'deploy')
     .map((node) => {
       if (node.type === 'apply') {
         return {
@@ -156,10 +197,15 @@ export function buildTaskPayload(form: TaskFormState): TaskPayload {
       }
       return { ...node, config: { ...node.config } }
     })
+  let targetFlow: TargetFlowConfig | undefined
+  if (target) {
+    targetFlow = normalizeTargetFlowConfig(form.target_flow)
+    targetFlow.challenge = http01 ? 'http01' : 'dns01'
+  }
   return {
     name: form.name.trim(),
     domains,
-    challenge: 'dns01',
+    challenge: http01 ? 'http01' : 'dns01',
     dns_account_id: form.dns_account_id || 0,
     dns_routes: form.dns_routes.map((route) => ({ ...route })),
     ca: form.ca_mode === 'pool' ? '' : form.ca,
@@ -174,7 +220,7 @@ export function buildTaskPayload(form: TaskFormState): TaskPayload {
       .filter(Boolean),
     pipeline,
     flow_mode: form.flow_mode,
-    target_flow: form.flow_mode === 'target_beta' ? form.target_flow : undefined,
+    target_flow: targetFlow,
     enabled: form.enabled
   }
 }
@@ -187,11 +233,23 @@ export function buildTaskRowPayload(
   deployAccounts: DeployAccount[],
   enabled: boolean
 ): TaskPayload {
-  const flowMode: FlowMode = row.flow_mode === 'target_beta' ? 'target_beta' : 'standard'
+  const flowMode: FlowMode =
+    row.flow_mode === 'target_http01'
+      ? 'target_http01'
+      : row.flow_mode === 'target_beta'
+        ? 'target_beta'
+        : 'standard'
+  const target = isTargetFlowMode(flowMode)
+  const http01 = flowMode === 'target_http01'
+  let targetFlow: TargetFlowConfig | undefined
+  if (target) {
+    targetFlow = normalizeTargetFlowConfig(row.target_flow)
+    targetFlow.challenge = http01 ? 'http01' : 'dns01'
+  }
   return {
     name: row.name,
     domains: row.domains,
-    challenge: 'dns01',
+    challenge: http01 ? 'http01' : row.challenge === 'http01' ? 'http01' : 'dns01',
     dns_account_id: row.dns_account_id,
     dns_routes: (row.dns_routes || []).map((route) => ({ ...route })),
     ca: row.ca,
@@ -203,7 +261,7 @@ export function buildTaskRowPayload(
     deploy_ids: row.deploy_ids,
     pipeline: clonePipeline(taskPipelineForRow(row, deployAccounts)),
     flow_mode: flowMode,
-    target_flow: flowMode === 'target_beta' ? row.target_flow : undefined,
+    target_flow: targetFlow,
     enabled
   }
 }

@@ -44,6 +44,12 @@ type TargetFlowDiscovery struct {
 // DiscoverTargetSites 通过部署插件的 plan 能力读取目标站点。
 // 只读取站点清单，不写入任何证书或配置。
 func (m *Manager) DiscoverTargetSites(ctx context.Context, sources []model.TargetSource, locale string) (TargetFlowDiscovery, error) {
+	return m.DiscoverTargetSitesWithDomains(ctx, sources, nil, locale)
+}
+
+// DiscoverTargetSitesWithDomains 在读取站点时合并任务配置的手动域名。
+// manual 的键是 TargetSite.key；合法手动域名会替代读取结果中的非法值/无域名警告。
+func (m *Manager) DiscoverTargetSitesWithDomains(ctx context.Context, sources []model.TargetSource, manual map[string][]string, locale string) (TargetFlowDiscovery, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -105,7 +111,15 @@ func (m *Manager) DiscoverTargetSites(ctx context.Context, sources []model.Targe
 				key += "#2"
 			}
 			usedKeys[key] = true
-			domains, warnings := normalizeTargetDomains(object.Domains, true, i18n.Normalize(locale))
+			current := i18n.Normalize(locale)
+			domains, warnings := normalizeTargetDomains(object.Domains, true, current)
+			manualDomains, manualWarnings := normalizeTargetDomains(manual[key], true, current)
+			if len(manualDomains) > 0 {
+				// 手动域名补齐后，读取到的非法值/无域名警告不再适用。
+				warnings = nil
+				domains = appendUniqueDomains(domains, manualDomains...)
+			}
+			warnings = append(warnings, manualWarnings...)
 			if len(domains) == 0 {
 				// 插件没有返回域名时，仅在站点值本身是合法域名时兜底。
 				if util.ValidDomain(normalizeTargetHost(value)) {
@@ -123,6 +137,7 @@ func (m *Manager) DiscoverTargetSites(ctx context.Context, sources []model.Targe
 				Domains:        domains,
 				Status:         model.SiteStatusReady,
 				Warnings:       warnings,
+				Webroot:        strings.TrimSpace(object.Webroot),
 				SiteField:      fieldKey,
 				MultipleValues: multiple,
 			}
@@ -148,13 +163,67 @@ func (m *Manager) DiscoverTargetSites(ctx context.Context, sources []model.Targe
 
 // PreviewTargetFlow 读取站点、应用选取规则并生成证书分组预览。
 func (m *Manager) PreviewTargetFlow(ctx context.Context, cfg model.TargetFlowConfig, locale i18n.Locale, publicCA bool, noKeyStorage bool) (model.TargetFlowPreview, error) {
-	discovery, err := m.DiscoverTargetSites(ctx, cfg.Sources, string(locale))
+	discovery, err := m.DiscoverTargetSitesWithDomains(ctx, cfg.Sources, cfg.SiteDomains, string(locale))
 	if err != nil {
 		return model.TargetFlowPreview{}, err
 	}
-	applyTargetSelection(discovery.Sites, cfg.Selection, publicCA, locale)
-	applyDomainFilters(discovery.Sites, cfg.Selection, locale, &discovery.Warnings)
-	recommendation := RecommendCertStrategy(discovery.Sites, cfg.Policy.MaxDomainsPerCert, publicCA, locale)
+	return m.buildTargetFlowPreview(discovery.Sites, discovery.Warnings, cfg, publicCA, noKeyStorage, locale)
+}
+
+// PlanTargetSites 使用调用方提供的站点快照生成预览，不访问部署目标。
+func (m *Manager) PlanTargetSites(sites []model.TargetSite, cfg model.TargetFlowConfig, publicCA bool, noKeyStorage bool, locale i18n.Locale) (model.TargetFlowPreview, error) {
+	if len(sites) == 0 {
+		return model.TargetFlowPreview{}, i18n.E("task.error.target_flow_no_sites")
+	}
+	if len(sites) > maxTargetFlowSites {
+		return model.TargetFlowPreview{}, i18n.E("task.error.target_flow_too_many_sites", "max", maxTargetFlowSites)
+	}
+	// 复制站点后重建客户端可控的状态字段，避免信任快照里的选中/警告/状态。
+	planned := make([]model.TargetSite, len(sites))
+	for index := range sites {
+		site := sites[index]
+		// 快照里的 excluded_domains 是上次公共 CA 过滤的结果；先并回域名集合，
+		// 再按本次 publicCA 重新划分，避免 IP 在连续 replan 中丢失。
+		site.Domains = appendUniqueDomains(append([]string(nil), site.Domains...), site.ExcludedDomains...)
+		site.ExcludedDomains = nil
+		site.Warnings = nil
+		site.Selected = false
+		site.Status = ""
+		planned[index] = site
+	}
+	warnings := make([]string, 0)
+	usedKeys := make(map[string]bool, len(planned))
+	for index := range planned {
+		site := &planned[index]
+		domains, domainWarnings := normalizeTargetDomains(site.Domains, true, locale)
+		site.Domains = domains
+		site.Warnings = append(site.Warnings, domainWarnings...)
+		warnings = append(warnings, domainWarnings...)
+		if len(domains) == 0 {
+			site.Status = model.SiteStatusInvalid
+			site.Warnings = append(site.Warnings, i18n.T(locale, "task.target_flow.warn_no_domains", nil))
+		}
+		key := strings.TrimSpace(site.Key)
+		if key == "" {
+			key = "plan:" + strconv.FormatInt(site.AccountID, 10) + "|" + strconv.Itoa(index)
+		}
+		for usedKeys[key] {
+			key += "#2"
+		}
+		usedKeys[key] = true
+		site.Key = key
+	}
+	applyManualSiteDomains(planned, cfg.SiteDomains, locale, &warnings)
+	markDuplicateDomains(planned, locale, &warnings)
+	return m.buildTargetFlowPreview(planned, warnings, cfg, publicCA, noKeyStorage, locale)
+}
+
+// buildTargetFlowPreview 对站点应用选取、过滤、推荐、分组与证书复用逻辑。
+func (m *Manager) buildTargetFlowPreview(sites []model.TargetSite, baseWarnings []string, cfg model.TargetFlowConfig, publicCA bool, noKeyStorage bool, locale i18n.Locale) (model.TargetFlowPreview, error) {
+	applyManualSiteDomains(sites, cfg.SiteDomains, locale, &baseWarnings)
+	applyTargetSelection(sites, cfg.Selection, publicCA, locale)
+	applyDomainFilters(sites, cfg.Selection, locale, &baseWarnings)
+	recommendation := RecommendCertStrategy(sites, cfg.Policy.MaxDomainsPerCert, publicCA, locale)
 	policy := cfg.Policy
 	if policy.Strategy == "" || policy.Strategy == model.StrategySmart {
 		policy.Strategy = recommendation.Strategy
@@ -162,11 +231,30 @@ func (m *Manager) PreviewTargetFlow(ctx context.Context, cfg model.TargetFlowCon
 	if policy.MaxDomainsPerCert <= 0 {
 		policy.MaxDomainsPerCert = defaultTargetFlowMaxDomains
 	}
-	groups, warnings, err := BuildCertGroups(discovery.Sites, policy, cfg.Overrides, publicCA, locale)
+	// 全部站点都不可申请时（例如只返回了 IP），仍返回站点列表供界面展示和手动补域名，
+	// 只是不生成证书组；保存闸门会因 groups 为空而拦截。
+	if len(selectedSitesWithDomains(sites)) == 0 {
+		return model.TargetFlowPreview{
+			DiscoveredAt:   time.Now().UTC(),
+			Sites:          sites,
+			Groups:         make([]model.CertGroup, 0),
+			Recommendation: recommendation,
+			Warnings:       baseWarnings,
+			Summary:        model.TargetFlowSummary{},
+		}, nil
+	}
+	groups, warnings, err := BuildCertGroups(sites, policy, cfg.Overrides, publicCA, locale)
 	if err != nil {
 		return model.TargetFlowPreview{}, err
 	}
-	discovery.Warnings = append(discovery.Warnings, warnings...)
+	baseWarnings = append(baseWarnings, warnings...)
+	if isHTTP01Challenge(cfg.Challenge) {
+		http01Warnings, preflightErr := previewHTTP01Preflight(groups, sites, locale)
+		if preflightErr != nil {
+			return model.TargetFlowPreview{}, preflightErr
+		}
+		baseWarnings = append(baseWarnings, http01Warnings...)
+	}
 	m.assignReusableCertificates(groups, 0, nil, noKeyStorage)
 	covered := make(map[string]bool)
 	for index := range groups {
@@ -179,19 +267,19 @@ func (m *Manager) PreviewTargetFlow(ctx context.Context, cfg model.TargetFlowCon
 			}
 		}
 	}
-	for index := range discovery.Sites {
-		if covered[discovery.Sites[index].Key] {
-			discovery.Sites[index].Status = model.SiteStatusCovered
+	for index := range sites {
+		if covered[sites[index].Key] {
+			sites[index].Status = model.SiteStatusCovered
 		}
 	}
 	return model.TargetFlowPreview{
 		DiscoveredAt:   time.Now().UTC(),
-		Sites:          discovery.Sites,
+		Sites:          sites,
 		Groups:         groups,
 		Recommendation: recommendation,
-		Warnings:       discovery.Warnings,
+		Warnings:       baseWarnings,
 		Summary: model.TargetFlowSummary{
-			SiteCount:  countSelectedSites(discovery.Sites),
+			SiteCount:  countSelectedSites(sites),
 			GroupCount: len(groups),
 			CertCount:  len(groups),
 		},
@@ -286,6 +374,14 @@ func BuildCertGroups(sites []model.TargetSite, policy model.CertPolicy, override
 		groups = buildPerSourceGroups(selected, locale)
 	case model.StrategyPerBaseDomain:
 		groups = buildPerBaseDomainGroups(selected, locale)
+	case model.StrategyWildcard:
+		var wildcardWarnings []string
+		var wildcardErr error
+		groups, wildcardWarnings, wildcardErr = buildWildcardGroups(selected, policy.MaxDomainsPerCert, locale)
+		if wildcardErr != nil {
+			return nil, nil, wildcardErr
+		}
+		warnings = append(warnings, wildcardWarnings...)
 	case model.StrategyCustom:
 		groups, warnings = buildCustomGroups(selected, overrides, locale)
 	default:
@@ -405,6 +501,143 @@ func buildPerBaseDomainGroups(sites []model.TargetSite, locale i18n.Locale) []mo
 	return groups
 }
 
+func buildWildcardGroups(sites []model.TargetSite, limit int, locale i18n.Locale) ([]model.CertGroup, []string, error) {
+	if limit <= 0 {
+		limit = defaultTargetFlowMaxDomains
+	}
+	order := make([]string, 0)
+	byKey := make(map[string][]model.TargetSite)
+	labels := make(map[string]string)
+	multiBase := make(map[string]bool)
+	for _, site := range sites {
+		bases := siteBaseDomains(site.Domains)
+		if len(bases) == 1 {
+			key := "wildcard:" + bases[0]
+			if _, exists := byKey[key]; !exists {
+				order = append(order, key)
+				labels[key] = bases[0]
+			}
+			byKey[key] = append(byKey[key], site)
+			continue
+		}
+		// 一个站点跨多个主域名时无法用单张通配符证书覆盖，独立成组。
+		key := "wildcard:multi:" + site.Key
+		order = append(order, key)
+		byKey[key] = []model.TargetSite{site}
+		labels[key] = siteLabel(site)
+		multiBase[key] = true
+	}
+	groups := make([]model.CertGroup, 0, len(order))
+	warnings := make([]string, 0)
+	for _, key := range order {
+		if multiBase[key] {
+			warnings = appendWarningsOnce(warnings, i18n.T(locale, "task.target_flow.warn_multi_base_site", nil))
+		}
+		parts, err := packWildcardGroup(key, labels[key], byKey[key], limit, locale)
+		if err != nil {
+			return nil, nil, err
+		}
+		groups = append(groups, parts...)
+	}
+	return groups, warnings, nil
+}
+
+// packWildcardGroup 按站点把通配符域名装进证书组，保证每张证书不超过上限。
+func packWildcardGroup(key, label string, sites []model.TargetSite, limit int, locale i18n.Locale) ([]model.CertGroup, error) {
+	parts := make([]model.CertGroup, 0)
+	current := model.CertGroup{Key: key, Label: label, Domains: make([]string, 0), Sites: make([]model.TargetSite, 0)}
+	flush := func() {
+		if len(current.Sites) == 0 {
+			return
+		}
+		parts = append(parts, current)
+	}
+	for _, site := range sites {
+		wildcards, err := wildcardDomainsForSite(site)
+		if err != nil {
+			return nil, err
+		}
+		if len(wildcards) > limit {
+			return nil, i18n.E("task.error.target_flow_group_too_large", "site", siteLabel(site), "count", len(wildcards), "max", limit)
+		}
+		merged := appendUniqueDomains(append([]string(nil), current.Domains...), wildcards...)
+		if len(merged) > limit && len(current.Sites) > 0 {
+			flush()
+			current = model.CertGroup{Key: key, Label: label, Domains: make([]string, 0), Sites: make([]model.TargetSite, 0)}
+			merged = appendUniqueDomains(nil, wildcards...)
+		}
+		current.Sites = append(current.Sites, site)
+		current.Domains = merged
+	}
+	flush()
+	if len(parts) == 0 {
+		return nil, i18n.E("task.error.target_flow_group_too_large", "site", label, "count", limit+1, "max", limit)
+	}
+	// 兜底：确认每个站点的域名都被所在组的通配符覆盖；不覆盖时补精确域名。
+	for index := range parts {
+		for _, site := range parts[index].Sites {
+			for _, domain := range site.Domains {
+				if domainCoveredByCert(domain, parts[index].Domains) {
+					continue
+				}
+				if len(parts[index].Domains) >= limit {
+					return nil, i18n.E("task.error.target_flow_group_too_large", "site", siteLabel(site), "count", len(parts[index].Domains)+1, "max", limit)
+				}
+				parts[index].Domains = appendUniqueDomains(parts[index].Domains, domain)
+			}
+		}
+	}
+	for index := range parts {
+		if len(parts) == 1 {
+			continue
+		}
+		parts[index].Key = fmt.Sprintf("%s-%d", key, index+1)
+		parts[index].Label = fmt.Sprintf("%s (%d/%d)", label, index+1, len(parts))
+	}
+	return parts, nil
+}
+
+// wildcardDomainsForSite 生成覆盖站点全部域名所需的通配符集合。
+// 顶点域名（example.com）额外保留自身，因为 *.example.com 不覆盖 apex。
+func wildcardDomainsForSite(site model.TargetSite) ([]string, error) {
+	out := make([]string, 0)
+	for _, raw := range site.Domains {
+		domain := normalizeTargetHost(raw)
+		if domain == "" {
+			continue
+		}
+		if strings.HasPrefix(domain, "*.") {
+			out = appendUniqueDomains(out, domain)
+			continue
+		}
+		bases := siteBaseDomains([]string{domain})
+		if len(bases) == 1 && domain == bases[0] {
+			out = appendUniqueDomains(out, domain, "*."+bases[0])
+			continue
+		}
+		parent := wildcardParent(domain)
+		if parent != "" {
+			out = appendUniqueDomains(out, "*."+parent)
+		}
+		if !domainCoveredByCert(domain, out) {
+			out = appendUniqueDomains(out, domain)
+		}
+	}
+	if len(out) == 0 {
+		return nil, i18n.E("task.error.target_flow_no_sites")
+	}
+	return out, nil
+}
+
+func wildcardParent(host string) string {
+	host = strings.TrimPrefix(normalizeTargetHost(host), "*.")
+	parts := strings.Split(host, ".")
+	if len(parts) < 2 {
+		return ""
+	}
+	return strings.Join(parts[1:], ".")
+}
+
 func buildCustomGroups(sites []model.TargetSite, overrides []model.CertGroupOverride, locale i18n.Locale) ([]model.CertGroup, []string) {
 	byKey := make(map[string]model.TargetSite, len(sites))
 	for _, site := range sites {
@@ -482,6 +715,10 @@ func applyGroupExtrasAndLimits(groups []model.CertGroup, policy model.CertPolicy
 		if len(group.Domains) > limit && len(group.Sites) <= 1 {
 			return nil, nil, i18n.E("task.error.target_flow_group_too_large", "site", group.Label, "count", len(group.Domains), "max", limit)
 		}
+		if len(group.Domains) > limit && strings.HasPrefix(group.Key, "wildcard:") {
+			// 通配符组的域名无法按站点安全拆分，额外域名超限时直接报错而不是降级成精确域名。
+			return nil, nil, i18n.E("task.error.target_flow_group_too_large", "site", group.Label, "count", len(group.Domains), "max", limit)
+		}
 		if len(group.Domains) <= limit {
 			out = append(out, group)
 			continue
@@ -517,6 +754,33 @@ func splitGroupBySites(group model.CertGroup, limit int, locale i18n.Locale) ([]
 		current.Domains = appendUniqueDomains(current.Domains, site.Domains...)
 	}
 	flush()
+	if len(parts) == 0 {
+		return nil, i18n.E("task.error.target_flow_group_too_large", "site", group.Label, "count", len(group.Domains), "max", limit)
+	}
+	// 额外域名不属于任何站点，拆分时不能静默丢弃：依次放入仍有容量的分组。
+	siteDomains := make(map[string]bool)
+	for _, site := range group.Sites {
+		for _, domain := range site.Domains {
+			siteDomains[domain] = true
+		}
+	}
+	for _, domain := range group.Domains {
+		if siteDomains[domain] {
+			continue
+		}
+		placed := false
+		for index := range parts {
+			if len(parts[index].Domains) >= limit {
+				continue
+			}
+			parts[index].Domains = appendUniqueDomains(parts[index].Domains, domain)
+			placed = true
+			break
+		}
+		if !placed {
+			return nil, i18n.E("task.error.target_flow_group_too_large", "site", group.Label, "count", len(group.Domains), "max", limit)
+		}
+	}
 	for index := range parts {
 		if len(parts) == 1 {
 			continue
@@ -560,6 +824,9 @@ func duplicateGroupWarnings(groups []model.CertGroup, locale i18n.Locale) []stri
 // assignReusableCertificates 为目标组查找覆盖其全部域名且仍可复用的证书。
 // 泛域名证书可以覆盖同一主域名下的子域名，从而避免因新增站点重签整张证书。
 func (m *Manager) assignReusableCertificates(groups []model.CertGroup, renewDays int, allowedCAs map[string]bool, noKeyStorage bool) {
+	if m == nil || m.Store == nil {
+		return
+	}
 	if noKeyStorage {
 		// 未保存私钥的证书无法再次用于部署；而本次签发后私钥不会落库，
 		// 复用旧证书也无法完成后续部署，直接跳过复用。
@@ -634,6 +901,53 @@ func domainCoveredByCert(domain string, certDomains []string) bool {
 	return false
 }
 
+// applyManualSiteDomains 把任务配置中按站点手动补充的域名合并到站点。
+// manual 的键是 TargetSite.key；合法手动域名会清除读取阶段的非法值/无域名警告
+// 并恢复站点为可申请状态，非法手动域名只产生警告。
+func applyManualSiteDomains(sites []model.TargetSite, manual map[string][]string, locale i18n.Locale, warnings *[]string) {
+	if len(manual) == 0 {
+		return
+	}
+	for index := range sites {
+		site := &sites[index]
+		raw := manual[site.Key]
+		if len(raw) == 0 {
+			continue
+		}
+		domains, domainWarnings := normalizeTargetDomains(raw, true, locale)
+		if len(domains) > 0 {
+			before := len(site.Domains)
+			site.Domains = appendUniqueDomains(site.Domains, domains...)
+			if len(site.Domains) > before || site.Status == "" || site.Status == model.SiteStatusInvalid {
+				// 手动域名补齐后，旧的非法值/无域名警告不再适用。
+				site.Warnings = nil
+				site.Status = model.SiteStatusReady
+			}
+		}
+		site.Warnings = appendWarningsOnce(site.Warnings, domainWarnings...)
+		if warnings != nil {
+			*warnings = appendWarningsOnce(*warnings, domainWarnings...)
+		}
+	}
+}
+
+// appendWarningsOnce 追加警告并跳过已有项，避免 Plan 与 build 两个阶段重复提示。
+func appendWarningsOnce(dst []string, values ...string) []string {
+	for _, value := range values {
+		exists := false
+		for _, current := range dst {
+			if current == value {
+				exists = true
+				break
+			}
+		}
+		if !exists {
+			dst = append(dst, value)
+		}
+	}
+	return dst
+}
+
 func applyTargetSelection(sites []model.TargetSite, selection model.SiteSelection, publicCA bool, locale i18n.Locale) {
 	mode := strings.TrimSpace(selection.Mode)
 	if mode == "" {
@@ -654,6 +968,7 @@ func applyTargetSelection(sites []model.TargetSite, selection model.SiteSelectio
 			filtered := make([]string, 0, len(site.Domains))
 			for _, domain := range site.Domains {
 				if isPublicCAUnsupportedDomain(domain) {
+					site.ExcludedDomains = appendUniqueDomains(site.ExcludedDomains, domain)
 					site.Warnings = append(site.Warnings, i18n.T(locale, "task.target_flow.warn_public_domain", map[string]any{"domain": domain}))
 					continue
 				}

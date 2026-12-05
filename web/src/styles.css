@@ -14,6 +14,8 @@
   --kp-sidebar-soft: #f5f8fd;
   /* 顶部栏高度：侧边栏品牌区与顶栏共用，保证下边线对齐 */
   --kp-topbar-h: 66px;
+  /* 固定侧栏宽度：工作区全屏等需要让出侧栏的地方统一引用 */
+  --kp-sidebar-w: 244px;
 
   --el-color-primary: #2563eb;
   --el-color-primary-light-3: #5b8def;
@@ -1057,7 +1059,7 @@ a {
 }
 
 .sidebar {
-  width: 244px;
+  width: var(--kp-sidebar-w);
   flex: none;
   background: var(--kp-sidebar);
   color: #475569;
@@ -1140,17 +1142,13 @@ a {
   font-size: 17px;
 }
 
-.sidebar-foot {
-  padding: 16px 18px;
-  border-top: 1px solid var(--kp-border);
-}
-
 .user-chip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px;
+  gap: 8px;
+  padding: 5px 8px;
   border-radius: 12px;
+  max-width: 240px;
   cursor: pointer;
   transition: background 0.18s ease;
 }
@@ -1174,6 +1172,7 @@ a {
 
 .user-meta {
   min-width: 0;
+  max-width: 170px;
   flex: 1;
 }
 
@@ -1193,7 +1192,7 @@ a {
 
 .main-wrap {
   flex: 1;
-  margin-left: 244px;
+  margin-left: var(--kp-sidebar-w);
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1341,6 +1340,9 @@ a {
   .grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .user-role {
+    display: none;
+  }
 }
 
 @media (max-width: 860px) {
@@ -1364,6 +1366,13 @@ a {
   }
   .mobile-toggle {
     display: inline-flex;
+  }
+  .user-chip {
+    padding: 3px;
+  }
+  .user-chip .user-meta,
+  .user-chip > .el-icon {
+    display: none;
   }
   .topbar {
     padding: 0 16px;

@@ -5,6 +5,7 @@
         <el-radio-button value="all">{{ t('tasks.flowAll', { count: tasks.length }) }}</el-radio-button>
         <el-radio-button value="standard">{{ t('tasks.flowStandardCount', { count: flowCounts.standard }) }}</el-radio-button>
         <el-radio-button value="target_beta">{{ t('tasks.flowBetaCount', { count: flowCounts.beta }) }}</el-radio-button>
+        <el-radio-button value="target_http01">{{ t('tasks.flowHTTP01Count', { count: flowCounts.http01 }) }}</el-radio-button>
       </el-radio-group>
     </div>
     <div class="table-scroll">
@@ -23,15 +24,15 @@
             <div class="domain-cell">
               <span class="domain-main">{{ row.name }}</span>
               <span class="domain-sub">
-                <el-tag v-if="row.flow_mode === 'target_beta'" size="small" type="primary" effect="plain">{{ t('tasks.flowTargetBeta') }}</el-tag>
+                <el-tag v-if="isTargetFlow(row)" size="small" type="primary" effect="plain">{{ flowLabel(row) }}</el-tag>
                 <span v-else class="muted">{{ shortDomains(row.domains, 3) }}</span>
               </span>
             </div>
           </template>
         </el-table-column>
         <el-table-column width="140" :label="t('tasks.challenge')">
-          <template #default>
-            <span class="tag-soft tag-blue">DNS-01</span>
+          <template #default="{ row }">
+            <span class="tag-soft" :class="isHTTP01Row(row) ? 'tag-green' : 'tag-blue'">{{ isHTTP01Row(row) ? 'HTTP-01' : 'DNS-01' }}</span>
           </template>
         </el-table-column>
         <el-table-column width="140" :label="t('tasks.ca')">
@@ -172,9 +173,21 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const tableRef = ref<{ clearSelection: () => void } | null>(null)
 const selectedTasks = ref<Task[]>([])
-const flowFilter = ref<'all' | 'standard' | 'target_beta'>('all')
+const flowFilter = ref<'all' | 'standard' | 'target_beta' | 'target_http01'>('all')
 const showBatchBar = computed(() => selectedTasks.value.length > 0)
 const selectedIds = computed(() => selectedTasks.value.map((task) => task.id))
+
+function isTargetFlow(row: Task): boolean {
+  return !!row.flow_mode && row.flow_mode !== 'standard'
+}
+
+function isHTTP01Row(row: Task): boolean {
+  return row.challenge === 'http01' || row.flow_mode === 'target_http01'
+}
+
+function flowLabel(row: Task): string {
+  return row.flow_mode === 'target_http01' ? t('tasks.flowTargetHTTP01') : t('tasks.flowTargetBeta')
+}
 
 const filteredTasks = computed(() => {
   if (flowFilter.value === 'all') return props.tasks
@@ -184,11 +197,13 @@ const filteredTasks = computed(() => {
 const flowCounts = computed(() => {
   let standard = 0
   let beta = 0
+  let http01 = 0
   for (const task of props.tasks) {
-    if (task.flow_mode === 'target_beta') beta += 1
+    if (task.flow_mode === 'target_http01') http01 += 1
+    else if (task.flow_mode === 'target_beta') beta += 1
     else standard += 1
   }
-  return { standard, beta }
+  return { standard, beta, http01 }
 })
 
 function caPoolLabel(id?: number | null): string {
@@ -208,12 +223,12 @@ function taskCALabel(row: Task): string {
 }
 
 function pipelineSummary(row: Task): string {
-  if (row.flow_mode === 'target_beta') {
+  if (isTargetFlow(row)) {
     const summary = row.target_flow_summary
     if (summary && summary.site_count > 0) {
       return t('tasks.betaSummary', { sites: summary.site_count, groups: summary.group_count, certs: summary.cert_count })
     }
-    return t('tasks.betaSummaryEmpty')
+    return row.flow_mode === 'target_http01' ? t('tasks.http01SummaryEmpty') : t('tasks.betaSummaryEmpty')
   }
   // 旧任务没有 pipeline 时按顶层字段还原：每个 deploy_id 一个部署节点，
   // 并始终带一个通知节点，与 taskPipelineForRow 的默认结构保持一致。

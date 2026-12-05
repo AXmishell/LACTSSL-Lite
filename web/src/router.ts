@@ -76,8 +76,18 @@ router.beforeEach(async (to, from) => {
     return true
   }
 
-  // 加密状态优先于登录态检查：数据库锁定时服务端可能拒绝会话探测，
-  // 此时必须引导到 /unlock，而不是误判为登录失效跳回 /login。
+  // 新流程：先确认登录态，再检查数据库加密是否已解锁。
+  // 未登录时先回登录页；锁定态登录页仍可正常使用。
+  if (!state.user) {
+    try {
+      await loadUser()
+    } catch (_) {
+      if (!isInitial) endRouteLoading()
+      return { path: loginPath }
+    }
+  }
+
+  // 已登录但数据库锁定：进入解锁页，解锁后再回原地址。
   try {
     const crypto = await loadCryptoStatus()
     if (crypto.initialized && !crypto.unlocked) {
@@ -86,15 +96,6 @@ router.beforeEach(async (to, from) => {
     }
   } catch (_) {
     // 后端尚未提供加密接口时按“未启用”处理，不阻塞原有导航。
-  }
-
-  if (!state.user) {
-    try {
-      await loadUser()
-    } catch (_) {
-      if (!isInitial) endRouteLoading()
-      return { path: loginPath }
-    }
   }
 
   // 登录后先应用服务端保存的语言，再渲染页面，避免动态元数据使用旧语言。

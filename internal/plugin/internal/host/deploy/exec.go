@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	hostcommon "lactssl/internal/plugin/internal/host/common"
 	pluginproto "lactssl/internal/plugin/internal/proto"
@@ -30,12 +31,19 @@ var (
 	idPattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 	keyPattern    = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 	localePattern = regexp.MustCompile(`^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$`)
+	tokenPattern  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	fieldTypes    = map[string]bool{"": true, "text": true, "password": true, "textarea": true, "number": true, "select": true, "switch": true}
 	maxDeployers  = 512
 	maxFields     = 64
 	maxLocales    = 32
 	// maxOptions 是单次动态选项读取的上限，避免异常插件脚本返回超大列表。
 	maxOptions = 1000
+	// maxChallengePath 是插件返回的验证文件路径上限。
+	maxChallengePath = 512
+	// maxPlanWebroot 是站点根目录的返回长度上限。
+	maxPlanWebroot = 512
+	// maxChallengeSite 是站点标识的长度上限。
+	maxChallengeSite = 256
 )
 
 // ExternalDeployer 是由 Lua 插件脚本提供的部署目标元数据。
@@ -448,6 +456,8 @@ type PlanObject struct {
 	Name        string
 	Domains     []string
 	Identifiers []string
+	// Webroot 是站点根目录，供 HTTP-01 验证文件定位使用。
+	Webroot string
 }
 
 // PlanResult 是目标系统当前可部署对象的清单。
@@ -475,6 +485,20 @@ func Plan(ctx context.Context, id string, req PlanRequest) (PlanResult, error) {
 	return planner.Plan(ctx, req)
 }
 
+// Challenge 调用外部部署插件脚本的 challenge 子命令写入或清理 HTTP-01
+// 验证文件。未实现 Challenger 的目标返回 ErrChallengeUnsupported。
+func Challenge(ctx context.Context, id string, req ChallengeRequest) (ChallengeResult, error) {
+	plugin, ok := Lookup(id)
+	if !ok {
+		return ChallengeResult{}, fmt.Errorf("部署目标 %s 未启用", id)
+	}
+	challenger, ok := plugin.(Challenger)
+	if !ok {
+		return ChallengeResult{}, ErrChallengeUnsupported
+	}
+	return challenger.Challenge(ctx, req)
+}
+
 type scriptSettings struct {
 	memoryLimitMB  int
 	timeout        time.Duration
@@ -499,7 +523,7 @@ func (d *luaDeployer) run(ctx context.Context, action string, stdin []byte, time
 		Sandbox:       pluginexec.SandboxOptions{Profile: d.settings.sandboxProfile},
 		Env: []string{
 			"LACTSSL_LITE_DEPLOY_PLUGIN_PROTOCOL=" + protocolVersion,
-			"LACTSSL_LITE_DEPLOY_PLUGIN_FEATURES=" + FeatureMergedDeployers + "," + FeatureDynamicOptions + "," + pluginproto.FeatureVerify + "," + pluginproto.FeaturePlan,
+			"LACTSSL_LITE_DEPLOY_PLUGIN_FEATURES=" + FeatureMergedDeployers + "," + FeatureDynamicOptions + "," + pluginproto.FeatureVerify + "," + pluginproto.FeaturePlan + "," + pluginproto.FeatureChallengeWrite,
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 		},
 	}
@@ -790,12 +814,147 @@ func sanitizePlanResult(result pluginproto.DeployPlanResponse) PlanResult {
 				break
 			}
 		}
-		out.Objects = append(out.Objects, PlanObject{Value: value, Name: name, Domains: domains, Identifiers: identifiers})
+		webroot := strings.TrimSpace(object.Webroot)
+		if len(webroot) > maxPlanWebroot {
+			webroot = truncateUTF8(webroot, maxPlanWebroot)
+		}
+		out.Objects = append(out.Objects, PlanObject{Value: value, Name: name, Domains: domains, Identifiers: identifiers, Webroot: webroot})
 		if len(out.Objects) >= maxOptions {
 			break
 		}
 	}
 	return out
+}
+
+func truncateUTF8(value string, max int) string {
+	if len(value) <= max {
+		return value
+	}
+	value = value[:max]
+	for len(value) > 0 && !utf8.ValidString(value) {
+		value = value[:len(value)-1]
+	}
+	return value
+}
+
+type scriptChallengeRequest struct {
+	Action   string            `json:"action"`
+	Protocol string            `json:"protocol,omitempty"`
+	Provider string            `json:"provider"`
+	Domain   string            `json:"domain"`
+	Site     string            `json:"site,omitempty"`
+	Token    string            `json:"token"`
+	KeyAuth  string            `json:"key_auth"`
+	Auth     map[string]string `json:"auth,omitempty"`
+	Config   map[string]string `json:"config,omitempty"`
+	Locale   string            `json:"locale,omitempty"`
+}
+
+func hasChallengeCapability(values []string) bool {
+	for _, value := range values {
+		if strings.EqualFold(strings.TrimSpace(value), pluginproto.FeatureChallengeWrite) {
+			return true
+		}
+	}
+	return false
+}
+
+// Challenge 通过 challenge 子命令写入或清理 HTTP-01 验证文件。
+// 未声明 challenge-write-v1 的旧插件脚本直接返回 ErrChallengeUnsupported，
+// 不执行子进程。
+func (d *luaDeployer) Challenge(ctx context.Context, req ChallengeRequest) (ChallengeResult, error) {
+	if !hasChallengeCapability(d.deployer.Capabilities) {
+		return ChallengeResult{}, ErrChallengeUnsupported
+	}
+
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	var verb string
+	switch action {
+	case "present":
+		verb = "写入验证文件"
+	case "cleanup":
+		verb = "清理验证文件"
+	default:
+		return ChallengeResult{}, fmt.Errorf("无效的验证文件操作: %q", req.Action)
+	}
+	token := strings.TrimSpace(req.Token)
+	if !tokenPattern.MatchString(token) {
+		return ChallengeResult{}, fmt.Errorf("验证文件 token 非法")
+	}
+	domain := strings.TrimSpace(req.Domain)
+	if domain == "" {
+		return ChallengeResult{}, fmt.Errorf("验证域名不能为空")
+	}
+	if len(domain) > 256 {
+		return ChallengeResult{}, fmt.Errorf("验证域名过长")
+	}
+	if strings.TrimSpace(req.KeyAuth) == "" {
+		return ChallengeResult{}, fmt.Errorf("验证文件内容不能为空")
+	}
+	site := strings.TrimSpace(req.Site)
+	if len(site) > maxChallengeSite {
+		return ChallengeResult{}, fmt.Errorf("站点标识过长")
+	}
+	if action == "present" && site == "" {
+		return ChallengeResult{}, fmt.Errorf("站点标识不能为空")
+	}
+	if err := d.verifyDigest(); err != nil {
+		return ChallengeResult{}, err
+	}
+
+	body, err := json.Marshal(scriptChallengeRequest{
+		Action:   action,
+		Protocol: protocolVersion,
+		Provider: d.ID(),
+		Domain:   domain,
+		Site:     site,
+		Token:    token,
+		KeyAuth:  req.KeyAuth,
+		Auth:     cloneConfig(req.Auth),
+		Config:   cloneConfig(req.Config),
+		Locale:   req.Locale,
+	})
+	if err != nil {
+		return ChallengeResult{}, fmt.Errorf("编码插件验证文件请求失败: %w", err)
+	}
+	timeout := d.settings.timeout
+	if timeout <= 0 || timeout > 60*time.Second {
+		timeout = 60 * time.Second
+	}
+	stdout, stderr, err := d.run(ctx, "challenge", body, timeout, d.settings.maxOutputKB)
+	secrets := redactionSecrets(Request{Auth: req.Auth, Config: req.Config})
+	if errors.Is(err, pluginexec.ErrTimeout) {
+		return ChallengeResult{}, fmt.Errorf("插件 %s %s超时（%s）", d.ID(), verb, timeout)
+	}
+	var memoryErr *pluginexec.MemoryLimitError
+	if errors.As(err, &memoryErr) {
+		return ChallengeResult{}, fmt.Errorf("插件 %s 内存占用超过上限 %d MB，已强制结束", d.ID(), d.settings.memoryLimitMB)
+	}
+	if err != nil {
+		message := pluginexec.Redact(stderr, secrets)
+		return ChallengeResult{}, fmt.Errorf("插件 %s %s失败: %v%s", d.ID(), verb, err, discovery.Suffix(message))
+	}
+
+	output := strings.TrimSpace(stdout)
+	if output == "" {
+		return ChallengeResult{}, fmt.Errorf("插件 %s 未返回%s结果", d.ID(), verb)
+	}
+	var result pluginproto.DeployChallengeResponse
+	if err := json.Unmarshal([]byte(output), &result); err != nil {
+		return ChallengeResult{}, fmt.Errorf("插件 %s 返回了非法验证文件结果: %s", d.ID(), pluginexec.Redact(pluginexec.Limit(output, 512), secrets))
+	}
+	if !result.OK {
+		message := strings.TrimSpace(result.Message)
+		if message == "" {
+			message = "插件未提供错误信息"
+		}
+		return ChallengeResult{}, fmt.Errorf("插件 %s %s失败: %s", d.ID(), verb, pluginexec.Redact(pluginexec.Limit(message, 512), secrets))
+	}
+	path := strings.TrimSpace(result.Path)
+	if len(path) > maxChallengePath {
+		path = truncateUTF8(path, maxChallengePath)
+	}
+	return ChallengeResult{OK: true, Message: strings.TrimSpace(result.Message), Path: path}, nil
 }
 
 type scriptOptionsRequest struct {
@@ -931,7 +1090,7 @@ func runScript(path, action string, stdin []byte, timeout time.Duration, cfg Dis
 		Sandbox:       pluginexec.SandboxOptions{Profile: cfg.SandboxProfile},
 		Env: []string{
 			"LACTSSL_LITE_DEPLOY_PLUGIN_PROTOCOL=" + protocolVersion,
-			"LACTSSL_LITE_DEPLOY_PLUGIN_FEATURES=" + FeatureMergedDeployers + "," + FeatureDynamicOptions + "," + pluginproto.FeatureVerify + "," + pluginproto.FeaturePlan,
+			"LACTSSL_LITE_DEPLOY_PLUGIN_FEATURES=" + FeatureMergedDeployers + "," + FeatureDynamicOptions + "," + pluginproto.FeatureVerify + "," + pluginproto.FeaturePlan + "," + pluginproto.FeatureChallengeWrite,
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 		},
 	})

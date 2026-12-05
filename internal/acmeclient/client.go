@@ -2,8 +2,8 @@
 // service layer.
 //
 // It implements the ACME v2 operations LACTSSL needs: account registration
-// (including External Account Binding), DNS-01 challenge handling and
-// certificate issuance.
+// (including External Account Binding), DNS-01 and HTTP-01 challenge handling
+// and certificate issuance.
 package acmeclient
 
 import (
@@ -66,6 +66,11 @@ type Client struct {
 	// record interface used for dns-01 challenges.
 	provider dnsprovider.Provider
 	writer   dnsprovider.RecordWriter
+
+	// challengeType selects between dns-01 (default when empty) and http-01;
+	// http01 is the presenter used for http-01 challenges.
+	challengeType string
+	http01        HTTP01Provider
 
 	// Hooks used to keep the client testable. They are never nil for clients
 	// created with NewClient.
@@ -299,7 +304,7 @@ func (c *Client) ObtainContext(ctx context.Context, domains []string) (*Certific
 	var presented []presentedRecord
 	defer func() {
 		for _, record := range presented {
-			c.cleanupRecord(record.record)
+			c.cleanupPresented(ctx, record)
 		}
 	}()
 
@@ -320,8 +325,13 @@ func (c *Client) ObtainContext(ctx context.Context, domains []string) (*Certific
 
 	// Wait for the TXT records to become visible. This is best effort:
 	// a slow local resolver must not prevent the CA from validating.
+	// HTTP-01 challenges are written synchronously by Present and need no
+	// DNS propagation wait.
 	for _, record := range presented {
-		_ = c.waitForPropagation(ctx, record.record.Name, record.record.Value)
+		if record.kind != challengeTypeDNS01 {
+			continue
+		}
+		_ = c.waitForPropagation(ctx, record.dns.Name, record.dns.Value)
 	}
 
 	if err := c.submitChallenges(ctx, pending); err != nil {
@@ -409,40 +419,71 @@ func (c *Client) ObtainContext(ctx context.Context, domains []string) (*Certific
 	}, nil
 }
 
-// presentedRecord is a DNS record published for a dns-01 challenge. Cleanup
-// reuses the exact record that was presented.
+// presentedRecord is a challenge written for an authorization. Cleanup reuses
+// the exact data that was presented: dns holds a published DNS record for
+// dns-01, while http-01 carries the values handed to the HTTP01Provider.
 type presentedRecord struct {
-	record dnsprovider.Record
+	kind    string
+	dns     dnsprovider.Record
+	domain  string
+	token   string
+	keyAuth string
 }
 
-// cleanupRecord removes a presented DNS record. Failures are logged instead of
+// cleanupRecord removes a presented challenge. Failures are logged instead of
 // discarded so a leaked challenge record can still be investigated.
-func (c *Client) cleanupRecord(record dnsprovider.Record) {
-	if c.writer == nil {
-		return
-	}
+func (c *Client) cleanupRecord(ctx context.Context, record presentedRecord) {
+	switch record.kind {
+	case challengeTypeHTTP01:
+		if c.http01 == nil {
+			return
+		}
 
-	if err := c.writer.CleanUpRecord(record); err != nil {
-		acmeLogger().Warn("清理 DNS-01 挑战记录失败",
-			"layer", "client",
-			"record_name", record.Name,
-			"record_type", record.Type,
-			"error", outbound.SafeError(err),
-		)
+		if err := c.http01.CleanUp(ctx, record.domain, record.token, record.keyAuth); err != nil {
+			acmeLogger().Warn("清理 HTTP-01 挑战文件失败",
+				"layer", "client",
+				"domain", record.domain,
+				"error", outbound.SafeError(err),
+			)
+		}
+	default:
+		if c.writer == nil {
+			return
+		}
+
+		if err := c.writer.CleanUpRecord(record.dns); err != nil {
+			acmeLogger().Warn("清理 DNS-01 挑战记录失败",
+				"layer", "client",
+				"record_name", record.dns.Name,
+				"record_type", record.dns.Type,
+				"error", outbound.SafeError(err),
+			)
+		}
 	}
+}
+
+// cleanupPresented cleans up a single presented challenge, falling back to a
+// fresh bounded context when ctx is canceled.
+func (c *Client) cleanupPresented(ctx context.Context, record presentedRecord) {
+	cleanupCtx, cancel := cleanupContext(ctx)
+	defer cancel()
+
+	c.cleanupRecord(cleanupCtx, record)
 }
 
 type challengeTask struct {
-	authzURL     string
-	challengeURL string
-	domain       string
-	token        string
-	keyAuth      string
-	retryAfter   time.Duration
+	authzURL      string
+	challengeURL  string
+	domain        string
+	token         string
+	keyAuth       string
+	challengeType string
+	retryAfter    time.Duration
 }
 
-// presentChallenges fetches the pending authorizations, publishes every DNS-01
-// record and returns the challenges that must be submitted.
+// presentChallenges fetches the pending authorizations, presents every
+// challenge and returns the challenges that must be submitted. The challenge
+// type (dns-01 or http-01) is selected by SetChallengeType.
 func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, presented *[]presentedRecord) ([]*challengeTask, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -450,6 +491,8 @@ func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, pres
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+
+	challengeType := c.effectiveChallengeType()
 
 	tasks := make([]*challengeTask, 0, len(authzURLs))
 	// Some CAs reuse a token for multiple authorizations (for example
@@ -480,13 +523,17 @@ func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, pres
 			return nil, authorizationError(authz, authz.Identifier.Value)
 		}
 
-		challenge, ok := findDNS01Challenge(authz.Challenges)
+		if challengeType == challengeTypeHTTP01 && isWildcardAuthorization(authz) {
+			return nil, fmt.Errorf("http-01 challenge is not supported for wildcard authorization %s", authz.Identifier.Value)
+		}
+
+		challenge, ok := findChallenge(authz.Challenges, challengeType)
 		if !ok {
-			return nil, fmt.Errorf("authorization for %s does not offer a dns-01 challenge", authz.Identifier.Value)
+			return nil, fmt.Errorf("authorization for %s does not offer a %s challenge", authz.Identifier.Value, challengeType)
 		}
 
 		if challenge.URL == "" {
-			return nil, fmt.Errorf("dns-01 challenge for %s is missing its URL", authz.Identifier.Value)
+			return nil, fmt.Errorf("%s challenge for %s is missing its URL", challengeType, authz.Identifier.Value)
 		}
 
 		keyAuth, err := c.core.GetKeyAuthorization(challenge.Token)
@@ -494,60 +541,105 @@ func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, pres
 			return nil, fmt.Errorf("compute key authorization for %s: %w", authz.Identifier.Value, err)
 		}
 
-		if c.writer == nil {
-			return nil, errors.New("dns-01 provider is not configured")
-		}
-
-		record := dnsprovider.Record{
-			Domain:  authz.Identifier.Value,
-			Name:    dns01RecordName(authz.Identifier.Value),
-			Type:    "TXT",
-			Value:   dns01TXTValue(keyAuth),
-			Token:   challenge.Token,
-			KeyAuth: keyAuth,
-		}
-
-		presentKey := record.Name + "\x00" + record.Value
-		if _, exists := presentedRecords[presentKey]; !exists {
-			if err := c.writer.PresentRecord(record); err != nil {
-				// The provider may have created the record before failing, so
-				// clean it up right away. It is intentionally not added to
-				// presented to avoid cleaning it twice.
-				c.cleanupRecord(record)
-				return nil, fmt.Errorf("present dns-01 challenge for %s: %w", authz.Identifier.Value, err)
+		switch challengeType {
+		case challengeTypeHTTP01:
+			if c.http01 == nil {
+				return nil, errors.New("http-01 provider is not configured")
 			}
-			presentedRecords[presentKey] = struct{}{}
 
-			acmeLogger().Info("DNS-01 挑战记录写入成功",
-				"layer", "client",
-				"domain", authz.Identifier.Value,
-				"record_name", record.Name,
-				"record_type", record.Type,
-			)
+			presentKey := authz.Identifier.Value + "\x00" + challenge.Token
+			if _, exists := presentedRecords[presentKey]; !exists {
+				if err := c.http01.Present(ctx, authz.Identifier.Value, challenge.Token, keyAuth); err != nil {
+					// The provider may have written the file before failing,
+					// so clean it up right away. It is intentionally not added
+					// to presented to avoid cleaning it twice.
+					c.cleanupPresented(ctx, presentedRecord{
+						kind:    challengeTypeHTTP01,
+						domain:  authz.Identifier.Value,
+						token:   challenge.Token,
+						keyAuth: keyAuth,
+					})
+					return nil, fmt.Errorf("present http-01 challenge for %s: %w", authz.Identifier.Value, err)
+				}
+				presentedRecords[presentKey] = struct{}{}
 
-			*presented = append(*presented, presentedRecord{record: record})
+				acmeLogger().Info("HTTP-01 挑战文件写入成功",
+					"layer", "client",
+					"domain", authz.Identifier.Value,
+					"token", challenge.Token,
+				)
+
+				*presented = append(*presented, presentedRecord{
+					kind:    challengeTypeHTTP01,
+					domain:  authz.Identifier.Value,
+					token:   challenge.Token,
+					keyAuth: keyAuth,
+				})
+			}
+		default:
+			if c.writer == nil {
+				return nil, errors.New("dns-01 provider is not configured")
+			}
+
+			record := dnsprovider.Record{
+				Domain:  authz.Identifier.Value,
+				Name:    dns01RecordName(authz.Identifier.Value),
+				Type:    "TXT",
+				Value:   dns01TXTValue(keyAuth),
+				Token:   challenge.Token,
+				KeyAuth: keyAuth,
+			}
+
+			presentKey := record.Name + "\x00" + record.Value
+			if _, exists := presentedRecords[presentKey]; !exists {
+				if err := c.writer.PresentRecord(record); err != nil {
+					// The provider may have created the record before failing, so
+					// clean it up right away. It is intentionally not added to
+					// presented to avoid cleaning it twice.
+					c.cleanupPresented(ctx, presentedRecord{kind: challengeTypeDNS01, dns: record})
+					return nil, fmt.Errorf("present dns-01 challenge for %s: %w", authz.Identifier.Value, err)
+				}
+				presentedRecords[presentKey] = struct{}{}
+
+				acmeLogger().Info("DNS-01 挑战记录写入成功",
+					"layer", "client",
+					"domain", authz.Identifier.Value,
+					"record_name", record.Name,
+					"record_type", record.Type,
+				)
+
+				*presented = append(*presented, presentedRecord{kind: challengeTypeDNS01, dns: record})
+			}
 		}
 
 		tasks = append(tasks, &challengeTask{
-			authzURL:     authzURL,
-			challengeURL: challenge.URL,
-			domain:       authz.Identifier.Value,
-			token:        challenge.Token,
-			keyAuth:      keyAuth,
+			authzURL:      authzURL,
+			challengeURL:  challenge.URL,
+			domain:        authz.Identifier.Value,
+			token:         challenge.Token,
+			keyAuth:       keyAuth,
+			challengeType: challengeType,
 		})
 	}
 
 	return tasks, nil
 }
 
-func findDNS01Challenge(challenges []acme.Challenge) (acme.Challenge, bool) {
+func findChallenge(challenges []acme.Challenge, challengeType string) (acme.Challenge, bool) {
 	for _, challenge := range challenges {
-		if challenge.Type == "dns-01" {
+		if challenge.Type == challengeType {
 			return challenge, true
 		}
 	}
 
 	return acme.Challenge{}, false
+}
+
+// isWildcardAuthorization reports whether authz covers a wildcard identifier.
+// Servers mark it with the wildcard flag; the "*." prefix is also checked
+// because some CAs echo the wildcard in the identifier value.
+func isWildcardAuthorization(authz acme.Authorization) bool {
+	return authz.Wildcard || strings.HasPrefix(authz.Identifier.Value, "*.")
 }
 
 // dns01TXTValue returns the TXT record value for a dns-01 key authorization:
@@ -573,14 +665,15 @@ func (c *Client) submitChallenges(ctx context.Context, tasks []*challengeTask) e
 		}
 		challenge, err := c.core.Challenges.New(task.challengeURL)
 		if err != nil {
-			return fmt.Errorf("submit dns-01 challenge for %s: %w", task.domain, err)
+			return fmt.Errorf("submit %s challenge for %s: %w", task.challengeType, task.domain, err)
 		}
 
 		task.retryAfter = c.retryAfter(challenge.RetryAfter, defaultChallengeRetryAfter)
 
-		acmeLogger().Info("DNS-01 挑战提交成功",
+		acmeLogger().Info("ACME 挑战提交成功",
 			"layer", "client",
 			"domain", task.domain,
+			"challenge_type", task.challengeType,
 			"retry_after", task.retryAfter,
 		)
 	}

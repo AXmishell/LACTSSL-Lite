@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	acmeclient "lactssl/internal/acmeclient"
 	"lactssl/internal/certcrypto"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
@@ -163,7 +164,7 @@ func (m *Manager) RunTaskQueued(taskID int64, trigger string, opts RunOptions) e
 
 // executeTask 按任务流程顺序执行申请、部署与通知模块。
 func (m *Manager) executeTask(ctx context.Context, run *taskRun, task *model.Task, pipeline []model.PipelineNode, opts RunOptions) error {
-	if task.FlowMode == model.FlowTargetBeta {
+	if model.IsTargetFlow(task.FlowMode) {
 		return m.executeTargetFlow(ctx, run, task, pipeline, opts)
 	}
 
@@ -283,9 +284,22 @@ func (m *Manager) runApplyNode(ctx context.Context, task *model.Task, node model
 	return m.runApplyForDomains(ctx, task, node, opts, nil)
 }
 
+// applyChallenge 描述目标流程本次签发使用的验证方式。
+// nil 表示沿用原有 DNS-01 行为。
+type applyChallenge struct {
+	Type   string // "http01"
+	HTTP01 acmeclient.HTTP01Provider
+}
+
 // runApplyForDomains 与 runApplyNode 相同，但允许目标流程 Beta 为每个证书组
 // 传入独立的域名集合。nil 表示沿用节点或任务上的域名配置。
 func (m *Manager) runApplyForDomains(ctx context.Context, task *model.Task, node model.PipelineNode, opts RunOptions, override []string) (*model.Certificate, bool, error) {
+	return m.runApplyForDomainsChallenge(ctx, task, node, opts, override, nil)
+}
+
+// runApplyForDomainsChallenge 是 runApplyForDomains 的验证方式扩展版本：
+// challenge 非空时跳过 DNS 路由要求，并把 HTTP-01 presenter 传给 ACME 客户端。
+func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.Task, node model.PipelineNode, opts RunOptions, override []string, challenge *applyChallenge) (*model.Certificate, bool, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -413,7 +427,7 @@ func (m *Manager) runApplyForDomains(ctx context.Context, task *model.Task, node
 		if poolID > 0 {
 			return nil, false, i18n.E("service.zotrus.pool_unsupported")
 		}
-		if task.FlowMode == model.FlowTargetBeta {
+		if model.IsTargetFlow(task.FlowMode) {
 			return nil, false, i18n.E("service.zotrus.beta_unsupported")
 		}
 		email, _ := m.Store.GetSetting("acme.email")
@@ -592,12 +606,18 @@ func (m *Manager) runApplyForDomains(ctx context.Context, task *model.Task, node
 			return nil, false, i18n.E("task.error.acme_email_required")
 		}
 
-		dnsRoutes, err := m.resolveTaskDNSRoutes(task, cfg, domains)
-		if err != nil {
-			return nil, false, err
-		}
-		if len(dnsRoutes) == 0 {
-			return nil, false, i18n.E("task.error.dns_account_required")
+		// HTTP-01 不需要 DNS 账户：验证文件由站点侧 presenter 写入。
+		// 保持变量声明以复用后续 Obtain 调用。
+		var dnsRoutes []model.DNSRoute
+		if challenge == nil {
+			var routeErr error
+			dnsRoutes, routeErr = m.resolveTaskDNSRoutes(task, cfg, domains)
+			if routeErr != nil {
+				return nil, false, routeErr
+			}
+			if len(dnsRoutes) == 0 {
+				return nil, false, i18n.E("task.error.dns_account_required")
+			}
 		}
 
 		if len(candidates) == 0 {
@@ -616,7 +636,7 @@ func (m *Manager) runApplyForDomains(ctx context.Context, task *model.Task, node
 			}
 			eabKid, eabHMAC := m.loadCAEABSettings(candidate.Value)
 			m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": candidate.Label})
-			current, obtainErr := m.Obtain(ctx, ACMERequest{
+			req := ACMERequest{
 				Domains:   domains,
 				DNSRoutes: dnsRoutes,
 				TaskID:    task.ID,
@@ -625,7 +645,12 @@ func (m *Manager) runApplyForDomains(ctx context.Context, task *model.Task, node
 				Email:     email,
 				EABKid:    eabKid,
 				EABHMAC:   eabHMAC,
-			})
+			}
+			if challenge != nil {
+				req.Challenge = challenge.Type
+				req.HTTP01 = challenge.HTTP01
+			}
+			current, obtainErr := m.Obtain(ctx, req)
 			if obtainErr == nil {
 				result = current
 				usedCA = candidate.Value
@@ -1031,7 +1056,7 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 		return i18n.E("task.error.target_flow_source_required")
 	}
 	locale := m.Locale()
-	discovery, err := m.DiscoverTargetSites(ctx, cfg.Sources, string(locale))
+	discovery, err := m.DiscoverTargetSitesWithDomains(ctx, cfg.Sources, cfg.SiteDomains, string(locale))
 	if err != nil {
 		return err
 	}
@@ -1097,7 +1122,21 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 			}
 		}
 		if cert == nil {
-			cert, issued, err = m.runApplyForDomains(ctx, task, applyNode, opts, group.Domains)
+			var issueErr error
+			var challenge *applyChallenge
+			if task.FlowMode == model.FlowTargetHTTP01 {
+				// HTTP-01 必须先建立域名到站点的映射，任何歧义都在下单前失败。
+				plan, planErr := m.newHTTP01Challenge(task, group, cfg, locale)
+				if planErr != nil {
+					issueErr = planErr
+				} else {
+					challenge = &applyChallenge{Type: "http01", HTTP01: plan}
+				}
+			}
+			if issueErr == nil {
+				cert, issued, issueErr = m.runApplyForDomainsChallenge(ctx, task, applyNode, opts, group.Domains, challenge)
+			}
+			err = issueErr
 			if err != nil {
 				if errors.Is(err, errTaskStopped) || errors.Is(err, context.Canceled) || ctx.Err() != nil {
 					persistLinks()
@@ -1139,6 +1178,9 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 	now := time.Now().UTC()
 	status := "success"
 	messageKey := "task.message.target_flow_success"
+	if task.FlowMode == model.FlowTargetHTTP01 {
+		messageKey = "task.message.target_http01_success"
+	}
 	if issuedCount == 0 && len(certs) > 0 {
 		messageKey = "task.message.target_flow_reused"
 	}

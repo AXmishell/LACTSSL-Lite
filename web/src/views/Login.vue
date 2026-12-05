@@ -30,10 +30,9 @@
           style="margin-bottom: 16px"
         >
           <div class="muted" style="line-height: 1.8">{{ t('auth.lockedDesc') }}</div>
-          <el-button type="primary" plain style="margin-top: 12px" @click="goUnlock">{{ t('auth.goUnlock') }}</el-button>
         </el-alert>
 
-        <div v-if="!needsSetup && cryptoChecked && !lockedNotice && passkeyVisible" class="auth-tabs" role="tablist">
+        <div v-if="!needsSetup && cryptoChecked && passkeyVisible" class="auth-tabs" role="tablist">
           <button
             type="button"
             class="auth-tab"
@@ -66,7 +65,7 @@
         />
 
         <el-form
-          v-if="!needsSetup && cryptoChecked && !lockedNotice && loginMode === 'password'"
+          v-if="!needsSetup && cryptoChecked && loginMode === 'password'"
           :model="form"
           label-position="top"
           @submit.prevent="submit"
@@ -108,7 +107,7 @@
           </el-button>
         </el-form>
 
-        <div v-else-if="!needsSetup && cryptoChecked && !lockedNotice && loginMode === 'passkey'" class="passkey-login">
+        <div v-else-if="!needsSetup && cryptoChecked && loginMode === 'passkey'" class="passkey-login">
           <div class="passkey-card">
             <div class="passkey-icon"><el-icon :size="24"><Key /></el-icon></div>
             <div class="form-help">{{ passkeyUsable ? t('auth.passkeyLoginHint') : t('settings.passkeyUnavailable') }}</div>
@@ -336,8 +335,8 @@ async function finishLogin(data: AuthResult): Promise<void> {
   void prefetchConsoleAssets()
   try {
     let target: { path: string; query?: Record<string, string> }
-    if (data.locked) {
-      // 兼容登录响应直接带 locked 标记的后端。
+    if (data.locked || data.unlock_required) {
+      // 登录成功但数据库仍锁定：先进入解锁页。
       lockedNotice.value = true
       target = unlockTarget()
     } else {
@@ -363,10 +362,6 @@ async function postLoginTarget(): Promise<{ path: string; query?: Record<string,
     // 旧后端没有加密接口时按未启用处理。
   }
   return { path: '/dashboard' }
-}
-
-function goUnlock(): void {
-  router.push(unlockTarget())
 }
 
 // 只接受站内绝对路径，避免 redirect 参数被用于开放重定向。

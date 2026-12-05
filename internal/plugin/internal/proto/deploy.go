@@ -3,16 +3,18 @@ package pluginproto
 import protocol "lactssl/pluginsdk/protocol"
 
 type (
-	DeployManifest        = protocol.DeployManifest
-	Deployer              = protocol.Deployer
-	DeployField           = protocol.DeployField
-	DeployOption          = protocol.DeployOption
-	DeployCondition       = protocol.DeployCondition
-	DeployOptionsRequest  = protocol.DeployOptionsRequest
-	DeployOptionsResponse = protocol.DeployOptionsResponse
-	DeployPlanRequest     = protocol.DeployPlanRequest
-	DeployPlanObject      = protocol.DeployPlanObject
-	DeployPlanResponse    = protocol.DeployPlanResponse
-	DeployRequest         = protocol.DeployRequest
-	Certificate           = protocol.Certificate
+	DeployManifest          = protocol.DeployManifest
+	Deployer                = protocol.Deployer
+	DeployField             = protocol.DeployField
+	DeployOption            = protocol.DeployOption
+	DeployCondition         = protocol.DeployCondition
+	DeployOptionsRequest    = protocol.DeployOptionsRequest
+	DeployOptionsResponse   = protocol.DeployOptionsResponse
+	DeployPlanRequest       = protocol.DeployPlanRequest
+	DeployPlanObject        = protocol.DeployPlanObject
+	DeployPlanResponse      = protocol.DeployPlanResponse
+	DeployChallengeRequest  = protocol.DeployChallengeRequest
+	DeployChallengeResponse = protocol.DeployChallengeResponse
+	DeployRequest           = protocol.DeployRequest
+	Certificate             = protocol.Certificate
 )

@@ -94,15 +94,18 @@ function redirectTarget(): string {
 
 onMounted(async () => {
   try {
-    const crypto = await loadCryptoStatus(true)
-    // /auth/me 在锁定白名单内，用当前 Cookie 判断是否仍有有效会话；
-    // 失败只表示无会话，不影响后续解锁流程。
+    // 新流程要求先登录再解锁：没有有效会话时直接回登录页。
     try {
       await loadUser(true)
       hasSession.value = true
     } catch (_) {
       hasSession.value = false
     }
+    if (!hasSession.value) {
+      await router.replace(loginPath)
+      return
+    }
+    const crypto = await loadCryptoStatus(true)
     if (!crypto.initialized) {
       notInitialized.value = true
       try {

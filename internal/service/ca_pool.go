@@ -261,7 +261,12 @@ func shouldFailoverCA(err error) bool {
 			"service.acme.account_key_parse_failed",
 			"service.acme.account_key_generate_failed",
 			"service.acme.account_key_save_failed",
-			"service.acme.ca_unsupported":
+			"service.acme.ca_unsupported",
+			// HTTP-01 验证文件写入/路径映射失败与 CA 无关，换 CA 只会重复失败。
+			"task.error.http01_challenge_failed",
+			"task.error.http01_source_unsupported",
+			"task.error.http01_site_unmapped",
+			"task.error.http01_site_ambiguous":
 			return false
 		}
 	}

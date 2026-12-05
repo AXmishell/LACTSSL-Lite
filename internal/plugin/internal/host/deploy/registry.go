@@ -71,6 +71,38 @@ type Verifier interface {
 // ErrVerifyUnsupported 表示部署目标未声明 verify-v1 能力或未实现只读探测。
 var ErrVerifyUnsupported = errors.New("deploy target does not support verify")
 
+// ChallengeRequest 是一次 HTTP-01 验证文件写入/清理请求。
+// Action 为 present 或 cleanup；Site 是目标站点标识，Token/KeyAuth 是
+// ACME 验证材料。Auth 与 Config 来自目标凭据和部署节点参数。
+type ChallengeRequest struct {
+	Action   string
+	Provider string
+	Domain   string
+	Site     string
+	Token    string
+	KeyAuth  string
+	Auth     map[string]string
+	Config   map[string]string
+	Locale   string
+}
+
+// ChallengeResult 是验证文件写入/清理的结果。
+type ChallengeResult struct {
+	OK      bool
+	Message string
+	Path    string
+}
+
+// Challenger 是部署目标可选实现的 HTTP-01 验证文件接口。
+// Present 写入 keyAuth，cleanup 删除对应 token 文件。
+type Challenger interface {
+	Challenge(ctx context.Context, req ChallengeRequest) (ChallengeResult, error)
+}
+
+// ErrChallengeUnsupported 表示部署目标未声明 challenge-write-v1 能力或未实现
+// HTTP-01 验证文件写入。
+var ErrChallengeUnsupported = errors.New("deploy target does not support http-01 challenge write")
+
 var plugins = registry.New(registry.Adapter[Deployer]{
 	ID:         func(p Deployer) string { return p.ID() },
 	Aliases:    func(p Deployer) []string { return p.Aliases() },
