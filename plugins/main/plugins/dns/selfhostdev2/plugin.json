@@ -1,0 +1,19 @@
+{
+  "value": "selfhostdev2",
+  "label_key": "meta.dns.selfhostdev2.label",
+  "fields": [
+    {
+      "key": "selfhostdev2_api_keys",
+      "label": "API keys mapping with domains (ex: example.com:xx.yy,example.org:ww.zz).",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "selfhostdev2_records_mapping",
+      "label": "Record IDs mapping with domains (ex: example.com:123:456,example.org:789,foo.example.com:147).",
+      "type": "text",
+      "required": true
+    }
+  ]
+}

@@ -4,7 +4,7 @@
     {
       "kind": "deploy",
       "id": "all",
-      "version": "1.0.53",
+      "version": "1.0.62",
       "tag": "bundle_deploy_all",
       "name": "部署插件包",
       "description": "包含全部官方证书部署目标实现。",
@@ -36,12 +36,12 @@
         "volcengine",
         "webhook"
       ],
-      "source_hash": "52a2f3b3d89a5819f066b78018efe1bd71debc5751b9dfc18f70578d71d59055"
+      "source_hash": "42c643419bee20594940082a970f7497c194b41580ca79ddfbfb729cc23eebab"
     },
     {
       "kind": "notify",
       "id": "all",
-      "version": "1.0.49",
+      "version": "1.0.56",
       "tag": "bundle_notify_all",
       "name": "通知插件包",
       "description": "包含全部官方通知渠道实现。",
@@ -71,7 +71,7 @@
         "wxpusher",
         "wxpusher_spt"
       ],
-      "source_hash": "2688cae2be5964a15f12b20b649146ad16f03997962ed4019b820ae20d41d2b1"
+      "source_hash": "43c4cbe9b61a8a4aefb74628356c6e9ad7fb5005cf9f53a32bfaf75d39d8a2b1"
     }
   ]
 }

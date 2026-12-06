@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"lactssl/internal/dnsprovider"
+	dnsprovider "lactssl/internal/acme/client"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 )
@@ -445,10 +445,12 @@ func (m *Manager) CleanupTaskDNSRecords(taskID int64) {
 	if m == nil || m.Store == nil || taskID <= 0 {
 		return
 	}
-	if order, err := m.Store.GetZotrusOrderByTask(taskID); err != nil {
+	if orders, err := m.Store.ListZotrusOrdersByTask(taskID); err != nil {
 		logger().Warn("查询任务零信订单失败", "task_id", taskID, "error", SafeError(err))
-	} else if order != nil {
-		m.enqueueZotrusOrderChallenges(order)
+	} else {
+		for _, order := range orders {
+			m.enqueueZotrusOrderChallenges(order)
+		}
 	}
 	m.markTaskDNSCleanupPending(taskID)
 	records, err := m.Store.ListDNSCleanupRecordsByTask(taskID)
@@ -501,6 +503,20 @@ func (m *Manager) ExpireStaleZotrusOrders(now time.Time) {
 		}
 		if task == nil || task.Status != "waiting_dns" {
 			continue
+		}
+		// 目标流程 Beta 可能仍有其它证书组订单在验证，只有全部过期后
+		// 才能把任务标记为失败。
+		if remaining, listErr := m.Store.ListZotrusOrdersByTask(task.ID); listErr == nil {
+			active := false
+			for _, item := range remaining {
+				if item.Status == model.ZotrusOrderPending || item.Status == model.ZotrusOrderVerifying {
+					active = true
+					break
+				}
+			}
+			if active {
+				continue
+			}
 		}
 		message := i18n.Encode("task.message.zotrus_expired", nil)
 		if err := m.Store.UpdateTaskResult(task.ID, "failed", message, task.LastRunAt, nil, task.CertID); err != nil {

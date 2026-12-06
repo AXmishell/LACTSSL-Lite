@@ -7,7 +7,7 @@ package dnsplugin
 import (
 	"strings"
 
-	"lactssl/internal/dnsprovider"
+	dnsprovider "lactssl/internal/acme/client"
 	"lactssl/internal/plugin/internal/runtime/registry"
 )
 

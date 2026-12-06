@@ -1,9 +1,10 @@
-// cataloggen 把 plugins/main/catalog/dns 与 plugins/main/catalog/deploy 下的单 provider
-// 元数据合并为 plugins/main/catalog/data.json，供 catalog 包通过 go:embed 使用。
+// cataloggen 把 plugins/main/plugins/<kind>/<id>/plugin.json 合并为
+// plugins/main/catalog/data.json，供 catalog 包通过 go:embed 使用。
 //
-// 每个 provider 一个文件，新增 provider 时只改自己的文件，避免多人同时修改
-// 197 KB 的聚合 JSON 产生冲突。聚合结果按 provider ID 排序，保证输出稳定，
-// 不需要再维护一个共享的顺序文件。
+// plugin.json 沿用旧的单 provider 结构；deploy 插件可在顶层附带 legacy
+// 数组，每个元素仍是一个旧 provider。legacy 条目会被展开回 deploy 列表，
+// 因此 catalog/data.json 的形状与旧流程完全一致。聚合结果按 provider ID
+// 排序，保证输出稳定，不需要再维护一个共享的顺序文件。
 package main
 
 import (
@@ -18,7 +19,12 @@ import (
 	"lactssl/plugins/main/catalog"
 )
 
-const dataPath = "plugins/main/catalog/data.json"
+const (
+	pluginsDir = "plugins/main/plugins"
+	dataPath   = "plugins/main/catalog/data.json"
+	// migrationsPath 暂时保持全局文件，尚未拆分到每个插件目录。
+	migrationsPath = "plugins/main/catalog/migrations.json"
+)
 
 var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
@@ -27,6 +33,13 @@ type dataFile struct {
 	Deploy                []catalog.Provider                 `json:"deploy"`
 	DeprecatedDeployTypes map[string]string                  `json:"deprecated_deploy_types"`
 	DeployMigrations      map[string]catalog.DeployMigration `json:"deploy_migrations"`
+}
+
+// pluginFile 是插件目录里的 plugin.json：内联一个规范 provider，并可带
+// deploy 旧 ID 的 legacy provider 列表。
+type pluginFile struct {
+	catalog.Provider
+	Legacy []catalog.Provider `json:"legacy,omitempty"`
 }
 
 func main() {
@@ -51,7 +64,7 @@ type migrations struct {
 }
 
 func readMigrations() migrations {
-	raw, err := os.ReadFile("plugins/main/catalog/migrations.json")
+	raw, err := os.ReadFile(migrationsPath)
 	check(err)
 	var out migrations
 	check(json.Unmarshal(raw, &out))
@@ -65,28 +78,74 @@ func readMigrations() migrations {
 }
 
 func readProviders(kind string) map[string]catalog.Provider {
-	dir := filepath.Join("plugins/main/catalog", kind)
-	entries, err := os.ReadDir(dir)
+	out := map[string]catalog.Provider{}
+	readProviderDir(filepath.Join(pluginsDir, kind), kind, out)
+	return out
+}
+
+// readProviderDir 读取一个 provider 根目录下的 <id>/plugin.json。
+func readProviderDir(root, kind string, out map[string]catalog.Provider) {
+	entries, err := os.ReadDir(root)
 	check(err)
-	out := make(map[string]catalog.Provider, len(entries))
+
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+		if !entry.IsDir() {
+			fail(fmt.Sprintf("%s: 不是插件目录", filepath.Join(root, entry.Name())))
+		}
+		id := entry.Name()
+		dir := filepath.Join(root, id)
+		if !idPattern.MatchString(id) {
+			fail(fmt.Sprintf("%s: 插件目录 ID 非法: %q", dir, id))
+		}
+
+		path := filepath.Join(dir, "plugin.json")
+		raw, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			// DNS 插件正在补齐元数据时可能暂时没有 plugin.json；deploy 必须
+			// 提供，否则 catalog 会缺少部署目标。
+			if kind == "deploy" {
+				fail(fmt.Sprintf("%s: deploy 插件缺少 plugin.json", dir))
+			}
+			fmt.Fprintf(os.Stderr, "cataloggen: 跳过 %s（缺少 plugin.json）\n", dir)
 			continue
 		}
-		path := filepath.Join(dir, entry.Name())
-		raw, err := os.ReadFile(path)
 		check(err)
-		var p catalog.Provider
-		check(json.Unmarshal(raw, &p))
-		if err := validateProvider(kind, path, p); err != nil {
+
+		var file pluginFile
+		if err := json.Unmarshal(raw, &file); err != nil {
+			fail(fmt.Sprintf("%s: %v", path, err))
+		}
+		provider := file.Provider
+		// deploy 的目录名是 Lua 运行时 ID（例如 baidu），而 catalog provider
+		// 的 value 可能是历史部署 ID（baidu_cdn）；两者允许不同。DNS 插件
+		// 的目录名则必须与 provider ID 一致。
+		if kind != "deploy" && provider.Value != id {
+			fail(fmt.Sprintf("%s: provider value %q 与目录名 %q 不一致", path, provider.Value, id))
+		}
+		if err := validateProvider(kind, path, provider); err != nil {
 			fail(err.Error())
 		}
-		if _, exists := out[p.Value]; exists {
-			fail(fmt.Sprintf("%s: provider %q 重复", path, p.Value))
+		if _, exists := out[provider.Value]; exists {
+			fail(fmt.Sprintf("%s: provider %q 重复", path, provider.Value))
 		}
-		out[p.Value] = p
+		out[provider.Value] = provider
+
+		if kind != "deploy" && len(file.Legacy) > 0 {
+			fail(fmt.Sprintf("%s: 只有 deploy 插件支持 legacy 数组", path))
+		}
+		for _, legacy := range file.Legacy {
+			if legacy.Value == provider.Value {
+				fail(fmt.Sprintf("%s: legacy ID %q 与规范 ID 相同", path, legacy.Value))
+			}
+			if err := validateProvider(kind, path, legacy); err != nil {
+				fail(err.Error())
+			}
+			if _, exists := out[legacy.Value]; exists {
+				fail(fmt.Sprintf("%s: provider %q 重复（legacy）", path, legacy.Value))
+			}
+			out[legacy.Value] = legacy
+		}
 	}
-	return out
 }
 
 func validateProvider(kind, path string, p catalog.Provider) error {

@@ -36,6 +36,20 @@ jobs:
         working-directory: plugins/sdk
         run: CGO_ENABLED=1 go test ./...
 
+      - name: Plugin generate
+        run: |
+          go run ./plugins/tools/plugin/cataloggen
+          go run ./plugins/tools/plugin/i18ngen
+          go run ./plugins/tools/plugin/pluginctl manifest
+
+      - name: Plugin generated files are up to date
+        run: git diff --exit-code -- plugins/main/catalog/data.json plugins/main/i18n/locales plugins/main/plugins.json
+
+      - name: Plugin metadata and i18n
+        run: |
+          go run ./plugins/tools/plugin/metadatacheck
+          go run ./plugins/tools/plugin/i18ncheck
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:

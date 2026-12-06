@@ -8,17 +8,47 @@ import (
 	"strings"
 	"time"
 
-	"lactssl/internal/acme"
-	acmeapi "lactssl/internal/acme/api"
+	"lactssl/internal/acme/main"
+	"lactssl/internal/acme/zotrus"
 	"lactssl/internal/certcrypto"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 )
 
-// createZotrusSM2Order 创建一次零信 SM2 双证书订单。
+// createZotrusSM2Order 创建一次零信 SM2 双证书订单，并复用任务下同域名的
+// 未过期订单。目标流程 Beta 可能同时存在多个证书组订单，会使用 core 版本。
 // 与标准证书不同，三个 CSR 在 newOrder 时一起提交，服务端在挑战完成后
 // 直接签发 ECC、SM2 签名、SM2 加密三张证书，因此没有 finalize 阶段。
 func (m *Manager) createZotrusSM2Order(ctx context.Context, task *model.Task, ca CADef, domains []string, email, eabKid, eabHMAC string) (*model.ZotrusOrder, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if task == nil || task.ID <= 0 {
+		return nil, i18n.E("task.error.not_found")
+	}
+
+	// 重复运行任务时复用尚未过期的 SM2 快速订单，避免不断产生 pending 订单。
+	// 旧版订单带非空 FinalizeURL，且挑战字段可能缺失，统一视为不兼容并重建。
+	if existing, err := m.Store.GetZotrusOrderByTask(task.ID); err != nil {
+		return nil, err
+	} else if existing != nil {
+		reusable := existing.SM2 != nil && zotrusOrderReusable(existing, domains, "sm2", time.Now())
+		if reusable {
+			return existing, nil
+		}
+		// 旧订单不再复用：先清理它写入的验证记录，避免删除订单后失去清理依据。
+		m.cleanupZotrusOrderDNSRecords(existing)
+		if err := m.Store.DeleteZotrusOrder(existing.ID); err != nil {
+			return nil, err
+		}
+	}
+	return m.createZotrusSM2OrderCore(ctx, task, ca, domains, email, eabKid, eabHMAC)
+}
+
+func (m *Manager) createZotrusSM2OrderCore(ctx context.Context, task *model.Task, ca CADef, domains []string, email, eabKid, eabHMAC string) (*model.ZotrusOrder, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -35,25 +65,6 @@ func (m *Manager) createZotrusSM2Order(ctx context.Context, task *model.Task, ca
 		}
 		if net.ParseIP(domain) != nil {
 			return nil, i18n.E("service.zotrus.ip_unsupported")
-		}
-	}
-
-	// 重复运行任务时复用尚未过期的 SM2 订单，避免不断产生 pending 订单。
-	if existing, err := m.Store.GetZotrusOrderByTask(task.ID); err != nil {
-		return nil, err
-	} else if existing != nil {
-		reusable := (existing.Status == model.ZotrusOrderPending || existing.Status == model.ZotrusOrderVerifying) &&
-			time.Since(existing.CreatedAt) < zotrusOrderMaxAge &&
-			sameDomainSet(existing.Domains, domains) &&
-			existing.KeyType == "sm2" &&
-			existing.SM2 != nil
-		if reusable {
-			return existing, nil
-		}
-		// 旧订单不再复用：先清理它写入的验证记录，避免删除订单后失去清理依据。
-		m.cleanupZotrusOrderDNSRecords(existing)
-		if err := m.Store.DeleteZotrusOrder(existing.ID); err != nil {
-			return nil, err
 		}
 	}
 
@@ -92,12 +103,12 @@ func (m *Manager) createZotrusSM2Order(ctx context.Context, task *model.Task, ca
 		return nil, i18n.Wrap("service.sm2.csr_failed", err, "error", err.Error())
 	}
 
-	client, err := newZotrusSM2ClientWithContext(ctx, ca, user.key, user.reg.URI)
+	client, err := zotrusacme.NewSM2ClientWithContext(ctx, caDirectoryURL(ca, certcrypto.EC256), user.key, user.reg.URI)
 	if err != nil {
 		return nil, err
 	}
 	notBefore := time.Now().UTC()
-	orderResp, orderURL, err := client.NewOrder(domains, eccCSR, signCSR, encCSR, notBefore, notBefore.Add(90*24*time.Hour))
+	orderResp, orderURL, err := client.NewOrder(domains, zotrusacme.ChallengeDNS01, eccCSR, signCSR, encCSR, notBefore, notBefore.Add(90*24*time.Hour))
 	if err != nil {
 		return nil, i18n.Wrap("service.sm2.order_create_failed", err, "error", err.Error())
 	}
@@ -105,14 +116,14 @@ func (m *Manager) createZotrusSM2Order(ctx context.Context, task *model.Task, ca
 		return nil, i18n.E("service.zotrus.order_url_missing")
 	}
 
-	core, transport, err := newZotrusCore(ctx, ca, certcrypto.EC256, user.key, user.reg.URI)
+	acmeClient, err := zotrusacme.NewClient(ctx, caDirectoryURL(ca, certcrypto.EC256), user.key, user.reg.URI)
 	if err != nil {
 		return nil, err
 	}
 	challenges := make([]model.ZotrusChallenge, 0, len(orderResp.Authorizations))
 	for _, rawAuthzURL := range orderResp.Authorizations {
-		authzURL := zotrusAbsoluteURL(orderURL, rawAuthzURL)
-		challenge, err := m.zotrusChallengeForAuthz(core, transport, authzURL, domains)
+		authzURL := zotrusacme.ResolveURL(orderURL, rawAuthzURL)
+		challenge, err := m.zotrusChallengeForAuthz(acmeClient, authzURL, domains)
 		if err != nil {
 			return nil, err
 		}
@@ -123,13 +134,15 @@ func (m *Manager) createZotrusSM2Order(ctx context.Context, task *model.Task, ca
 	}
 
 	pending := &model.ZotrusOrder{
-		TaskID:         task.ID,
-		Domains:        append([]string(nil), domains...),
-		KeyType:        "sm2",
-		OrderURL:       orderURL,
-		AccountURI:     user.reg.URI,
-		FinalizeURL:    zotrusAbsoluteURL(orderURL, orderResp.Finalize),
-		CertificateURL: zotrusAbsoluteURL(orderURL, orderResp.Certificate),
+		TaskID:     task.ID,
+		Domains:    append([]string(nil), domains...),
+		KeyType:    "sm2",
+		OrderURL:   orderURL,
+		AccountURI: user.reg.URI,
+		// 快速订单不保存 finalize URL：这是新版订单的标记，旧版订单通常
+		// 带非空 FinalizeURL，复用时据此判定为不兼容并重建。
+		FinalizeURL:    "",
+		CertificateURL: zotrusacme.ResolveURL(orderURL, orderResp.Certificate),
 		KeyPEM:         string(certcrypto.PEMEncode(eccKey)),
 		CSRDER:         base64.RawURLEncoding.EncodeToString(eccCSR),
 		Challenges:     challenges,
@@ -137,10 +150,10 @@ func (m *Manager) createZotrusSM2Order(ctx context.Context, task *model.Task, ca
 		SM2: &model.ZotrusSM2Order{
 			SignKeyPEM:         signKeyPEM,
 			SignCSRDER:         base64.RawURLEncoding.EncodeToString(signCSR),
-			SignCertificateURL: zotrusAbsoluteURL(orderURL, orderResp.CertificateSign),
+			SignCertificateURL: zotrusacme.ResolveURL(orderURL, orderResp.CertificateSign),
 			EncKeyPEM:          encKeyPEM,
 			EncCSRDER:          base64.RawURLEncoding.EncodeToString(encCSR),
-			EncCertificateURL:  zotrusAbsoluteURL(orderURL, orderResp.CertificateEncrypt),
+			EncCertificateURL:  zotrusacme.ResolveURL(orderURL, orderResp.CertificateEncrypt),
 		},
 	}
 	if err := m.Store.CreateZotrusOrder(pending); err != nil {
@@ -162,6 +175,9 @@ func (m *Manager) completeZotrusSM2Order(ctx context.Context, ca CADef, email st
 	if order == nil || order.SM2 == nil {
 		return nil, nil, i18n.E("service.sm2.order_missing")
 	}
+	if err := m.ensureReusableZotrusOrder(order); err != nil {
+		return nil, nil, err
+	}
 	user, err := m.loadACMEUser(ca.Value, email)
 	if err != nil {
 		return nil, nil, err
@@ -170,18 +186,18 @@ func (m *Manager) completeZotrusSM2Order(ctx context.Context, ca CADef, email st
 	if accountURI == "" {
 		return nil, nil, i18n.E("service.zotrus.account_missing")
 	}
-	core, _, err := newZotrusCore(ctx, ca, certcrypto.EC256, user.key, accountURI)
+	acmeClient, err := zotrusacme.NewClient(ctx, caDirectoryURL(ca, certcrypto.EC256), user.key, accountURI)
 	if err != nil {
 		return nil, nil, err
 	}
-	client, err := newZotrusSM2ClientWithContext(ctx, ca, user.key, accountURI)
+	client, err := zotrusacme.NewSM2ClientWithContext(ctx, caDirectoryURL(ca, certcrypto.EC256), user.key, accountURI)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := m.Store.UpdateZotrusOrderStatus(order.ID, model.ZotrusOrderVerifying, order.CertificateURL, ""); err != nil {
+	if err := m.updateZotrusOrderStatus(order, model.ZotrusOrderVerifying, order.CertificateURL, ""); err != nil {
 		return nil, nil, err
 	}
-	if err := m.submitZotrusChallenges(core, order); err != nil {
+	if err := m.submitZotrusChallenges(acmeClient, order); err != nil {
 		return nil, nil, err
 	}
 
@@ -203,23 +219,29 @@ func (m *Manager) completeZotrusSM2Order(ctx context.Context, ca CADef, email st
 
 		switch current.Status {
 		case acme.StatusValid:
-			return m.downloadZotrusSM2Bundle(ctx, core, ca, user, order, current.Certificate, current.CertificateSign, current.CertificateEncrypt)
-		case acme.StatusInvalid:
+			return m.downloadZotrusSM2Bundle(ctx, acmeClient, ca, user, order, current.Certificate, current.CertificateSign, current.CertificateEncrypt)
+		case acme.StatusReady:
+			// SM2 订单在挑战通过后由服务端直接签发，不需要 finalize。
+			// 只有本次轮询响应携带三张证书地址时才下载；newOrder 时保存的
+			// 地址不能作为 ready 可下载的信号。
+			if certURL, signURL, encURL, ok := zotrusSM2ReadyCertificateURLs(current); ok {
+				return m.downloadZotrusSM2Bundle(ctx, acmeClient, ca, user, order, certURL, signURL, encURL)
+			}
+		case acme.StatusInvalid, acme.StatusExpired, acme.StatusDeactivated, acme.StatusRevoked:
 			message := zotrusProblemText(current.Error)
 			if message == "" {
 				message = current.Status
 			}
-			_ = m.Store.UpdateZotrusOrderStatus(order.ID, model.ZotrusOrderFailed, "", message)
+			_ = m.updateZotrusOrderStatus(order, model.ZotrusOrderFailed, "", message)
 			return nil, nil, i18n.E("service.zotrus.order_invalid", "error", message)
-		case acme.StatusPending, acme.StatusReady, acme.StatusProcessing:
-			// SM2 订单在挑战通过后由服务端直接签发，不需要 finalize。
+		case acme.StatusPending, acme.StatusProcessing:
 		default:
 			return nil, nil, i18n.E("service.zotrus.order_status_unexpected", "status", current.Status)
 		}
 
 		if time.Now().After(deadline) {
-			_ = m.Store.UpdateZotrusOrderChallenges(order.ID, order.Challenges, model.ZotrusOrderPending, "")
-			return nil, nil, &ZotrusStillPendingError{OrderID: order.ID}
+			_ = m.updateZotrusOrderChallenges(order, model.ZotrusOrderPending, "")
+			return nil, nil, zotrusOrderWaitTimeout(order, "zotrus SM2")
 		}
 		select {
 		case <-ctx.Done():
@@ -229,33 +251,49 @@ func (m *Manager) completeZotrusSM2Order(ctx context.Context, ca CADef, email st
 	}
 }
 
+// zotrusSM2ReadyCertificateURLs 返回 ready 状态下本次响应携带的证书地址。
+// 只使用 current 中的字段，避免把 newOrder 时保存的地址误当成已签发。
+func zotrusSM2ReadyCertificateURLs(current *zotrusacme.SM2Order) (certURL, signURL, encURL string, ok bool) {
+	if current == nil {
+		return "", "", "", false
+	}
+	certURL = strings.TrimSpace(current.Certificate)
+	signURL = strings.TrimSpace(current.CertificateSign)
+	encURL = strings.TrimSpace(current.CertificateEncrypt)
+	if certURL == "" || signURL == "" || encURL == "" {
+		return "", "", "", false
+	}
+	return certURL, signURL, encURL, true
+}
+
 // downloadZotrusSM2Bundle 下载 ECC 主证书和两张 SM2 证书，校验后组合成证书包。
-func (m *Manager) downloadZotrusSM2Bundle(ctx context.Context, core *acmeapi.Core, ca CADef, user *acmeUser, order *model.ZotrusOrder, certURL, signCertURL, encCertURL string) (*ACMEResult, *model.CertificateBundle, error) {
+func (m *Manager) downloadZotrusSM2Bundle(ctx context.Context, client *zotrusacme.Client, ca CADef, user *acmeUser, order *model.ZotrusOrder, certURL, signCertURL, encCertURL string) (*ACMEResult, *model.CertificateBundle, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if order == nil || order.SM2 == nil {
 		return nil, nil, i18n.E("service.sm2.order_missing")
 	}
-	signCertURL = zotrusAbsoluteURL(order.OrderURL, firstNonEmpty(signCertURL, order.SM2.SignCertificateURL))
-	encCertURL = zotrusAbsoluteURL(order.OrderURL, firstNonEmpty(encCertURL, order.SM2.EncCertificateURL))
-	eccResult, err := m.downloadZotrusCertificateResult(core, order.OrderURL, order.Domains, order.KeyPEM, firstNonEmpty(certURL, order.CertificateURL))
+	certURL = zotrusacme.ResolveURL(order.OrderURL, firstNonEmpty(certURL, order.CertificateURL))
+	signCertURL = zotrusacme.ResolveURL(order.OrderURL, firstNonEmpty(signCertURL, order.SM2.SignCertificateURL))
+	encCertURL = zotrusacme.ResolveURL(order.OrderURL, firstNonEmpty(encCertURL, order.SM2.EncCertificateURL))
+	eccResult, err := m.downloadZotrusCertificateResult(client, order.Domains, order.KeyPEM, certURL)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	client, err := newZotrusSM2ClientWithContext(ctx, ca, user.key, order.AccountURI)
+	sm2Client, err := zotrusacme.NewSM2ClientWithContext(ctx, caDirectoryURL(ca, certcrypto.EC256), user.key, order.AccountURI)
 	if err != nil {
 		return nil, nil, err
 	}
 	if strings.TrimSpace(signCertURL) == "" || strings.TrimSpace(encCertURL) == "" {
 		return nil, nil, i18n.E("service.sm2.certificate_missing")
 	}
-	signLeaf, signChain, err := client.DownloadCertificate(signCertURL)
+	signLeaf, signChain, err := sm2Client.DownloadCertificate(signCertURL)
 	if err != nil {
 		return nil, nil, i18n.Wrap("service.sm2.download_failed", err, "error", err.Error())
 	}
-	encLeaf, encChain, err := client.DownloadCertificate(encCertURL)
+	encLeaf, encChain, err := sm2Client.DownloadCertificate(encCertURL)
 	if err != nil {
 		return nil, nil, i18n.Wrap("service.sm2.download_failed", err, "error", err.Error())
 	}
@@ -290,7 +328,7 @@ func (m *Manager) downloadZotrusSM2Bundle(ctx context.Context, core *acmeapi.Cor
 		SM2EncKeyPEM:        order.SM2.EncKeyPEM,
 		SM2EncFullchainPEM:  encChain,
 	}
-	if err := m.Store.UpdateZotrusOrderStatus(order.ID, model.ZotrusOrderIssued, firstNonEmpty(certURL, order.CertificateURL), ""); err != nil {
+	if err := m.updateZotrusOrderStatus(order, model.ZotrusOrderIssued, firstNonEmpty(certURL, order.CertificateURL), ""); err != nil {
 		return nil, nil, err
 	}
 	return eccResult, bundle, nil

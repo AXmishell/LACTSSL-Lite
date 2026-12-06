@@ -1,0 +1,13 @@
+{
+  "value": "dnscale",
+  "label_key": "meta.dns.dnscale.label",
+  "fields": [
+    {
+      "key": "dnscale_api_token",
+      "label": "API token",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

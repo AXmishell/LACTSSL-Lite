@@ -1,0 +1,25 @@
+{
+  "value": "euserv",
+  "label_key": "meta.dns.euserv.label",
+  "fields": [
+    {
+      "key": "euserv_email",
+      "label": "The customer email address. You can also use the customer id instead.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "euserv_password",
+      "label": "The customer account password.",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "euserv_order_id",
+      "label": "The order ID of the API contract that you want to use for this login session.",
+      "type": "text",
+      "required": true
+    }
+  ]
+}

@@ -19,6 +19,7 @@ import (
 	"lactssl/internal/keyring"
 	"lactssl/internal/logging"
 	"lactssl/internal/netutil"
+	"lactssl/internal/paneltls"
 	plugin "lactssl/internal/plugin"
 	"lactssl/internal/service"
 	"lactssl/internal/store"
@@ -75,12 +76,15 @@ func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, e
 	// 官方插件已改为 Lua 脚本：启动时把内嵌脚本同步到插件目录，再走统一
 	// 的外部插件扫描流程。脚本内容变化时清理旧摘要缓存，避免被安装记录锚定。
 	if cfg.NotifyPlugins.Enabled {
+		migrateOfficialPlugins("notify", cfg.NotifyPlugins.Dir)
 		syncOfficialPlugins(st, "notify", cfg.NotifyPlugins.Dir, plugin.InstallNotify)
 	}
 	if cfg.Plugins.Enabled {
+		migrateOfficialPlugins("dns", cfg.Plugins.Dir)
 		syncOfficialPlugins(st, "dns", cfg.Plugins.Dir, plugin.InstallDNS)
 	}
 	if cfg.DeployPlugins.Enabled {
+		migrateOfficialPlugins("deploy", cfg.DeployPlugins.Dir)
 		syncOfficialPlugins(st, "deploy", cfg.DeployPlugins.Dir, plugin.InstallDeploy)
 	}
 	// 恢复上次进程退出时尚未完成的安全提醒投递，避免队列一直等到下一条
@@ -91,10 +95,16 @@ func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, e
 
 // newHTTPRuntime 同步创建监听器，并构造 HTTP 服务与主监听 TLS 配置。
 // 端口占用等错误直接返回，避免在后台协程中失败后跳过 defer 清理。
-func newHTTPRuntime(cfg *config.Config, handler http.Handler, trustedProxies netutil.TrustedSet) (net.Listener, *http.Server, *tls.Config, error) {
+//
+// TLS 证书来源优先级：
+//  1. config.yaml 中的 server.tls（静态文件，保持旧版行为）
+//  2. 设置页保存的面板 TLS 证书（支持 GetCertificate 热加载）
+//
+// 返回的 bool 表示本次监听是否启用 TLS，用于启动横幅与运行状态。
+func newHTTPRuntime(cfg *config.Config, handler http.Handler, trustedProxies netutil.TrustedSet, panelTLS *paneltls.Manager) (net.Listener, *http.Server, *tls.Config, bool, error) {
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("%s: %w", cliText("cli.error.http_start"), err)
+		return nil, nil, nil, false, fmt.Errorf("%s: %w", cliText("cli.error.http_start"), err)
 	}
 	if cfg.ProxyProtocol {
 		listener = netutil.NewProxyProtoListener(listener, trustedProxies)
@@ -108,25 +118,33 @@ func newHTTPRuntime(cfg *config.Config, handler http.Handler, trustedProxies net
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    1 << 20,
 	}
+	fileTLS := cfg.ServerTLS.Cert != ""
+	panelTLSActive := !fileTLS && panelTLS != nil && panelTLS.Enabled() && panelTLS.HasCertificate()
 	var tlsConfig *tls.Config
-	if cfg.ServerTLS.Cert != "" {
+	if fileTLS || panelTLSActive {
 		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		if panelTLSActive {
+			tlsConfig.GetCertificate = panelTLS.GetCertificate
+		}
 		if cfg.ServerTLS.ProxyClientCA != "" {
 			pool := x509.NewCertPool()
 			data, readErr := os.ReadFile(cfg.ServerTLS.ProxyClientCA)
 			if readErr != nil {
 				_ = listener.Close()
-				return nil, nil, nil, fmt.Errorf("读取 mTLS 代理客户端 CA 失败: %w", readErr)
+				return nil, nil, nil, false, fmt.Errorf("读取 mTLS 代理客户端 CA 失败: %w", readErr)
 			}
 			if !pool.AppendCertsFromPEM(data) {
 				_ = listener.Close()
-				return nil, nil, nil, fmt.Errorf("mTLS 代理客户端 CA 中没有有效证书")
+				return nil, nil, nil, false, fmt.Errorf("mTLS 代理客户端 CA 中没有有效证书")
 			}
 			tlsConfig.ClientCAs = pool
 			tlsConfig.ClientAuth = tls.VerifyClientCertIfGiven
 		}
 	}
-	return listener, srv, tlsConfig, nil
+	if panelTLS != nil {
+		panelTLS.SetActive(panelTLSActive)
+	}
+	return listener, srv, tlsConfig, fileTLS || panelTLSActive, nil
 }
 
 // initStore 初始化加密组件、SQLCipher 数据库、密钥环与系统日志接收器。
@@ -194,6 +212,7 @@ func newAPIServer(cfg *config.Config, st *store.Store, authManager *auth.Manager
 	server.SystemLogEnabled = cfg.Log.SystemEnabled
 	server.PublicURL = cfg.PublicURL
 	server.ClientIPMode = cfg.ClientIPMode
+	server.ConfigTLSCert = cfg.ServerTLS.Cert
 	// 官方插件源码已合并进主仓库，默认注册内置实现；
 	// 仍可通过类别开关与条目白名单按需启用。
 	server.BuiltinPluginsEnabled = true

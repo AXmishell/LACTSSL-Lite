@@ -1,0 +1,13 @@
+{
+  "value": "godaddyv3",
+  "label_key": "meta.dns.godaddyv3.label",
+  "fields": [
+    {
+      "key": "godaddyv3_personal_access_token",
+      "label": "Personal Access Token (PAT)",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

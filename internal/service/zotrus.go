@@ -2,22 +2,19 @@ package service
 
 import (
 	"context"
-	"crypto"
+	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"net"
-	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
-	"lactssl/internal/acme"
-	acmeapi "lactssl/internal/acme/api"
+	dnsprovider "lactssl/internal/acme/client"
+	"lactssl/internal/acme/main"
+	"lactssl/internal/acme/zotrus"
 	"lactssl/internal/certcrypto"
-	"lactssl/internal/dnsprovider"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 )
@@ -28,8 +25,46 @@ const (
 	zotrusPollTimeout  = 5 * time.Minute
 	// 超过该时间的待验证订单视为已过期；重新运行任务会生成新订单。
 	zotrusOrderMaxAge = 7 * 24 * time.Hour
-	zotrusUserAgent   = "LACTSSL-Lite/1.0"
 )
+
+// errZotrusOrderNeedsRebuild 表示持久化订单缺少可用字段或记录类型不匹配，
+// 无法继续验证，必须清理后按快速订单流程重建。
+var errZotrusOrderNeedsRebuild = errors.New("zotrus order needs to be rebuilt")
+
+// zotrusPersistedOrder 表示订单已经写入 Store，可以安全更新状态。
+// HTTP-01 的 SM2 快速订单是 transient 的（ID=0），不能按主键更新。
+func zotrusPersistedOrder(order *model.ZotrusOrder) bool {
+	return order != nil && order.ID > 0
+}
+
+// updateZotrusOrderStatus 仅在订单已持久化时更新状态，transient 订单一律跳过。
+func (m *Manager) updateZotrusOrderStatus(order *model.ZotrusOrder, status, certificateURL, message string) error {
+	if !zotrusPersistedOrder(order) {
+		return nil
+	}
+	return m.Store.UpdateZotrusOrderStatus(order.ID, status, certificateURL, message)
+}
+
+// updateZotrusOrderChallenges 仅在订单已持久化时更新挑战记录。
+func (m *Manager) updateZotrusOrderChallenges(order *model.ZotrusOrder, status, message string) error {
+	if !zotrusPersistedOrder(order) {
+		return nil
+	}
+	return m.Store.UpdateZotrusOrderChallenges(order.ID, order.Challenges, status, message)
+}
+
+// zotrusOrderWaitTimeout 为轮询超时生成错误：持久化订单返回 StillPending，
+// 让调度器继续重试；transient 订单没有数据库记录，只能返回普通超时错误。
+func zotrusOrderWaitTimeout(order *model.ZotrusOrder, label string) error {
+	if zotrusPersistedOrder(order) {
+		return &ZotrusStillPendingError{OrderID: order.ID}
+	}
+	orderURL := ""
+	if order != nil {
+		orderURL = order.OrderURL
+	}
+	return fmt.Errorf("timeout waiting for %s order %s", label, orderURL)
+}
 
 // ZotrusPendingError 保留用于兼容旧的等待错误类型。零信创建流程已改为
 // 自动写入 DNS 记录，不再从创建分支返回该错误。
@@ -71,17 +106,17 @@ func (m *Manager) GetZotrusOrder(taskID int64) (*model.ZotrusOrder, error) {
 	return order, nil
 }
 
-// ResetZotrusOrder 删除任务当前的零信订单，供“重新生成验证记录”使用。
+// ResetZotrusOrder 删除任务下的零信订单，供“重新生成验证记录”使用。
 // 删除前先清理订单写入的 DNS 记录，避免旧记录残留造成验证冲突。
 func (m *Manager) ResetZotrusOrder(taskID int64) error {
 	if taskID <= 0 {
 		return i18n.E("task.error.not_found")
 	}
-	order, err := m.Store.GetZotrusOrderByTask(taskID)
+	orders, err := m.Store.ListZotrusOrdersByTask(taskID)
 	if err != nil {
 		return err
 	}
-	if order != nil {
+	for _, order := range orders {
 		m.cleanupZotrusOrderDNSRecords(order)
 	}
 	return m.Store.DeleteZotrusOrderByTask(taskID)
@@ -91,6 +126,11 @@ func (m *Manager) ResetZotrusOrder(taskID int64) error {
 // 避免用户继续验证一张与当前任务不匹配的证书。
 func (m *Manager) ResetStaleZotrusOrder(task *model.Task) bool {
 	if task == nil || task.CAPoolID != 0 || strings.TrimSpace(task.CA) != "zotrus" {
+		return false
+	}
+	// 目标流程 Beta 的域名在运行时才确定，不能拿保存时的空域名列表
+	// 判断订单过期；匹配与淘汰在签发阶段按证书组完成。
+	if model.IsTargetFlow(task.FlowMode) {
 		return false
 	}
 	order, err := m.Store.GetZotrusOrderByTask(task.ID)
@@ -115,9 +155,38 @@ func zotrusOrderKeyType(value string) string {
 	return string(certificateKeyType(value))
 }
 
-// createZotrusOrder 创建零信标准 ACME 订单，并提取每条 dns-01 挑战的
-// tokenPath / tokenType。返回的订单已持久化，任务可以安全暂停。
+// createZotrusOrder 为普通流程创建零信订单，并复用同一任务下尚未过期的
+// 同域名订单。目标流程 Beta 可能同时存在多个证书组订单，需要使用
+// createZotrusOrderCore 按域名集合分别查找/创建。
 func (m *Manager) createZotrusOrder(ctx context.Context, task *model.Task, ca CADef, domains []string, keyType certcrypto.KeyType, email, eabKid, eabHMAC string) (*model.ZotrusOrder, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	// 同一任务重复运行时复用尚未过期的快速订单，避免不断产生 pending 订单。
+	// 旧版订单带有非空 FinalizeURL，且挑战字段可能缺失，统一视为不兼容并重建。
+	if existing, err := m.Store.GetZotrusOrderByTask(task.ID); err != nil {
+		return nil, err
+	} else if existing != nil {
+		if zotrusOrderReusable(existing, domains, string(keyType), time.Now()) {
+			return existing, nil
+		}
+		// 旧订单不再复用：先清理它写入的验证记录，再删除订单。
+		m.cleanupZotrusOrderDNSRecords(existing)
+		if err := m.Store.DeleteZotrusOrder(existing.ID); err != nil {
+			return nil, err
+		}
+	}
+
+	return m.createZotrusOrderCore(ctx, task, ca, domains, keyType, email, eabKid, eabHMAC)
+}
+
+// createZotrusOrderCore 创建并持久化一条新的零信标准 ACME 订单，
+// 不检查任务下已有订单，调用方负责决定复用还是新建。
+func (m *Manager) createZotrusOrderCore(ctx context.Context, task *model.Task, ca CADef, domains []string, keyType certcrypto.KeyType, email, eabKid, eabHMAC string) (*model.ZotrusOrder, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -135,24 +204,6 @@ func (m *Manager) createZotrusOrder(ctx context.Context, task *model.Task, ca CA
 		}
 	}
 
-	// 同一任务重复运行时复用尚未过期的订单，避免不断产生 pending 订单。
-	if existing, err := m.Store.GetZotrusOrderByTask(task.ID); err != nil {
-		return nil, err
-	} else if existing != nil {
-		reusable := (existing.Status == model.ZotrusOrderPending || existing.Status == model.ZotrusOrderVerifying) &&
-			time.Since(existing.CreatedAt) < zotrusOrderMaxAge &&
-			sameDomainSet(existing.Domains, domains) &&
-			existing.KeyType == string(keyType)
-		if reusable {
-			return existing, nil
-		}
-		// 旧订单不再复用：先清理它写入的验证记录，再删除订单。
-		m.cleanupZotrusOrderDNSRecords(existing)
-		if err := m.Store.DeleteZotrusOrder(existing.ID); err != nil {
-			return nil, err
-		}
-	}
-
 	// 先完成账户注册，拿到 account URI 与账户私钥。
 	_, user, err := m.newACMEClient(ctx, ca, email, certcrypto.EC256, nil, eabKid, eabHMAC)
 	if err != nil {
@@ -162,41 +213,9 @@ func (m *Manager) createZotrusOrder(ctx context.Context, task *model.Task, ca CA
 		return nil, i18n.E("service.zotrus.account_missing")
 	}
 
-	core, transport, err := newZotrusCore(ctx, ca, keyType, user.key, user.reg.URI)
-	if err != nil {
-		return nil, err
-	}
-
-	// 零信通过 identifier.challengeType 扩展选择验证方式。只有显式要求
-	// dns-01 时，服务端才会在 authorization 中返回 CNAME 专用的
-	// tokenPath/tokenType；不传该字段时返回的是普通 dns-01 TXT 挑战。
-	order, err := core.Orders.NewWithOptions(domains, &acmeapi.OrderOptions{ChallengeType: "dns-01"})
-	if err != nil {
-		return nil, i18n.Wrap("service.zotrus.order_create_failed", err, "error", err.Error())
-	}
-	orderURL := zotrusAbsoluteURL(core.GetDirectory().NewOrderURL, order.Location)
-	if orderURL == "" {
-		return nil, i18n.E("service.zotrus.order_url_missing")
-	}
-
-	finalizeURL := zotrusAbsoluteURL(orderURL, order.Finalize)
-	if finalizeURL == "" {
-		finalizeURL = strings.TrimRight(orderURL, "/") + "/finalize"
-	}
-
-	challenges := make([]model.ZotrusChallenge, 0, len(order.Authorizations))
-	for _, rawAuthzURL := range order.Authorizations {
-		authzURL := zotrusAbsoluteURL(orderURL, rawAuthzURL)
-		challenge, err := m.zotrusChallengeForAuthz(core, transport, authzURL, domains)
-		if err != nil {
-			return nil, err
-		}
-		challenges = append(challenges, challenge)
-	}
-	if len(challenges) == 0 {
-		return nil, i18n.E("service.zotrus.challenge_missing")
-	}
-
+	// 零信标准证书同样是快速订单：newOrder 时提交 CSR，并通过
+	// identifier.challengeType=dns-01 选择 DNS 验证。挑战通过后服务端直接
+	// 签发证书，不再经过 finalize。
 	privateKey, err := certcrypto.GeneratePrivateKey(keyType)
 	if err != nil {
 		return nil, i18n.Wrap("service.zotrus.csr_failed", err, "error", err.Error())
@@ -206,23 +225,156 @@ func (m *Manager) createZotrusOrder(ctx context.Context, task *model.Task, ca CA
 		return nil, i18n.Wrap("service.zotrus.csr_failed", err, "error", err.Error())
 	}
 
+	sm2Client, err := zotrusacme.NewSM2ClientWithContext(ctx, caDirectoryURL(ca, keyType), user.key, user.reg.URI)
+	if err != nil {
+		return nil, err
+	}
+	notBefore := time.Now().UTC()
+	orderResp, orderURL, err := sm2Client.NewOrderWithCSR(domains, zotrusacme.ChallengeDNS01, csrDER, notBefore, notBefore.Add(90*24*time.Hour))
+	if err != nil {
+		return nil, i18n.Wrap("service.zotrus.order_create_failed", err, "error", err.Error())
+	}
+	orderURL = strings.TrimSpace(orderURL)
+	if orderURL == "" {
+		return nil, i18n.E("service.zotrus.order_url_missing")
+	}
+
+	// authorization 仍需使用标准 ACME 客户端读取；零信扩展字段
+	// tokenPath/tokenType 决定最终写入 TXT 还是 CNAME 记录。
+	client, err := zotrusacme.NewClient(ctx, caDirectoryURL(ca, keyType), user.key, user.reg.URI)
+	if err != nil {
+		return nil, err
+	}
+
+	challenges := make([]model.ZotrusChallenge, 0, len(orderResp.Authorizations))
+	for _, rawAuthzURL := range orderResp.Authorizations {
+		authzURL := zotrusacme.ResolveURL(orderURL, rawAuthzURL)
+		challenge, err := m.zotrusChallengeForAuthz(client, authzURL, domains)
+		if err != nil {
+			return nil, err
+		}
+		challenges = append(challenges, challenge)
+	}
+	if len(challenges) == 0 {
+		return nil, i18n.E("service.zotrus.challenge_missing")
+	}
+
 	pending := &model.ZotrusOrder{
-		TaskID:      task.ID,
-		Domains:     append([]string(nil), domains...),
-		KeyType:     string(keyType),
-		OrderURL:    orderURL,
-		AccountURI:  user.reg.URI,
-		FinalizeURL: finalizeURL,
-		KeyPEM:      string(certcrypto.PEMEncode(privateKey)),
-		CSRDER:      base64.RawURLEncoding.EncodeToString(csrDER),
-		Challenges:  challenges,
-		Status:      model.ZotrusOrderPending,
+		TaskID:     task.ID,
+		Domains:    append([]string(nil), domains...),
+		KeyType:    string(keyType),
+		OrderURL:   orderURL,
+		AccountURI: user.reg.URI,
+		// 快速订单不保存 finalize URL：这是新版订单的标记，旧版订单通常
+		// 带非空 FinalizeURL，复用时据此判定为不兼容并重建。
+		FinalizeURL:    "",
+		CertificateURL: zotrusacme.ResolveURL(orderURL, orderResp.Certificate),
+		KeyPEM:         string(certcrypto.PEMEncode(privateKey)),
+		CSRDER:         base64.RawURLEncoding.EncodeToString(csrDER),
+		Challenges:     challenges,
+		Status:         model.ZotrusOrderPending,
 	}
 	if err := m.Store.CreateZotrusOrder(pending); err != nil {
 		return nil, i18n.Wrap("service.zotrus.order_save_failed", err, "error", err.Error())
 	}
 	logger().Info("零信订单已创建", "task_id", task.ID, "order_id", pending.ID, "order_url", orderURL, "challenges", len(challenges))
 	return pending, nil
+}
+
+// findReusableZotrusOrderByDomains 在目标流程 Beta 中按证书组域名集合
+// 查找可继续验证的订单。一个任务可能同时存在多个证书组订单，因此不能只
+// 看最近一条记录。
+func (m *Manager) findReusableZotrusOrderByDomains(taskID int64, domains []string, keyType string) (*model.ZotrusOrder, error) {
+	orders, err := m.Store.ListZotrusOrdersByTask(taskID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	for _, order := range orders {
+		if order == nil {
+			continue
+		}
+		// 只处理当前证书组的 pending/verifying 订单，避免误删其它证书组。
+		if order.Status != model.ZotrusOrderPending && order.Status != model.ZotrusOrderVerifying {
+			continue
+		}
+		if now.Sub(order.CreatedAt) >= zotrusOrderMaxAge {
+			continue
+		}
+		if order.KeyType != keyType || !sameDomainSet(order.Domains, domains) {
+			continue
+		}
+		if !zotrusOrderReusable(order, domains, keyType, now) {
+			// 旧版 finalize 订单或字段缺失的订单无法完成，清理后重建。
+			m.cleanupZotrusOrderDNSRecords(order)
+			if err := m.Store.DeleteZotrusOrder(order.ID); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		return order, nil
+	}
+	return nil, nil
+}
+
+// zotrusOrderReusable 判断订单是否可以继续验证。新快速订单不保存
+// FinalizeURL，因此非空 FinalizeURL 视为旧版订单；挑战字段必须完整，
+// 且记录类型与 TokenType 一致。
+func zotrusOrderReusable(order *model.ZotrusOrder, domains []string, keyType string, now time.Time) bool {
+	if order == nil {
+		return false
+	}
+	if order.Status != model.ZotrusOrderPending && order.Status != model.ZotrusOrderVerifying {
+		return false
+	}
+	if now.Sub(order.CreatedAt) >= zotrusOrderMaxAge {
+		return false
+	}
+	if order.KeyType != keyType || !sameDomainSet(order.Domains, domains) {
+		return false
+	}
+	return zotrusOrderCompatible(order)
+}
+
+// zotrusOrderCompatible 检查持久化订单是否仍能按快速订单流程完成。
+func zotrusOrderCompatible(order *model.ZotrusOrder) bool {
+	if order == nil || strings.TrimSpace(order.OrderURL) == "" {
+		return false
+	}
+	// 新版快速订单始终把 FinalizeURL 置空，非空即为旧版 finalize 订单。
+	if strings.TrimSpace(order.FinalizeURL) != "" {
+		return false
+	}
+	if len(order.Challenges) == 0 {
+		return false
+	}
+	for _, challenge := range order.Challenges {
+		if challenge.Status == acme.StatusValid {
+			continue
+		}
+		if !zotrusChallengeUsable(challenge) {
+			return false
+		}
+	}
+	return true
+}
+
+// ensureReusableZotrusOrder 在续跑持久化订单前复核兼容性。旧版订单无法
+// 完成时直接清理并删除，返回入口必须重新运行任务以按新流程重建。
+func (m *Manager) ensureReusableZotrusOrder(order *model.ZotrusOrder) error {
+	if !zotrusPersistedOrder(order) {
+		// transient 订单不存在复用问题。
+		return nil
+	}
+	if zotrusOrderCompatible(order) {
+		return nil
+	}
+	logger().Warn("零信旧版订单无法继续验证，删除后等待重建", "task_id", order.TaskID, "order_id", order.ID, "finalize_url", order.FinalizeURL)
+	m.cleanupZotrusOrderDNSRecords(order)
+	if err := m.Store.DeleteZotrusOrder(order.ID); err != nil {
+		return err
+	}
+	return i18n.E("service.zotrus.order_stale")
 }
 
 // presentZotrusRecords 自动写入零信待验证记录。
@@ -234,29 +386,40 @@ func (m *Manager) presentZotrusRecords(task *model.Task, order *model.ZotrusOrde
 		return cleanup, false, nil
 	}
 	if task.DNSAccountID <= 0 && len(task.DNSRoutes) == 0 {
-		return cleanup, false, nil
+		// 目标流程 Beta 的域名在运行时发现，通常依赖全局域名绑定自动路由；
+		// 只有既没有显式账户也没有任何启用绑定时才视为缺少 DNS 能力。
+		bindings, bindErr := m.Store.ListEnabledDNSZoneBindings()
+		if bindErr != nil {
+			return cleanup, false, bindErr
+		}
+		if len(bindings) == 0 {
+			return cleanup, false, nil
+		}
 	}
 	enabled = true
 
-	// 零信带 tokenPath 的验证记录明确使用 CNAME。旧版本把这类记录保存成
-	// TXT，重新运行任务时会复用旧订单；这里在写入前修正，避免继续写 TXT。
+	// 旧版本把零信 CNAME 记录误存成 TXT。重新运行任务时会复用旧订单，
+	// 这里在写入前按 tokenType/tokenPath 修正记录类型；显式 TXT 订单保持不变。
 	if changed, normalizeErr := normalizeZotrusChallengeRecordTypes(order.Challenges); normalizeErr != nil {
 		return cleanup, enabled, normalizeErr
 	} else if changed {
-		if updateErr := m.Store.UpdateZotrusOrderChallenges(order.ID, order.Challenges, order.Status, order.Error); updateErr != nil {
+		if updateErr := m.updateZotrusOrderChallenges(order, order.Status, order.Error); updateErr != nil {
 			logger().Warn("零信验证记录类型持久化失败", "task_id", task.ID, "order_id", order.ID, "error", SafeError(updateErr))
 		}
 	}
-	// 归一化后仍拿不到可用 CNAME 信息的历史订单（例如只有 TXT 值）直接失败，
-	// 不再按旧逻辑静默写入 TXT。
+	// 归一化后仍缺少可用验证信息的历史订单直接失败，避免写入错误记录。
+	// 已 valid 的 authorization 不参与记录校验，也不会有 RecordName。
 	for index := range order.Challenges {
 		challenge := &order.Challenges[index]
+		if challenge.Status == acme.StatusValid {
+			continue
+		}
 		if strings.TrimSpace(challenge.RecordName) == "" {
 			continue
 		}
-		if cnameErr := validateZotrusCNAMEChallenge(*challenge); cnameErr != nil {
-			logger().Warn("零信历史订单缺少可用的 CNAME 验证信息", "task_id", task.ID, "order_id", order.ID, "domain", challenge.Domain, "token_type", challenge.TokenType, "token_path", challenge.TokenPath)
-			return cleanup, enabled, cnameErr
+		if recordErr := validateZotrusChallenge(*challenge); recordErr != nil {
+			logger().Warn("零信历史订单缺少可用的验证信息", "task_id", task.ID, "order_id", order.ID, "domain", challenge.Domain, "record_type", challenge.RecordType, "token_type", challenge.TokenType, "token_path", challenge.TokenPath)
+			return cleanup, enabled, recordErr
 		}
 	}
 
@@ -355,6 +518,18 @@ func (m *Manager) prepareZotrusRecords(task *model.Task, order *model.ZotrusOrde
 	cleanup, enabled, err := m.presentZotrusRecords(task, order)
 	if err != nil {
 		cleanup()
+		if errors.Is(err, errZotrusOrderNeedsRebuild) {
+			logger().Warn("零信订单需要重建", "task_id", task.ID, "order_id", order.ID, "error", SafeError(err))
+			// 确定性不兼容订单不能在下次运行时继续复用，否则会反复失败。
+			// 先清理已写入的记录，再删除订单，让调用方重新创建快速订单。
+			m.cleanupZotrusOrderDNSRecords(order)
+			if zotrusPersistedOrder(order) {
+				if deleteErr := m.Store.DeleteZotrusOrder(order.ID); deleteErr != nil {
+					logger().Warn("零信不兼容订单删除失败", "task_id", task.ID, "order_id", order.ID, "error", SafeError(deleteErr))
+				}
+			}
+			return func() {}, i18n.E("service.zotrus.order_stale")
+		}
 		logger().Warn("零信 DNS 记录自动写入失败", "task_id", task.ID, "error", SafeError(err))
 		return func() {}, i18n.Wrap("service.zotrus.auto_dns_unsupported", err, "error", err.Error())
 	}
@@ -365,7 +540,7 @@ func (m *Manager) prepareZotrusRecords(task *model.Task, order *model.ZotrusOrde
 	return cleanup, nil
 }
 
-// waitZotrusRecords 在自动写入后等待 CNAME 记录在本地解析器中可见。
+// waitZotrusRecords 在自动写入后等待验证记录在本地解析器中可见。
 // 零信的验证窗口较短，先等待传播可以减少刚写完就提交导致的失败。
 func (m *Manager) waitZotrusRecords(ctx context.Context, order *model.ZotrusOrder) {
 	if order == nil {
@@ -374,16 +549,17 @@ func (m *Manager) waitZotrusRecords(ctx context.Context, order *model.ZotrusOrde
 	deadline := time.Now().Add(90 * time.Second)
 	for _, challenge := range order.Challenges {
 		recordType := strings.ToUpper(strings.TrimSpace(challenge.RecordType))
-		if recordType != "CNAME" {
-			continue
-		}
 		name := strings.TrimSuffix(strings.TrimSpace(challenge.RecordName), ".")
 		if name == "" || challenge.RecordValue == "" {
 			continue
 		}
+		switch recordType {
+		case "CNAME", "TXT":
+		default:
+			continue
+		}
 		for {
-			target, err := net.DefaultResolver.LookupCNAME(ctx, name)
-			if err == nil && sameDNSName(target, challenge.RecordValue) {
+			if zotrusDNSRecordVisible(ctx, recordType, name, challenge.RecordValue) {
 				break
 			}
 			if time.Now().After(deadline) {
@@ -396,6 +572,20 @@ func (m *Manager) waitZotrusRecords(ctx context.Context, order *model.ZotrusOrde
 			case <-time.After(2 * time.Second):
 			}
 		}
+	}
+}
+
+// zotrusDNSRecordVisible 检查本地解析器是否已能看到刚写入的验证记录。
+func zotrusDNSRecordVisible(ctx context.Context, recordType, name, value string) bool {
+	switch recordType {
+	case "CNAME":
+		target, err := net.DefaultResolver.LookupCNAME(ctx, name)
+		return err == nil && sameDNSName(target, value)
+	case "TXT":
+		values, err := net.DefaultResolver.LookupTXT(ctx, name)
+		return err == nil && containsString(values, value)
+	default:
+		return true
 	}
 }
 
@@ -415,8 +605,39 @@ func containsString(values []string, want string) bool {
 	return false
 }
 
-// completeZotrusOrder 在 DNS 记录自动写入后继续订单：
-// 提交挑战、等待订单进入 ready/valid、finalize 并下载证书。
+// zotrusQuickOrderPollOutcome 描述零信快速订单轮询到某个状态后的动作。
+// 零信在 newOrder 时已经提交 CSR，挑战通过后直接签发，因此即使订单返回
+// ready 也绝不调用 finalize：只有证书已可用时下载，否则继续等待。
+type zotrusQuickOrderPollOutcome int
+
+const (
+	zotrusQuickOrderWait zotrusQuickOrderPollOutcome = iota
+	zotrusQuickOrderDownload
+	zotrusQuickOrderInvalid
+	zotrusQuickOrderUnexpected
+)
+
+func zotrusQuickOrderPoll(status, certificateURL string) zotrusQuickOrderPollOutcome {
+	switch status {
+	case acme.StatusValid:
+		return zotrusQuickOrderDownload
+	case acme.StatusReady:
+		if strings.TrimSpace(certificateURL) != "" {
+			return zotrusQuickOrderDownload
+		}
+		return zotrusQuickOrderWait
+	case acme.StatusInvalid, acme.StatusExpired, acme.StatusDeactivated, acme.StatusRevoked:
+		// 这些状态都是终态，必须标记失败，不能继续保留 pending/verifying。
+		return zotrusQuickOrderInvalid
+	case acme.StatusPending, acme.StatusProcessing:
+		return zotrusQuickOrderWait
+	default:
+		return zotrusQuickOrderUnexpected
+	}
+}
+
+// completeZotrusOrder 在 DNS 记录自动写入后继续订单：提交挑战并轮询订单，
+// 服务端签发后直接下载证书。零信快速订单没有 finalize 阶段。
 func (m *Manager) completeZotrusOrder(ctx context.Context, ca CADef, keyType certcrypto.KeyType, email string, order *model.ZotrusOrder) (*ACMEResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -427,6 +648,9 @@ func (m *Manager) completeZotrusOrder(ctx context.Context, ca CADef, keyType cer
 	if order == nil {
 		return nil, i18n.E("service.zotrus.order_missing")
 	}
+	if err := m.ensureReusableZotrusOrder(order); err != nil {
+		return nil, err
+	}
 	user, err := m.loadACMEUser(ca.Value, email)
 	if err != nil {
 		return nil, err
@@ -436,38 +660,33 @@ func (m *Manager) completeZotrusOrder(ctx context.Context, ca CADef, keyType cer
 		return nil, i18n.E("service.zotrus.account_missing")
 	}
 
-	core, _, err := newZotrusCore(ctx, ca, keyType, user.key, accountURI)
+	client, err := zotrusacme.NewClient(ctx, caDirectoryURL(ca, keyType), user.key, accountURI)
+	if err != nil {
+		return nil, err
+	}
+	sm2Client, err := zotrusacme.NewSM2ClientWithContext(ctx, caDirectoryURL(ca, keyType), user.key, accountURI)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := m.Store.UpdateZotrusOrderStatus(order.ID, model.ZotrusOrderVerifying, order.CertificateURL, ""); err != nil {
+	if err := m.updateZotrusOrderStatus(order, model.ZotrusOrderVerifying, order.CertificateURL, ""); err != nil {
 		return nil, err
 	}
 
 	// 提交尚未完成的挑战。重复提交可能返回 authorization must be pending，
 	// 这类错误不阻断后续轮询，真正的结论以订单状态为准。
-	if err := m.submitZotrusChallenges(core, order); err != nil {
+	if err := m.submitZotrusChallenges(client, order); err != nil {
 		return nil, err
 	}
 
-	csrDER, err := base64.RawURLEncoding.DecodeString(order.CSRDER)
-	if err != nil || len(csrDER) == 0 {
-		return nil, i18n.E("service.zotrus.csr_invalid")
-	}
-
 	deadline := time.Now().Add(zotrusPollTimeout)
-	var (
-		finalized      bool
-		lastFinalizeAt time.Time
-		lastStatus     string
-	)
+	lastStatus := ""
 	for {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
 		}
 
-		current, err := core.Orders.Get(order.OrderURL)
+		current, err := sm2Client.FetchOrder(order.OrderURL)
 		if err != nil {
 			return nil, i18n.Wrap("service.zotrus.order_poll_failed", err, "error", err.Error())
 		}
@@ -476,57 +695,28 @@ func (m *Manager) completeZotrusOrder(ctx context.Context, ca CADef, keyType cer
 			logger().Info("零信订单状态变化", "order_id", order.ID, "status", current.Status)
 		}
 
-		switch current.Status {
-		case acme.StatusValid:
-			certURL := strings.TrimSpace(current.Certificate)
+		switch zotrusQuickOrderPoll(current.Status, current.Certificate) {
+		case zotrusQuickOrderDownload:
+			certURL := zotrusacme.ResolveURL(order.OrderURL, current.Certificate)
 			if certURL == "" {
 				certURL = strings.TrimSpace(order.CertificateURL)
 			}
-			return m.downloadZotrusCertificate(core, order, certURL)
-		case acme.StatusInvalid:
+			return m.downloadZotrusCertificate(client, order, certURL)
+		case zotrusQuickOrderInvalid:
 			message := zotrusProblemText(current.Error)
 			if message == "" {
 				message = current.Status
 			}
-			_ = m.Store.UpdateZotrusOrderStatus(order.ID, model.ZotrusOrderFailed, "", message)
+			_ = m.updateZotrusOrderStatus(order, model.ZotrusOrderFailed, "", message)
 			return nil, i18n.E("service.zotrus.order_invalid", "error", message)
-		case acme.StatusReady:
-			if !finalized && time.Since(lastFinalizeAt) >= 15*time.Second {
-				lastFinalizeAt = time.Now()
-				if err := m.finalizeZotrusOrder(core, order, csrDER); err != nil {
-					if !errors.Is(err, errZotrusOrderNotReady) {
-						return nil, err
-					}
-					logger().Warn("零信订单尚未就绪，稍后重试 finalize", "order_id", order.ID)
-				} else {
-					finalized = true
-				}
-			}
-		case acme.StatusPending:
-			allValid, authzErr := m.refreshZotrusAuthorizations(core, order)
-			if authzErr != nil {
-				return nil, authzErr
-			}
-			if allValid && !finalized && time.Since(lastFinalizeAt) >= 15*time.Second {
-				lastFinalizeAt = time.Now()
-				if err := m.finalizeZotrusOrder(core, order, csrDER); err != nil {
-					if !errors.Is(err, errZotrusOrderNotReady) {
-						return nil, err
-					}
-					logger().Warn("零信订单尚未就绪，稍后重试 finalize", "order_id", order.ID)
-				} else {
-					finalized = true
-				}
-			}
-		case acme.StatusProcessing:
-			// 正在验证或签发，继续轮询。
-		default:
+		case zotrusQuickOrderUnexpected:
 			return nil, i18n.E("service.zotrus.order_status_unexpected", "status", current.Status)
 		}
+		// pending/processing，或 ready 但证书尚未就绪：继续等待，不 finalize。
 
 		if time.Now().After(deadline) {
-			_ = m.Store.UpdateZotrusOrderChallenges(order.ID, order.Challenges, model.ZotrusOrderPending, "")
-			return nil, &ZotrusStillPendingError{OrderID: order.ID}
+			_ = m.updateZotrusOrderChallenges(order, model.ZotrusOrderPending, "")
+			return nil, zotrusOrderWaitTimeout(order, "zotrus")
 		}
 		select {
 		case <-ctx.Done():
@@ -536,23 +726,21 @@ func (m *Manager) completeZotrusOrder(ctx context.Context, ca CADef, keyType cer
 	}
 }
 
-var errZotrusOrderNotReady = errors.New("zotrus order is not ready")
-
 // submitZotrusChallenges 提交订单中尚未完成的 dns-01 挑战。
 // 重复提交可能返回 authorization must be pending，这类错误只记录告警，
 // 真正的结论仍以订单/授权状态为准。
-func (m *Manager) submitZotrusChallenges(core *acmeapi.Core, order *model.ZotrusOrder) error {
+func (m *Manager) submitZotrusChallenges(client *zotrusacme.Client, order *model.ZotrusOrder) error {
 	for index := range order.Challenges {
 		challenge := &order.Challenges[index]
 		if challenge.Status == acme.StatusValid || strings.TrimSpace(challenge.ChallengeURL) == "" {
 			continue
 		}
-		if _, challengeErr := core.Challenges.New(challenge.ChallengeURL); challengeErr != nil {
+		if challengeErr := client.SubmitChallenge(challenge.ChallengeURL); challengeErr != nil {
 			var problem *acme.ProblemDetails
 			if errors.As(challengeErr, &problem) {
 				switch problem.Type {
 				case "urn:ietf:params:acme:error:accountDoesNotExist", "urn:ietf:params:acme:error:unauthorized":
-					_ = m.Store.UpdateZotrusOrderStatus(order.ID, model.ZotrusOrderFailed, "", problem.Error())
+					_ = m.updateZotrusOrderStatus(order, model.ZotrusOrderFailed, "", problem.Error())
 					return i18n.Wrap("service.zotrus.challenge_failed", challengeErr, "error", problem.Error())
 				}
 			}
@@ -562,86 +750,23 @@ func (m *Manager) submitZotrusChallenges(core *acmeapi.Core, order *model.Zotrus
 	return nil
 }
 
-func (m *Manager) finalizeZotrusOrder(core *acmeapi.Core, order *model.ZotrusOrder, csrDER []byte) error {
-	finalizeURL := strings.TrimSpace(order.FinalizeURL)
-	if finalizeURL == "" {
-		return i18n.E("service.zotrus.finalize_missing")
-	}
-	_, err := core.Orders.UpdateForCSR(finalizeURL, csrDER)
-	if err == nil {
-		return nil
-	}
-	var problem *acme.ProblemDetails
-	if errors.As(err, &problem) {
-		if strings.Contains(strings.ToLower(problem.Type), "ordernotready") ||
-			strings.Contains(strings.ToLower(problem.Detail), "not ready") {
-			return errZotrusOrderNotReady
-		}
-	}
-	return i18n.Wrap("service.zotrus.finalize_failed", err, "error", err.Error())
-}
-
-// refreshZotrusAuthorizations 检查 authorization 状态；零信的授权状态可能
-// 不按 RFC 更新，因此这里只把 valid 视为“可尝试 finalize”，不把 pending 当失败。
-func (m *Manager) refreshZotrusAuthorizations(core *acmeapi.Core, order *model.ZotrusOrder) (bool, error) {
-	allValid := true
-	for index := range order.Challenges {
-		challenge := &order.Challenges[index]
-		if challenge.Status == acme.StatusValid {
-			continue
-		}
-		if strings.TrimSpace(challenge.AuthorizationURL) == "" {
-			allValid = false
-			continue
-		}
-		authz, err := core.Authorizations.Get(challenge.AuthorizationURL)
-		if err != nil {
-			allValid = false
-			continue
-		}
-		switch authz.Status {
-		case acme.StatusValid:
-			challenge.Status = acme.StatusValid
-		case acme.StatusInvalid, acme.StatusDeactivated, acme.StatusExpired, acme.StatusRevoked:
-			message := ""
-			for _, item := range authz.Challenges {
-				if item.Status == acme.StatusInvalid && item.Error != nil {
-					message = zotrusProblemText(item.Error)
-					break
-				}
-			}
-			if message == "" {
-				message = authz.Status
-			}
-			challenge.Status = acme.StatusInvalid
-			challenge.Error = message
-			_ = m.Store.UpdateZotrusOrderChallenges(order.ID, order.Challenges, model.ZotrusOrderFailed, message)
-			return false, i18n.E("service.zotrus.authorization_invalid", "domain", challenge.Domain, "error", message)
-		default:
-			allValid = false
-		}
-	}
-	_ = m.Store.UpdateZotrusOrderChallenges(order.ID, order.Challenges, model.ZotrusOrderVerifying, "")
-	return allValid, nil
-}
-
-func (m *Manager) downloadZotrusCertificate(core *acmeapi.Core, order *model.ZotrusOrder, certURL string) (*ACMEResult, error) {
-	result, err := m.downloadZotrusCertificateResult(core, order.OrderURL, order.Domains, order.KeyPEM, certURL)
+func (m *Manager) downloadZotrusCertificate(client *zotrusacme.Client, order *model.ZotrusOrder, certURL string) (*ACMEResult, error) {
+	result, err := m.downloadZotrusCertificateResult(client, order.Domains, order.KeyPEM, certURL)
 	if err != nil {
 		return nil, err
 	}
-	_ = m.Store.UpdateZotrusOrderStatus(order.ID, model.ZotrusOrderIssued, certURL, "")
+	_ = m.updateZotrusOrderStatus(order, model.ZotrusOrderIssued, certURL, "")
 	return result, nil
 }
 
 // downloadZotrusCertificateResult 下载并校验一张标准（ECC/RSA）终端证书。
 // SM2 三证书流程会先用它取回 ECC 主证书，再下载两张 SM2 证书，最后统一落库。
-func (m *Manager) downloadZotrusCertificateResult(core *acmeapi.Core, orderURL string, domains []string, keyPEM, certURL string) (*ACMEResult, error) {
-	certURL = zotrusAbsoluteURL(orderURL, certURL)
+func (m *Manager) downloadZotrusCertificateResult(client *zotrusacme.Client, domains []string, keyPEM, certURL string) (*ACMEResult, error) {
+	certURL = strings.TrimSpace(certURL)
 	if certURL == "" {
 		return nil, i18n.E("service.zotrus.certificate_missing")
 	}
-	bundle, issuer, err := core.Certificates.Get(certURL, true)
+	bundle, issuer, err := client.DownloadCertificate(certURL)
 	if err != nil {
 		return nil, i18n.Wrap("service.zotrus.certificate_download_failed", err, "error", err.Error())
 	}
@@ -672,15 +797,14 @@ func (m *Manager) downloadZotrusCertificateResult(core *acmeapi.Core, orderURL s
 	return result, nil
 }
 
-// zotrusChallengeForAuthz 从 authorization 原文中读取标准 ACME 客户端不认识的
-// tokenPath / tokenType，并转换成用户可添加的 DNS 记录。
-func (m *Manager) zotrusChallengeForAuthz(core *acmeapi.Core, transport *upLinkTransport, authzURL string, domains []string) (model.ZotrusChallenge, error) {
-	authz, err := core.Authorizations.Get(authzURL)
+// zotrusChallengeForAuthz 把 ZoTrus authorization 转换成可自动写入的
+// DNS 验证记录。协议细节由 zotrusacme 包负责，这里只保留任务层记录映射。
+func (m *Manager) zotrusChallengeForAuthz(client *zotrusacme.Client, authzURL string, domains []string) (model.ZotrusChallenge, error) {
+	authz, err := client.Authorization(authzURL)
 	if err != nil {
 		return model.ZotrusChallenge{}, i18n.Wrap("service.zotrus.authorization_get_failed", err, "error", err.Error())
 	}
-
-	domain := strings.TrimPrefix(strings.ToLower(strings.TrimSuffix(strings.TrimSpace(authz.Identifier.Value), ".")), "*.")
+	domain := authz.Domain
 	if domain == "" {
 		return model.ZotrusChallenge{}, i18n.E("service.zotrus.authz_domain_missing")
 	}
@@ -698,92 +822,57 @@ func (m *Manager) zotrusChallengeForAuthz(core *acmeapi.Core, transport *upLinkT
 		logger().Warn("零信 authorization 域名不在请求列表中", "authz_domain", domain, "domains", strings.Join(domains, ","))
 	}
 
-	challengeType := ""
-	challengeURL := ""
-	token := ""
-	tokenPath := ""
-	tokenType := ""
-	status := ""
-	message := ""
-	raw := transport.AuthorizationPayload(authzURL)
-	if len(raw) > 0 {
-		if payload, ok := parseZotrusAuthorization(raw); ok {
-			if value := strings.TrimPrefix(strings.ToLower(strings.TrimSuffix(strings.TrimSpace(payload.Identifier.Value), ".")), "*."); value != "" {
-				domain = value
-			}
-			for _, item := range payload.Challenges {
-				if !strings.EqualFold(item.Type, "dns-01") {
-					continue
-				}
-				challengeType = item.Type
-				challengeURL = item.URL
-				token = item.Token
-				tokenPath = item.TokenPath
-				tokenType = item.TokenType
-				status = item.Status
-				message = zotrusProblemText(item.Error)
-				break
-			}
-		}
-	}
-	if challengeType == "" {
-		for _, item := range authz.Challenges {
-			if !strings.EqualFold(item.Type, "dns-01") {
-				continue
-			}
-			challengeType = item.Type
-			challengeURL = item.URL
-			token = item.Token
-			status = item.Status
+	var selected *zotrusacme.Challenge
+	for index := range authz.Challenges {
+		if strings.EqualFold(authz.Challenges[index].Type, zotrusacme.ChallengeDNS01) {
+			selected = &authz.Challenges[index]
 			break
 		}
 	}
-	if challengeType == "" {
+	if selected == nil {
 		return model.ZotrusChallenge{}, i18n.E("service.zotrus.dns_challenge_missing", "domain", domain)
 	}
-	challengeURL = zotrusAbsoluteURL(authzURL, challengeURL)
 
-	// authorization 原文里的字段可能不完整：零信有时只返回 token，有时 token
-	// 为空。这里记录两个来源的原始值，并在缺失时从 challenge 资源补全。
-	authzToken, authzTokenPath, authzTokenType := token, tokenPath, tokenType
-	challengeToken := ""
-	challengeTokenPath := ""
-	challengeTokenType := ""
-	challengeJSON := ""
-	challengeError := ""
-	if strings.TrimSpace(token) == "" || strings.TrimSpace(tokenPath) == "" {
-		if resource, getErr := core.Challenges.Get(challengeURL); getErr != nil {
-			challengeError = getErr.Error()
-			logger().Warn("零信 challenge 资源读取失败", "authz_url", authzURL, "challenge_url", challengeURL, "error", SafeError(getErr))
+	token, tokenPath, tokenType := selected.Token, selected.TokenPath, selected.TokenType
+	status, message := selected.Status, selected.Error
+	if strings.TrimSpace(token) == "" || strings.TrimSpace(tokenPath) == "" || strings.TrimSpace(tokenType) == "" {
+		if resource, getErr := client.GetChallenge(selected.URL); getErr == nil {
+			token, tokenPath, tokenType = mergeZotrusChallengeFields(token, tokenPath, tokenType, resource.Token, resource.TokenPath, resource.TokenType)
 		} else {
-			challengeToken = resource.Token
-			challengeTokenPath = resource.TokenPath
-			challengeTokenType = resource.TokenType
-			if encoded, marshalErr := json.Marshal(resource); marshalErr == nil {
-				challengeJSON = string(encoded)
-			}
+			logger().Warn("零信 challenge 资源读取失败", "authz_url", authzURL, "challenge_url", selected.URL, "error", SafeError(getErr))
 		}
 	}
-	token, tokenPath, tokenType = mergeZotrusChallengeFields(authzToken, authzTokenPath, authzTokenType, challengeToken, challengeTokenPath, challengeTokenType)
-
 	if strings.TrimSpace(token) == "" {
-		logZotrusChallengeFailure(authzURL, challengeURL, authzToken, authzTokenPath, authzTokenType, challengeToken, challengeTokenPath, challengeTokenType, challengeError, raw, challengeJSON)
 		return model.ZotrusChallenge{}, i18n.E("service.zotrus.token_missing", "domain", domain)
 	}
-
-	recordName, recordType, recordValue, err := zotrusChallengeRecord(domain, tokenPath, tokenType, token)
-	if err != nil {
-		var keyed *i18n.Error
-		if errors.As(err, &keyed) && keyed.Key == "service.zotrus.cname_required" {
-			logZotrusChallengeFailure(authzURL, challengeURL, authzToken, authzTokenPath, authzTokenType, challengeToken, challengeTokenPath, challengeTokenType, challengeError, raw, challengeJSON)
+	if strings.TrimSpace(tokenType) == "" {
+		// 旧订单可能缺少 tokenType。按 tokenPath 推断为 CNAME，并写回
+		// 持久化字段，避免下次复用兼容性检查判为字段缺失。
+		logger().Warn("零信挑战缺少 tokenType，按 tokenPath 推断为 CNAME", "domain", domain, "token_path", tokenPath)
+		if strings.TrimSpace(tokenPath) != "" {
+			tokenType = "CNAME"
 		}
+	}
+
+	// 标准 dns-01 TXT 记录的值是 base64url(SHA256(keyAuthorization))。
+	// CNAME 记录直接使用 token 作为目标，不需要 keyAuthorization。
+	keyAuth := ""
+	if strings.EqualFold(strings.TrimSpace(tokenType), "TXT") {
+		keyAuth, err = client.KeyAuthorization(token)
+		if err != nil {
+			return model.ZotrusChallenge{}, i18n.Wrap("service.zotrus.challenge_failed", err, "error", err.Error())
+		}
+	}
+
+	recordName, recordType, recordValue, err := zotrusChallengeRecord(domain, tokenPath, tokenType, token, keyAuth)
+	if err != nil {
 		return model.ZotrusChallenge{}, err
 	}
 
 	return model.ZotrusChallenge{
 		Domain:           domain,
 		AuthorizationURL: authzURL,
-		ChallengeURL:     challengeURL,
+		ChallengeURL:     selected.URL,
 		Token:            token,
 		TokenPath:        tokenPath,
 		TokenType:        tokenType,
@@ -793,65 +882,6 @@ func (m *Manager) zotrusChallengeForAuthz(core *acmeapi.Core, transport *upLinkT
 		Status:           firstNonEmpty(status, acme.StatusPending),
 		Error:            message,
 	}, nil
-}
-
-type zotrusAuthorizationPayload struct {
-	Status     string `json:"status"`
-	Identifier struct {
-		Type  string `json:"type"`
-		Value string `json:"value"`
-	} `json:"identifier"`
-	Challenges []struct {
-		Type      string               `json:"type"`
-		URL       string               `json:"url"`
-		Status    string               `json:"status"`
-		Token     string               `json:"token"`
-		TokenPath string               `json:"tokenPath"`
-		TokenType string               `json:"tokenType"`
-		Error     *acme.ProblemDetails `json:"error,omitempty"`
-	} `json:"challenges"`
-}
-
-func zotrusAbsoluteURL(base, ref string) string {
-	ref = strings.TrimSpace(ref)
-	if ref == "" {
-		return ""
-	}
-	parsed, err := url.Parse(ref)
-	if err != nil {
-		return ref
-	}
-	if parsed.IsAbs() {
-		return ref
-	}
-	baseURL, err := url.Parse(strings.TrimSpace(base))
-	if err != nil || baseURL == nil {
-		return ref
-	}
-	return baseURL.ResolveReference(parsed).String()
-}
-
-func parseZotrusAuthorization(raw []byte) (zotrusAuthorizationPayload, bool) {
-	var payload zotrusAuthorizationPayload
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return zotrusAuthorizationPayload{}, false
-	}
-	if len(payload.Challenges) == 0 {
-		return zotrusAuthorizationPayload{}, false
-	}
-	return payload, true
-}
-
-func newZotrusCore(ctx context.Context, ca CADef, keyType certcrypto.KeyType, accountKey crypto.PrivateKey, accountURI string) (*acmeapi.Core, *upLinkTransport, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	httpClient, transport := newACMECompatibilityClient(&http.Client{Timeout: 60 * time.Second})
-	core, err := acmeapi.NewWithContext(ctx, httpClient, zotrusUserAgent, caDirectoryURL(ca, keyType), strings.TrimSpace(accountURI), accountKey)
-	if err != nil {
-		return nil, nil, i18n.Wrap("service.zotrus.client_init_failed", err, "error", err.Error())
-	}
-	return core, transport, nil
 }
 
 func zotrusCSROptions(domains []string) certcrypto.CSROptions {
@@ -897,15 +927,16 @@ func zotrusDNSRecordName(domain, tokenPath string) (string, error) {
 }
 
 // zotrusDNSRecordType 返回零信验证记录类型。
-// 零信只使用 CNAME 验证记录：tokenPath 非空，或服务端显式声明 tokenType=CNAME
-// 时都返回 CNAME。部分旧订单会缺少 tokenType，因此 tokenType 为空但有
-// tokenPath 时同样按 CNAME 处理；无法提供 CNAME 信息时返回明确错误，绝不写 TXT。
+// 零信 DNS 规范只允许 TXT 或 CNAME：显式 tokenType 优先；部分旧订单缺少
+// tokenType，此时 tokenPath 非空按 CNAME 处理，否则返回明确错误。
 func zotrusDNSRecordType(value, tokenPath string) (string, error) {
 	hasTokenPath := strings.TrimSpace(tokenPath) != ""
 	switch strings.ToUpper(strings.TrimSpace(value)) {
+	case "TXT":
+		return "TXT", nil
 	case "CNAME":
 		return "CNAME", nil
-	case "", "TXT":
+	case "":
 		if hasTokenPath {
 			return "CNAME", nil
 		}
@@ -915,38 +946,70 @@ func zotrusDNSRecordType(value, tokenPath string) (string, error) {
 	}
 }
 
-// zotrusChallengeRecord 按零信规则生成 CNAME 验证记录的名称、类型和值。
-// tokenPath 非空时记录值为 token；没有 tokenPath 时只有服务端显式声明
-// tokenType=CNAME 且 token 本身是主机名，才把 token 直接作为 CNAME 目标。
-func zotrusChallengeRecord(domain, tokenPath, tokenType, token string) (string, string, string, error) {
-	recordName, err := zotrusDNSRecordName(domain, tokenPath)
-	if err != nil {
-		return "", "", "", err
-	}
+// zotrusChallengeRecord 按零信规则生成验证记录的名称、类型和值。
+//   - TXT: 名称 `_<tokenPath>.<domain>`，值为 base64url(SHA256(keyAuthorization))；
+//     tokenPath 为空直接报错。
+//   - CNAME: tokenPath 作为记录名，token 作为目标，且 token 必须是合法主机名。
+//
+// keyAuth 由标准 ACME 客户端的 KeyAuthorization(token) 生成，仅 TXT 需要。
+func zotrusChallengeRecord(domain, tokenPath, tokenType, token, keyAuth string) (string, string, string, error) {
 	recordType, err := zotrusDNSRecordType(tokenType, tokenPath)
 	if err != nil {
 		return "", "", "", err
 	}
-	recordValue := strings.TrimSpace(token)
-	if strings.TrimSpace(tokenPath) == "" && !zotrusCNAMEHostname(recordValue) {
-		return "", "", "", i18n.E("service.zotrus.cname_required")
+
+	switch recordType {
+	case "TXT":
+		if strings.TrimSpace(tokenPath) == "" {
+			return "", "", "", i18n.E("service.zotrus.token_path_invalid", "path", tokenPath)
+		}
+		if strings.TrimSpace(keyAuth) == "" {
+			return "", "", "", i18n.E("service.zotrus.token_missing", "domain", domain)
+		}
+		recordName, err := zotrusDNSRecordName(domain, tokenPath)
+		if err != nil {
+			return "", "", "", err
+		}
+		digest := sha256.Sum256([]byte(keyAuth))
+		return recordName, "TXT", base64.RawURLEncoding.EncodeToString(digest[:]), nil
+	default:
+		recordValue := strings.TrimSpace(token)
+		if !zotrusCNAMEHostname(recordValue) {
+			return "", "", "", i18n.E("service.zotrus.cname_required")
+		}
+		recordName, err := zotrusDNSRecordName(domain, tokenPath)
+		if err != nil {
+			return "", "", "", err
+		}
+		return recordName, "CNAME", recordValue, nil
 	}
-	return recordName, recordType, recordValue, nil
 }
 
-// zotrusCNAMEHostname 判断 token 是否可以直接作为 CNAME 目标主机名。
-// 零信在 tokenType=CNAME 时可能把目标放在 token 中；这里只接受由字母、
-// 数字、点和连字符组成且包含点的值，避免把标准 dns-01 的 TXT 值当主机名。
+// zotrusCNAMEHostname 判断 token 是否可以安全地作为 CNAME 目标主机名。
+// 只接受由标签组成的合法域名：至少两级、不含下划线或空格、每个标签
+// 1-63 字符且不能以连字符开头/结尾，避免把标准 dns-01 的 TXT 值当主机名。
 func zotrusCNAMEHostname(value string) bool {
-	value = strings.TrimSpace(value)
-	if value == "" || !strings.Contains(value, ".") || strings.Contains(value, "_") {
+	value = strings.TrimSuffix(strings.TrimSpace(value), ".")
+	if value == "" || len(value) > 253 || net.ParseIP(value) != nil {
 		return false
 	}
-	for _, r := range value {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '-':
-		default:
+	labels := strings.Split(value, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 {
 			return false
+		}
+		if label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, r := range label {
+			switch {
+			case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-':
+			default:
+				return false
+			}
 		}
 	}
 	return true
@@ -961,60 +1024,87 @@ func mergeZotrusChallengeFields(authzToken, authzPath, authzType, challengeToken
 	return token, tokenPath, tokenType
 }
 
-// logZotrusChallengeFailure 输出零信挑战字段缺失时的诊断信息。
-// authorization 原始 JSON 与 challenge 资源 JSON 都截断到 2048 字节，
-// 不包含账户私钥等敏感信息。
-func logZotrusChallengeFailure(authzURL, challengeURL string, authzToken, authzTokenPath, authzTokenType, challengeToken, challengeTokenPath, challengeTokenType, challengeError string, authzRaw []byte, challengeJSON string) {
-	logger().Warn("零信验证挑战字段缺失",
-		"authz_url", authzURL,
-		"challenge_url", challengeURL,
-		"authz_token", authzToken,
-		"authz_token_path", authzTokenPath,
-		"authz_token_type", authzTokenType,
-		"challenge_token", challengeToken,
-		"challenge_token_path", challengeTokenPath,
-		"challenge_token_type", challengeTokenType,
-		"challenge_error", challengeError,
-		"authorization", truncateZotrusJSON(authzRaw, 2048),
-		"challenge", truncateZotrusJSON([]byte(challengeJSON), 2048),
-	)
-}
-
-// truncateZotrusJSON 按字节截断响应原文，避免日志被超长 JSON 淹没。
-func truncateZotrusJSON(raw []byte, limit int) string {
-	if limit <= 0 || len(raw) <= limit {
-		return string(raw)
-	}
-	return string(raw[:limit])
-}
-
-// validateZotrusCNAMEChallenge 确认持久化挑战仍能构成 CNAME 记录。
-// tokenPath 非空即可；否则必须是显式 CNAME 且 token 为主机名。
-func validateZotrusCNAMEChallenge(challenge model.ZotrusChallenge) error {
-	if strings.TrimSpace(challenge.TokenPath) != "" {
+// validateZotrusChallenge 确认持久化挑战仍能构成可写入的 DNS 记录。
+// 已 valid 的 authorization 没有 token/记录字段，直接跳过。
+func validateZotrusChallenge(challenge model.ZotrusChallenge) error {
+	if challenge.Status == acme.StatusValid {
 		return nil
 	}
-	if strings.EqualFold(strings.TrimSpace(challenge.TokenType), "CNAME") && zotrusCNAMEHostname(challenge.Token) {
-		return nil
+	if !zotrusChallengeUsable(challenge) {
+		return errZotrusOrderNeedsRebuild
 	}
-	return i18n.E("service.zotrus.cname_required")
+	return nil
 }
 
-// normalizeZotrusChallengeRecordTypes 把历史订单中误存为 TXT 的零信验证记录
-// 修正为 CNAME。只向上修正，不覆盖已经保存的 CNAME。
+// zotrusChallengeUsable 判断非 valid 挑战是否具备完整且自洽的记录信息。
+// TXT 的哈希值无法在没有 keyAuth 的情况下重算，这里只校验其是否为
+// 32 字节 SHA-256 的 base64url；记录名和 CNAME 目标必须与字段一致。
+func zotrusChallengeUsable(challenge model.ZotrusChallenge) bool {
+	if strings.TrimSpace(challenge.Domain) == "" {
+		return false
+	}
+	if strings.TrimSpace(challenge.Token) == "" || strings.TrimSpace(challenge.TokenPath) == "" {
+		return false
+	}
+	tokenType := strings.ToUpper(strings.TrimSpace(challenge.TokenType))
+	recordType := strings.ToUpper(strings.TrimSpace(challenge.RecordType))
+	if tokenType == "" || recordType == "" || tokenType != recordType {
+		return false
+	}
+	if strings.TrimSpace(challenge.RecordName) == "" || strings.TrimSpace(challenge.RecordValue) == "" {
+		return false
+	}
+	expectedName, err := zotrusDNSRecordName(challenge.Domain, challenge.TokenPath)
+	if err != nil || !sameDNSName(expectedName, challenge.RecordName) {
+		return false
+	}
+	switch tokenType {
+	case "TXT":
+		return zotrusTXTDigestValue(challenge.RecordValue)
+	case "CNAME":
+		return zotrusCNAMEHostname(challenge.Token) && sameDNSName(challenge.RecordValue, challenge.Token)
+	default:
+		return false
+	}
+}
+
+// zotrusTXTDigestValue 校验 TXT 记录值是否为 32 字节 SHA-256 的 base64url。
+func zotrusTXTDigestValue(value string) bool {
+	decoded, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(value))
+	return err == nil && len(decoded) == sha256.Size
+}
+
+// normalizeZotrusChallengeRecordTypes 校验并规范化持久化挑战的记录类型。
+// 已 valid 的 authorization 跳过；TXT 必须是 TXT、CNAME 必须是 CNAME，
+// 记录名/值与字段不一致时返回需要重建的错误，绝不凭猜测重算 TXT 哈希。
 func normalizeZotrusChallengeRecordTypes(challenges []model.ZotrusChallenge) (bool, error) {
 	changed := false
 	for index := range challenges {
 		challenge := &challenges[index]
-		recordType, err := zotrusDNSRecordType(challenge.TokenType, challenge.TokenPath)
-		if err != nil {
-			return false, err
-		}
-		if recordType != "CNAME" || strings.EqualFold(strings.TrimSpace(challenge.RecordType), "CNAME") {
+		if challenge.Status == acme.StatusValid {
 			continue
 		}
-		challenge.RecordType = recordType
-		changed = true
+		tokenType := strings.ToUpper(strings.TrimSpace(challenge.TokenType))
+		recordType := strings.ToUpper(strings.TrimSpace(challenge.RecordType))
+		if tokenType == "" || recordType == "" || tokenType != recordType {
+			return false, errZotrusOrderNeedsRebuild
+		}
+		switch tokenType {
+		case "TXT", "CNAME":
+		default:
+			return false, i18n.E("service.zotrus.record_type_invalid", "type", challenge.TokenType)
+		}
+		if challenge.TokenType != tokenType {
+			challenge.TokenType = tokenType
+			changed = true
+		}
+		if challenge.RecordType != recordType {
+			challenge.RecordType = recordType
+			changed = true
+		}
+		if !zotrusChallengeUsable(*challenge) {
+			return false, errZotrusOrderNeedsRebuild
+		}
 	}
 	return changed, nil
 }

@@ -57,7 +57,9 @@ func (m *Manager) ensureResumed() {
 		return
 	}
 	m.resumeOnce.Do(func() {
-		m.Store.ResetRunningTasks()
+		// 只恢复上次进程遗留的 running 任务。调度器可能在解锁后才启动，
+		// 此时当前进程内可能有用户刚手动触发的任务，不能把它们重置。
+		m.Store.ResetRunningTasksBefore(m.startedAt)
 		// 启动时清理上次进程遗留的 DNS 挑战记录；异步执行避免阻塞调度启动。
 		go m.ReconcileDNSCleanup(time.Now().UTC())
 		// 进程崩溃可能让挑战停在 processing；普通重启（不触发升级迁移）时
@@ -79,6 +81,14 @@ func (m *Manager) tick() {
 		logger().Error("查询到期任务失败", "error", err)
 	} else {
 		for _, task := range tasks {
+			// 任务可能刚被手动触发，数据库状态还未来得及变为 running；
+			// 直接跳过，避免把“任务正在执行中”当作调度错误刷日志。
+			if _, loaded := m.running.Load(task.ID); loaded {
+				continue
+			}
+			if _, loaded := m.queued.Load(task.ID); loaded {
+				continue
+			}
 			go func(id int64) {
 				defer func() {
 					if recovered := recover(); recovered != nil {
@@ -132,7 +142,7 @@ func (m *Manager) retryZotrus(now time.Time) {
 		if loadErr != nil || task == nil || task.Status != "waiting_dns" {
 			continue
 		}
-		if err := m.Store.TouchZotrusOrder(retry.OrderID); err != nil {
+		if err := m.Store.TouchZotrusOrdersByTask(retry.TaskID); err != nil {
 			logger().Warn("刷新零信订单重试时间失败", "task_id", retry.TaskID, "order_id", retry.OrderID, "error", SafeError(err))
 		}
 		snapshot := *task

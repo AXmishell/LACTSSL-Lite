@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.nexdns.label": "NexDNS"
+  },
+  "ja-JP": {
+    "meta.dns.nexdns.label": "NexDNS"
+  },
+  "ru-RU": {
+    "meta.dns.nexdns.label": "NexDNS"
+  },
+  "zh-CN": {
+    "meta.dns.nexdns.label": "NexDNS"
+  },
+  "zh-TW": {
+    "meta.dns.nexdns.label": "NexDNS"
+  }
+}

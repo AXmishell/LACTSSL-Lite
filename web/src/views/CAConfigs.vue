@@ -51,7 +51,12 @@
               </el-table-column>
               <el-table-column width="150" :label="t('ca.eab')">
                 <template #default="{ row }">
-                  <span v-if="!row.eabRequired" class="tag-soft tag-gray">{{ t('ca.eabNotRequired') }}</span>
+                  <template v-if="!row.eabRequired">
+                    <el-tag v-if="row.registered" type="primary" effect="light" round size="small">
+                      {{ t('ca.eabRegistered') }}
+                    </el-tag>
+                    <span v-else class="tag-soft tag-gray">{{ t('ca.eabNotRequired') }}</span>
+                  </template>
                   <template v-else>
                     <el-tag v-if="row.registered" type="primary" effect="light" round size="small">
                       {{ t('ca.eabRegistered') }}
@@ -85,7 +90,16 @@
                     <el-button v-if="row.eabRequired" text type="primary" size="small" @click="openBuiltinEAB(row)">
                       {{ t('ca.configureEAB') }}
                     </el-button>
-                    <span v-else class="muted" style="padding: 5px 11px">{{ t('ca.noConfigNeeded') }}</span>
+                    <el-button
+                      v-else
+                      text
+                      type="primary"
+                      size="small"
+                      :loading="registeringCA === row.value"
+                      @click="registerBuiltinCA(row)"
+                    >
+                      {{ t('ca.registerNow') }}
+                    </el-button>
                   </template>
                   <template v-else>
                     <el-button text type="primary" size="small" @click="editCustomUpstream(row)">{{ t('ca.genericEdit') }}</el-button>
@@ -811,6 +825,7 @@ const poolEditingId = ref<number | null>(null)
 const saving = ref(false)
 const savingACME = ref(false)
 const registering = ref(false)
+const registeringCA = ref('')
 const dialogVisible = ref(false)
 const editing = ref<CAConfig | null>(null)
 
@@ -1450,6 +1465,21 @@ function openGenericEdit(row: ACMECA): void {
 
 function openBuiltinEAB(row: CAUpstreamRow): void {
   if (row.builtin) openConfig(row.builtin)
+}
+
+// registerBuiltinCA 为不需要 EAB 的内置公共 CA（如 Let's Encrypt）注册账户。
+// 注册可提前验证目录地址与邮箱是否可用，并复用已存在的账户。
+async function registerBuiltinCA(row: CAUpstreamRow): Promise<void> {
+  registeringCA.value = row.value
+  try {
+    const data = await api.post<{ message?: string }>(`/ca-configs/${row.value}/register`)
+    ElMessage.success(data?.message || t('ca.registerSuccess'))
+    await load()
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    registeringCA.value = ''
+  }
 }
 
 function editCustomUpstream(row: CAUpstreamRow): void {

@@ -30,13 +30,32 @@ func (r *runtime) registerAPI(L *glua.LState) {
 	root.RawSetString("url", urlModule(L))
 	root.RawSetString("acme", acmeModule(L))
 	root.RawSetString("record", recordModule(L))
+	root.RawSetString("contract", contractModule(L))
 	// 网络能力（HTTP/DNS/通知/FTP/SMTP）只在执行阶段注册；
 	// manifest 阶段 AllowNetwork=false，脚本不能借助任何协议发起出站连接。
-	if r.config.AllowNetwork {
+	//
+	// v2 契约模式下不再使用粗粒度的 AllowNetwork，而是按清单声明的权限逐项
+	// 注册模块；旧脚本没有权限声明，继续走 AllowNetwork 的兼容路径。
+	legacyNetwork := r.config.AllowNetwork && !r.config.ContractMode()
+	allow := func(permissions ...string) bool {
+		if legacyNetwork {
+			return true
+		}
+		return r.config.HasPermission(permissions...)
+	}
+	if allow("network:http", "network:https", "network:private") {
 		root.RawSetString("http", r.httpModule(L))
+	}
+	if allow("dns:read") {
 		root.RawSetString("dns", dnsModule(L))
+	}
+	if allow("notify:send") {
 		root.RawSetString("notify", notifyModule(L))
+	}
+	if allow("ftp") {
 		root.RawSetString("ftp", ftpModule(L))
+	}
+	if allow("smtp") {
 		root.RawSetString("smtp", smtpModule(L))
 	}
 	L.SetGlobal("lactssl", root)

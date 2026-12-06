@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.opusdns.label": "OpusDNS"
+  },
+  "ja-JP": {
+    "meta.dns.opusdns.label": "OpusDNS"
+  },
+  "ru-RU": {
+    "meta.dns.opusdns.label": "OpusDNS"
+  },
+  "zh-CN": {
+    "meta.dns.opusdns.label": "OpusDNS"
+  },
+  "zh-TW": {
+    "meta.dns.opusdns.label": "OpusDNS"
+  }
+}

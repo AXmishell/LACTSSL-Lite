@@ -72,10 +72,6 @@ func (s *Server) batchDeployCertificates(c *gin.Context) {
 			failKey(c, http.StatusBadRequest, "api.error.cert_key_unavailable")
 			return
 		}
-		if cert.HasSM2 {
-			failKey(c, http.StatusBadRequest, "service.sm2.deployment_unsupported")
-			return
-		}
 		certs = append(certs, cert)
 	}
 
@@ -158,7 +154,8 @@ func (s *Server) planBatchDeployEntries(
 	planErrors map[string]error,
 ) ([]batchDeployEntry, error) {
 	base := batchDeployEntry{cert: cert, account: account}
-	if service.DeployObjectIsSingleton(def, deployCfg) {
+	object, resolved := service.ResolveDeployObject(def, deployCfg)
+	if resolved && object.Singleton {
 		identity := strconv.FormatInt(account.ID, 10) + "|@panel"
 		if owner, exists := owners[identity]; exists {
 			base.status = batchStatusConflict
@@ -173,8 +170,8 @@ func (s *Server) planBatchDeployEntries(
 		return []batchDeployEntry{base}, nil
 	}
 
-	fieldKey, multiple, _, ok := service.DeployObjectFieldInfo(def, deployCfg)
-	if !ok {
+	fieldKey, multiple := object.Field, object.Multiple
+	if !resolved || fieldKey == "" {
 		base.status = batchStatusReady
 		base.config = deployCfg
 		return []batchDeployEntry{base}, nil

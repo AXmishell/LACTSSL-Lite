@@ -23,6 +23,9 @@ func ensureSchema(conn *Handle) error {
 	if err := ensureCARateLimitSourceColumn(conn); err != nil {
 		return err
 	}
+	if err := ensureMonitorDetailColumns(conn); err != nil {
+		return err
+	}
 	for _, stmt := range schemaStatements() {
 		if _, err := conn.Exec(stmt); err != nil {
 			return fmt.Errorf("初始化数据库表失败: %w", err)
@@ -126,6 +129,64 @@ func ensureCARateLimitSourceColumn(conn *Handle) error {
 	}
 	if _, err := conn.Exec(`ALTER TABLE ca_rate_limits ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'`); err != nil {
 		return fmt.Errorf("为 ca_rate_limits 表补充 source 列失败: %w", err)
+	}
+	return nil
+}
+
+// ensureMonitorDetailColumns 为旧库中已存在的 monitors 表补充证书快照列。
+// 全新库由后续 CREATE TABLE 直接建好，不会命中这里。
+func ensureMonitorDetailColumns(conn *Handle) error {
+	var table string
+	err := conn.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='monitors'`).Scan(&table)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("检查 monitors 表失败: %w", err)
+	}
+	rows, err := conn.Query(`PRAGMA table_info(monitors)`)
+	if err != nil {
+		return fmt.Errorf("读取 monitors 表结构失败: %w", err)
+	}
+	hasCertPEM := false
+	hasCertMeta := false
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			columnTyp string
+			notNull   int
+			defaultV  sql.NullString
+			pk        int
+		)
+		if err := rows.Scan(&cid, &name, &columnTyp, &notNull, &defaultV, &pk); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("读取 monitors 表结构失败: %w", err)
+		}
+		switch name {
+		case "cert_pem":
+			hasCertPEM = true
+		case "cert_meta":
+			hasCertMeta = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("读取 monitors 表结构失败: %w", err)
+	}
+	// 连接池限制为 1，执行 ALTER 前显式关闭结果集，避免占用唯一连接。
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("读取 monitors 表结构失败: %w", err)
+	}
+	if !hasCertPEM {
+		if _, err := conn.Exec(`ALTER TABLE monitors ADD COLUMN cert_pem TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("为 monitors 表补充 cert_pem 列失败: %w", err)
+		}
+	}
+	if !hasCertMeta {
+		if _, err := conn.Exec(`ALTER TABLE monitors ADD COLUMN cert_meta TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("为 monitors 表补充 cert_meta 列失败: %w", err)
+		}
 	}
 	return nil
 }

@@ -49,6 +49,7 @@
           />
         </span>
       </el-tooltip>
+      <slot name="hud-actions" />
     </div>
 
     <div ref="viewport" class="tf-viewport" @pointerdown="onBackgroundPointerDown">
@@ -669,8 +670,6 @@ const viewportWidth = ref(0)
 const planeHeight = ref(0)
 const baseWidth = ref(MIN_PLANE_WIDTH)
 const panning = ref(false)
-// 用户手动缩放后，窗口尺寸变化不再强制回到适配比例。
-const userZoomed = ref(false)
 
 const planeStyle = computed(() => ({
   width: `${baseWidth.value}px`,
@@ -683,18 +682,17 @@ const stageStyle = computed(() => ({
 }))
 
 function stepZoom(delta: number): void {
-  userZoomed.value = true
   const next = Math.round((zoom.value + delta) * 10) / 10
   zoom.value = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next))
 }
 
-// 按视口与画布实际高度计算缩放，让整张图尽量进入可视区域。
+// 仅由“适应画布”按钮触发：按视口与画布实际高度计算缩放，让整张图尽量进入可视区域。
+// 打开时固定 100%，不做自动适配。
 function fitView(forceScroll = false): void {
   if (!viewport.value) return
   const vw = viewport.value.clientWidth
   const vh = viewport.value.clientHeight
   if (vw <= 0 || vh <= 0 || !planeHeight.value || !baseWidth.value) return
-  userZoomed.value = false
   const raw = Math.min(1, vw / baseWidth.value, vh / planeHeight.value)
   // 先向下取整到 1%，避免 100% 时因舍入导致 1px 溢出而出现滚动条。
   const next = Math.min(1, Math.max(MIN_ZOOM, Math.floor(raw * 100) / 100))
@@ -706,23 +704,12 @@ function fitView(forceScroll = false): void {
   })
 }
 
-let fitFrame = 0
-
-function scheduleFit(): void {
-  if (userZoomed.value || fitFrame) return
-  fitFrame = requestAnimationFrame(() => {
-    fitFrame = 0
-    if (!userZoomed.value) fitView()
-  })
-}
-
 function updateViewportSize(): void {
   if (!viewport.value) return
   viewportWidth.value = viewport.value.clientWidth
   const nextBase = Math.max(viewportWidth.value, MIN_PLANE_WIDTH)
   if (nextBase !== baseWidth.value) baseWidth.value = nextBase
   scheduleLinks()
-  scheduleFit()
 }
 
 function measurePlane(): void {
@@ -1341,7 +1328,6 @@ onMounted(() => {
     planeObserver = new ResizeObserver(() => {
       measurePlane()
       scheduleLinks()
-      scheduleFit()
     })
     viewportObserver = new ResizeObserver(() => updateViewportSize())
     if (plane.value) planeObserver.observe(plane.value)
@@ -1351,7 +1337,6 @@ onMounted(() => {
   void nextTick(() => {
     measurePlane()
     scheduleLinks()
-    scheduleFit()
   })
 })
 
@@ -1363,8 +1348,6 @@ onBeforeUnmount(() => {
   onPanEnd()
   if (linkFrame) cancelAnimationFrame(linkFrame)
   linkFrame = 0
-  if (fitFrame) cancelAnimationFrame(fitFrame)
-  fitFrame = 0
 })
 
 watch(
@@ -1373,19 +1356,10 @@ watch(
   { deep: true, flush: 'post' }
 )
 
-// 站点/证书组/选中项变化后自动适配；用户手动缩放后不再强制回到适配比例。
-// 详情浮层无固定宽度或不参与布局，展开/收起不触发重新适配。
-watch(
-  [() => props.sites, () => props.groups, () => props.selectedKeys],
-  () => scheduleFit(),
-  { deep: true, flush: 'post' }
-)
-
 watch(compactSites, () => {
   void nextTick(() => {
     measurePlane()
     scheduleLinks()
-    scheduleFit()
   })
 })
 
@@ -1393,7 +1367,6 @@ watch([sitesCollapsed, groupsCollapsed], async () => {
   await nextTick()
   measurePlane()
   scheduleLinks()
-  scheduleFit()
 })
 
 // 拖拽开始时证书组会临时展开，需要重新测量高度与连线。

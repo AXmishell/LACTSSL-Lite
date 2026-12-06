@@ -16,6 +16,9 @@ const FeatureDynamicOptions = pluginproto.FeatureDynamicOptions
 // FeatureChallengeWrite 告知插件脚本宿主支持 HTTP-01 验证文件写入能力。
 const FeatureChallengeWrite = pluginproto.FeatureChallengeWrite
 
+// FeatureSM2Deploy 表示部署目标支持零信 SM2 双证书包的自动部署。
+const FeatureSM2Deploy = pluginproto.FeatureSM2Deploy
+
 // Manifest 是 Lua 插件脚本通过 `manifest` 子命令输出的协议描述。
 type Manifest = pluginproto.DeployManifest
 
@@ -30,6 +33,9 @@ type ManifestOption = pluginproto.DeployOption
 
 // ManifestCondition 描述字段显示条件。
 type ManifestCondition = pluginproto.DeployCondition
+
+// ManifestObjectRule 声明部署对象字段语义。
+type ManifestObjectRule = pluginproto.DeployObjectRule
 
 // DiscoverConfig 是外部部署 Lua 插件扫描配置。
 type DiscoverConfig struct {

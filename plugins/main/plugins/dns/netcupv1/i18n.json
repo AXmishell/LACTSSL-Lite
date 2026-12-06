@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.netcupv1.label": "Netcup v1"
+  },
+  "ja-JP": {
+    "meta.dns.netcupv1.label": "Netcup v1"
+  },
+  "ru-RU": {
+    "meta.dns.netcupv1.label": "Netcup v1"
+  },
+  "zh-CN": {
+    "meta.dns.netcupv1.label": "Netcup v1"
+  },
+  "zh-TW": {
+    "meta.dns.netcupv1.label": "Netcup v1"
+  }
+}

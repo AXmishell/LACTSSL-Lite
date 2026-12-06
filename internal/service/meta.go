@@ -46,6 +46,18 @@ type Condition struct {
 	Values []string `json:"values,omitempty"`
 }
 
+// DeployObjectRule 是插件 manifest 声明的部署对象字段语义。
+// 字段含义与 plugins/sdk/protocol.DeployObjectRule 保持一致；这里使用
+// service 自己的 Condition，便于复用字段显示条件的判断逻辑。
+type DeployObjectRule struct {
+	Field     string     `json:"field,omitempty"`
+	Multiple  bool       `json:"multiple,omitempty"`
+	Fallback  bool       `json:"fallback,omitempty"`
+	Singleton bool       `json:"singleton,omitempty"`
+	Kind      string     `json:"kind,omitempty"` // site | domain | bucket | panel
+	ShowIf    *Condition `json:"show_if,omitempty"`
+}
+
 // VisibleIn 判断字段在当前配置下是否应显示。
 // 条件字段缺省时使用同组字段的默认值，与服务端表单默认行为保持一致。
 func (f FieldDef) VisibleIn(fields []FieldDef, cfg map[string]string) bool {
@@ -94,6 +106,9 @@ type ProviderDef struct {
 	// Capabilities 是插件 manifest 声明的能力位（例如 plan-v1）。
 	// 内置目标没有插件能力，字段为空。
 	Capabilities []string `json:"capabilities,omitempty"`
+	// ObjectRules 是插件 manifest 声明的部署对象字段语义。旧插件没有该声明，
+	// 由 ResolveDeployObject 使用兼容逻辑识别。
+	ObjectRules []DeployObjectRule `json:"object_rules,omitempty"`
 	// Available 表示当前构建或已安装插件是否包含该服务商的实现。
 	// 目录中始终保留全部内置服务商，便于历史账号展示与切换构建后继续使用。
 	Available bool `json:"available"`
@@ -405,6 +420,7 @@ func externalDeployerDef(external pluginapi.DeployExternalDeployer) ProviderDef 
 		Fields:       externalManifestFields(external.Fields),
 		DeployFields: externalManifestFields(external.DeployFields),
 		Capabilities: append([]string(nil), external.Capabilities...),
+		ObjectRules:  externalDeployObjectRules(external.ObjectRules),
 		labelI18n:    external.NameI18n,
 		descI18n:     external.DescriptionI18n,
 	}
@@ -422,9 +438,37 @@ func manifestDeployerDef(deployer pluginapi.DeployerManifest) ProviderDef {
 		Fields:          deployer.Fields,
 		DeployFields:    deployer.DeployFields,
 		Capabilities:    deployer.Capabilities,
+		ObjectRules:     deployer.ObjectRules,
 		Enabled:         false,
 		FileEnabled:     false,
 	})
+}
+
+// externalDeployObjectRules 把插件协议里的部署对象规则转换为 service 结构。
+// ShowIf 需要深拷贝，避免缓存中的切片被调用方修改。
+func externalDeployObjectRules(rules []pluginapi.DeployObjectRule) []DeployObjectRule {
+	if len(rules) == 0 {
+		return nil
+	}
+	out := make([]DeployObjectRule, 0, len(rules))
+	for _, rule := range rules {
+		item := DeployObjectRule{
+			Field:     rule.Field,
+			Multiple:  rule.Multiple,
+			Fallback:  rule.Fallback,
+			Singleton: rule.Singleton,
+			Kind:      rule.Kind,
+		}
+		if rule.ShowIf != nil {
+			item.ShowIf = &Condition{
+				Key:    rule.ShowIf.Key,
+				Value:  rule.ShowIf.Value,
+				Values: append([]string(nil), rule.ShowIf.Values...),
+			}
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 func externalManifestFields(fields []pluginapi.DeployManifestField) []FieldDef {
@@ -479,6 +523,10 @@ var DeployTypes = []ProviderDef{
 		DeployFields: []FieldDef{
 			{Key: "cert_path", LabelKey: "meta.field.cert_path.label", PlaceholderKey: "meta.field.cert_path.placeholder", Type: "text", Required: true},
 			{Key: "key_path", LabelKey: "meta.field.key_path.label", PlaceholderKey: "meta.field.key_path.placeholder", Type: "text", Required: true},
+			{Key: "sm2_sign_cert_path", LabelKey: "meta.field.sm2_sign_cert_path.label", Type: "text"},
+			{Key: "sm2_sign_key_path", LabelKey: "meta.field.sm2_sign_key_path.label", Type: "text"},
+			{Key: "sm2_enc_cert_path", LabelKey: "meta.field.sm2_enc_cert_path.label", Type: "text"},
+			{Key: "sm2_enc_key_path", LabelKey: "meta.field.sm2_enc_key_path.label", Type: "text"},
 			{Key: "reload_command", LabelKey: "meta.field.reload_command.label", PlaceholderKey: "meta.field.reload_command.placeholder", HelpKey: "meta.field.reload_command.help", Type: "text"},
 		},
 	},
@@ -497,6 +545,10 @@ var DeployTypes = []ProviderDef{
 		DeployFields: []FieldDef{
 			{Key: "cert_path", LabelKey: "meta.field.remote_cert_path.label", PlaceholderKey: "meta.field.remote_cert_path.placeholder", Type: "text", Required: true},
 			{Key: "key_path", LabelKey: "meta.field.remote_key_path.label", PlaceholderKey: "meta.field.remote_key_path.placeholder", Type: "text", Required: true},
+			{Key: "sm2_sign_cert_path", LabelKey: "meta.field.sm2_sign_cert_path.label", Type: "text"},
+			{Key: "sm2_sign_key_path", LabelKey: "meta.field.sm2_sign_key_path.label", Type: "text"},
+			{Key: "sm2_enc_cert_path", LabelKey: "meta.field.sm2_enc_cert_path.label", Type: "text"},
+			{Key: "sm2_enc_key_path", LabelKey: "meta.field.sm2_enc_key_path.label", Type: "text"},
 			{Key: "reload_command", LabelKey: "meta.field.reload_command.label", PlaceholderKey: "meta.field.reload_command.placeholder", Type: "text"},
 		},
 	},

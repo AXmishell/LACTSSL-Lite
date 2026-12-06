@@ -1,11 +1,31 @@
 package protocol
 
+import (
+	"encoding/json"
+
+	contract "lactssl/pluginsdk/contract"
+)
+
 // DNSManifest 是 DNS Lua 插件通过 `manifest` 子命令输出的协议描述。
 type DNSManifest struct {
-	// Protocol 目前固定为 v1。
-	Protocol string `json:"protocol"`
+	// Protocol 是 v1 协议标识；v2 契约清单使用 Schema 字段。
+	Protocol string `json:"protocol,omitempty"`
 	// Capabilities 是插件脚本级能力位，例如 verify-v1。
 	Capabilities []string `json:"capabilities,omitempty"`
+	// Schema 非空时表示清单使用 v2 能力契约。
+	Schema string `json:"schema,omitempty"`
+	// Kind 是插件类别；v2 清单必填。
+	Kind string `json:"kind,omitempty"`
+	// ID 是插件包标识；v2 清单必填。
+	ID string `json:"id,omitempty"`
+	// Runtime 是插件运行时；v2 清单必填。
+	Runtime string `json:"runtime,omitempty"`
+	// Interfaces 是 v2 能力声明。
+	Interfaces []contract.InterfaceRef `json:"interfaces,omitempty"`
+	// Permissions 是 v2 权限声明。
+	Permissions []contract.Permission `json:"permissions,omitempty"`
+	// Metadata 是 v2 的 kind 专属元数据，包含服务商列表。
+	Metadata json.RawMessage `json:"metadata,omitempty"`
 	// Name 是插件脚本的可读名称，仅用于日志与展示。
 	Name string `json:"name,omitempty"`
 	// Version 是插件脚本版本号，仅用于展示。
@@ -13,7 +33,52 @@ type DNSManifest struct {
 	// SHA256 是插件脚本内容的 sha256；非空时主程序会校验。
 	SHA256 string `json:"sha256,omitempty"`
 	// Providers 是该插件脚本支持的服务商列表。
-	Providers []DNSProvider `json:"providers"`
+	Providers []DNSProvider `json:"providers,omitempty"`
+}
+
+// ToContract 把清单转换为运行时无关的 v2 契约对象。
+func (m DNSManifest) ToContract() contract.Manifest {
+	kind := contract.Kind(m.Kind)
+	if kind == "" {
+		kind = contract.KindDNS
+	}
+	return contract.Manifest{
+		Schema:      m.Schema,
+		Kind:        kind,
+		ID:          m.ID,
+		Name:        m.Name,
+		Version:     m.Version,
+		Runtime:     m.Runtime,
+		Interfaces:  m.Interfaces,
+		Permissions: m.Permissions,
+		Metadata:    m.Metadata,
+	}
+}
+
+// NormalizeV2 在 v2 清单上执行契约校验，并把 metadata.providers 展开到
+// Providers 字段，使下游注册表无需感知 metadata 的嵌套结构。
+func (m *DNSManifest) NormalizeV2() error {
+	if !contract.IsV2(m.Schema) {
+		return nil
+	}
+	manifest := m.ToContract()
+	if err := manifest.ValidateForKind(contract.KindDNS); err != nil {
+		return err
+	}
+	if err := manifest.Negotiate(contract.DefaultHostSupport()); err != nil {
+		return err
+	}
+	var metadata struct {
+		Providers []DNSProvider `json:"providers"`
+	}
+	if err := manifest.DecodeMetadata(&metadata); err != nil {
+		return err
+	}
+	if len(metadata.Providers) == 0 {
+		return contract.Errorf(contract.CodeInvalidManifest, "插件元数据未声明任何 DNS 服务商")
+	}
+	m.Providers = metadata.Providers
+	return nil
 }
 
 // DNSProvider 描述一个由 Lua 插件提供的 DNS 服务商。

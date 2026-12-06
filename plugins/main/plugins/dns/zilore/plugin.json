@@ -1,0 +1,13 @@
+{
+  "value": "zilore",
+  "label_key": "meta.dns.zilore.label",
+  "fields": [
+    {
+      "key": "zilore_access_key",
+      "label": "Access key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

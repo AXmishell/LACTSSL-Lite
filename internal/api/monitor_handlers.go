@@ -1,10 +1,12 @@
 package api
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -23,6 +25,90 @@ func (s *Server) listMonitors(c *gin.Context) {
 		list[index].Message = localize(c, list[index].Message)
 	}
 	ok(c, list)
+}
+
+// monitorConnection 是证书详情中的 TLS 连接信息。
+type monitorConnection struct {
+	TLSVersion  string    `json:"tls_version"`
+	CipherSuite string    `json:"cipher_suite"`
+	ALPN        string    `json:"alpn"`
+	RemoteAddr  string    `json:"remote_addr"`
+	ServerName  string    `json:"server_name"`
+	SnapshotAt  time.Time `json:"snapshot_at"`
+}
+
+// monitorTrust 是证书详情中的主机名/证书链信任结果。
+type monitorTrust struct {
+	ChainChecked  bool   `json:"chain_checked"`
+	ChainOK       bool   `json:"chain_ok"`
+	ChainError    string `json:"chain_error"`
+	HostnameOK    bool   `json:"hostname_ok"`
+	HostnameError string `json:"hostname_error"`
+}
+
+// getMonitorDetail 返回监控项及其最近一次成功握手保存的证书快照。
+// 只读本地快照，不会触发任何外拨请求。
+func (s *Server) getMonitorDetail(c *gin.Context) {
+	id, okID := parseID(c)
+	if !okID {
+		return
+	}
+	monitor, err := s.Store.GetMonitorDetail(id)
+	if err != nil {
+		failKey(c, http.StatusNotFound, "api.error.monitor_not_found")
+		return
+	}
+	monitor.Message = localize(c, monitor.Message)
+
+	detail := gin.H{
+		"monitor":       monitor,
+		"certificate":   nil,
+		"connection":    monitorConnection{},
+		"trust":         monitorTrust{},
+		"stale":         false,
+		"fullchain_pem": "",
+	}
+	// 尚无成功快照时返回空详情，前端可按需显示“暂无数据”。
+	if monitor.CertPEM == "" {
+		ok(c, detail)
+		return
+	}
+
+	analysis, err := analyzePEM(monitor.CertPEM, locale(c))
+	if err != nil {
+		failErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	var meta model.MonitorCertMeta
+	if monitor.CertMeta != "" {
+		if err := json.Unmarshal([]byte(monitor.CertMeta), &meta); err != nil {
+			failErr(c, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	// 快照时间早于最近检查时间说明本次检查未能刷新快照（例如连接失败），
+	// 详情来自上一次成功结果；SnapshotAt 为零值时同样视为过期。
+	stale := monitor.LastCheckAt != nil && meta.SnapshotAt.Before(*monitor.LastCheckAt)
+
+	detail["certificate"] = analysis
+	detail["connection"] = monitorConnection{
+		TLSVersion:  meta.TLSVersion,
+		CipherSuite: meta.CipherSuite,
+		ALPN:        meta.ALPN,
+		RemoteAddr:  meta.RemoteAddr,
+		ServerName:  meta.ServerName,
+		SnapshotAt:  meta.SnapshotAt,
+	}
+	detail["trust"] = monitorTrust{
+		ChainChecked:  meta.ChainChecked,
+		ChainOK:       meta.ChainOK,
+		ChainError:    meta.ChainError,
+		HostnameOK:    meta.HostnameOK,
+		HostnameError: meta.HostnameError,
+	}
+	detail["stale"] = stale
+	detail["fullchain_pem"] = monitor.CertPEM
+	ok(c, detail)
 }
 
 type monitorBody struct {

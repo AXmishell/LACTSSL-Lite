@@ -272,6 +272,7 @@
   "meta.field.tencent_intl.label": "International",
   "meta.field.tls_version.label": "TLS version",
   "meta.field.token.label": "API Token",
+  "meta.field.token_id.label": "Token ID",
   "meta.field.totp_secret.help": "Base32 secret when two-factor authentication is enabled",
   "meta.field.totp_secret.label": "TOTP secret",
   "meta.field.tristate.option.false": "Disable",

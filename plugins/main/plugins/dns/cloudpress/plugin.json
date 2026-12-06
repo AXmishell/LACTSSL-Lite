@@ -1,0 +1,23 @@
+{
+  "value": "cloudpress",
+  "label_key": "meta.dns.cloudpress.label",
+  "fields": [
+    {
+      "key": "cloudpress_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "cloudpress_base_url",
+      "label": "API URL",
+      "type": "text"
+    },
+    {
+      "key": "cloudpress_paccount_id",
+      "label": "Account ID",
+      "type": "text"
+    }
+  ]
+}

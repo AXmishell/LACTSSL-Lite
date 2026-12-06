@@ -1,0 +1,265 @@
+{
+  "deploy_fields": [
+    {
+      "key": "target",
+      "label_key": "meta.field.deploy_target.label",
+      "type": "select",
+      "help_key": "meta.field.deploy_target.help",
+      "default": "cdn",
+      "options": [
+        {
+          "label_key": "meta.field.deploy_target.option.cdn",
+          "value": "cdn"
+        },
+        {
+          "label_key": "meta.field.deploy_target.option.cos",
+          "value": "cos"
+        },
+        {
+          "label_key": "meta.field.deploy_target.option.teo",
+          "value": "teo"
+        },
+        {
+          "label_key": "meta.field.deploy_target.option.waf",
+          "value": "waf"
+        }
+      ]
+    },
+    {
+      "key": "domains",
+      "label_key": "meta.field.tencent_domains.label",
+      "type": "text",
+      "help_key": "meta.field.tencent_domains.help"
+    },
+    {
+      "key": "cert_name",
+      "label_key": "meta.field.cert_name.label",
+      "type": "text",
+      "help_key": "meta.field.cert_name.help"
+    },
+    {
+      "key": "bucket",
+      "label_key": "meta.field.bucket.label",
+      "type": "text",
+      "required": true,
+      "show_if": {
+        "key": "target",
+        "value": "cos"
+      }
+    },
+    {
+      "key": "region",
+      "label_key": "meta.field.region.label",
+      "type": "text",
+      "required": true,
+      "placeholder_key": "meta.field.region.placeholder",
+      "show_if": {
+        "key": "target",
+        "value": "cos"
+      }
+    }
+  ],
+  "desc_key": "meta.deploy.tencent.desc",
+  "fields": [
+    {
+      "key": "secret_id",
+      "label_key": "meta.field.secret_id.label",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "secret_key",
+      "label_key": "meta.field.secret_key.label",
+      "type": "password",
+      "required": true
+    },
+    {
+      "key": "intl",
+      "label_key": "meta.field.tencent_intl.label",
+      "type": "switch",
+      "default": "false",
+      "help_key": "meta.field.tencent_intl.help"
+    }
+  ],
+  "label_key": "meta.deploy.tencent.label",
+  "legacy": [
+    {
+      "deploy_fields": [
+        {
+          "help_key": "meta.field.domains.help",
+          "key": "domains",
+          "label_key": "meta.field.domains.label",
+          "type": "text"
+        },
+        {
+          "help_key": "meta.field.cert_name.help",
+          "key": "cert_name",
+          "label_key": "meta.field.cert_name.label",
+          "type": "text"
+        }
+      ],
+      "deprecated": true,
+      "desc_key": "meta.deploy.tencent_cdn.desc",
+      "fields": [
+        {
+          "key": "secret_id",
+          "label_key": "meta.field.secret_id.label",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "secret_key",
+          "label_key": "meta.field.secret_key.label",
+          "required": true,
+          "type": "password"
+        },
+        {
+          "default": "false",
+          "help_key": "meta.field.tencent_intl.help",
+          "key": "intl",
+          "label_key": "meta.field.tencent_intl.label",
+          "type": "switch"
+        }
+      ],
+      "label_key": "meta.deploy.tencent_cdn.label",
+      "value": "tencent_cdn"
+    },
+    {
+      "deploy_fields": [
+        {
+          "key": "bucket",
+          "label_key": "meta.field.bucket.label",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "region",
+          "label_key": "meta.field.region.label",
+          "placeholder_key": "meta.field.region.placeholder",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "help_key": "meta.field.domains.help",
+          "key": "domains",
+          "label_key": "meta.field.domains.label",
+          "type": "text"
+        },
+        {
+          "help_key": "meta.field.cert_name.help",
+          "key": "cert_name",
+          "label_key": "meta.field.cert_name.label",
+          "type": "text"
+        }
+      ],
+      "deprecated": true,
+      "desc_key": "meta.deploy.tencent_cos.desc",
+      "fields": [
+        {
+          "key": "secret_id",
+          "label_key": "meta.field.secret_id.label",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "secret_key",
+          "label_key": "meta.field.secret_key.label",
+          "required": true,
+          "type": "password"
+        },
+        {
+          "default": "false",
+          "help_key": "meta.field.tencent_intl.help",
+          "key": "intl",
+          "label_key": "meta.field.tencent_intl.label",
+          "type": "switch"
+        }
+      ],
+      "label_key": "meta.deploy.tencent_cos.label",
+      "value": "tencent_cos"
+    },
+    {
+      "deploy_fields": [
+        {
+          "help_key": "meta.field.domains.help",
+          "key": "domains",
+          "label_key": "meta.field.domains.label",
+          "type": "text"
+        },
+        {
+          "help_key": "meta.field.cert_name.help",
+          "key": "cert_name",
+          "label_key": "meta.field.cert_name.label",
+          "type": "text"
+        }
+      ],
+      "deprecated": true,
+      "desc_key": "meta.deploy.tencent_teo.desc",
+      "fields": [
+        {
+          "key": "secret_id",
+          "label_key": "meta.field.secret_id.label",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "secret_key",
+          "label_key": "meta.field.secret_key.label",
+          "required": true,
+          "type": "password"
+        },
+        {
+          "default": "false",
+          "help_key": "meta.field.tencent_intl.help",
+          "key": "intl",
+          "label_key": "meta.field.tencent_intl.label",
+          "type": "switch"
+        }
+      ],
+      "label_key": "meta.deploy.tencent_teo.label",
+      "value": "tencent_teo"
+    },
+    {
+      "deploy_fields": [
+        {
+          "help_key": "meta.field.domains.help",
+          "key": "domains",
+          "label_key": "meta.field.domains.label",
+          "type": "text"
+        },
+        {
+          "help_key": "meta.field.cert_name.help",
+          "key": "cert_name",
+          "label_key": "meta.field.cert_name.label",
+          "type": "text"
+        }
+      ],
+      "deprecated": true,
+      "desc_key": "meta.deploy.tencent_waf.desc",
+      "fields": [
+        {
+          "key": "secret_id",
+          "label_key": "meta.field.secret_id.label",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "secret_key",
+          "label_key": "meta.field.secret_key.label",
+          "required": true,
+          "type": "password"
+        },
+        {
+          "default": "false",
+          "help_key": "meta.field.tencent_intl.help",
+          "key": "intl",
+          "label_key": "meta.field.tencent_intl.label",
+          "type": "switch"
+        }
+      ],
+      "label_key": "meta.deploy.tencent_waf.label",
+      "value": "tencent_waf"
+    }
+  ],
+  "value": "tencent"
+}

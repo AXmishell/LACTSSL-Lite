@@ -1,0 +1,42 @@
+{
+  "en-US": {
+    "meta.deploy.1panel.desc": "Upload the certificate to 1Panel, either for a website or for the panel's own SSL certificate",
+    "meta.deploy.1panel.label": "1Panel",
+    "meta.deploy.1panel_panel.desc": "Replace the SSL certificate used by the 1Panel panel itself",
+    "meta.deploy.1panel_panel.label": "1Panel Panel",
+    "meta.deploy.1panel_site.desc": "Update a website HTTPS certificate through the 1Panel API",
+    "meta.deploy.1panel_site.label": "1Panel Website"
+  },
+  "ja-JP": {
+    "meta.deploy.1panel.desc": "証明書を 1Panel にアップロードし、Web サイトまたはパネル自身の SSL 証明書に適用します",
+    "meta.deploy.1panel.label": "1Panel",
+    "meta.deploy.1panel_panel.desc": "1Panel パネル自身が使用する SSL 証明書を置き換えます",
+    "meta.deploy.1panel_panel.label": "1Panel パネル",
+    "meta.deploy.1panel_site.desc": "1Panel API を使用して Web サイトの HTTPS 証明書を更新します",
+    "meta.deploy.1panel_site.label": "1Panel サイト"
+  },
+  "ru-RU": {
+    "meta.deploy.1panel.desc": "Загружает сертификат в 1Panel — для сайта или для SSL-сертификата самой панели.",
+    "meta.deploy.1panel.label": "1Panel",
+    "meta.deploy.1panel_panel.desc": "Заменяет SSL-сертификат, используемый самой панелью 1Panel.",
+    "meta.deploy.1panel_panel.label": "Панель 1Panel",
+    "meta.deploy.1panel_site.desc": "Обновляет HTTPS-сертификат сайта через API 1Panel.",
+    "meta.deploy.1panel_site.label": "Сайт 1Panel"
+  },
+  "zh-CN": {
+    "meta.deploy.1panel.desc": "上传证书到 1Panel，可部署到指定网站或替换面板自身的 SSL 证书",
+    "meta.deploy.1panel.label": "1Panel",
+    "meta.deploy.1panel_panel.desc": "替换 1Panel 面板自身的 SSL 证书",
+    "meta.deploy.1panel_panel.label": "1Panel 面板",
+    "meta.deploy.1panel_site.desc": "通过 1Panel API 更新网站 HTTPS 证书",
+    "meta.deploy.1panel_site.label": "1Panel 网站"
+  },
+  "zh-TW": {
+    "meta.deploy.1panel.desc": "上傳憑證到 1Panel，可部署到指定網站或取代面板本身的 SSL 憑證",
+    "meta.deploy.1panel.label": "1Panel",
+    "meta.deploy.1panel_panel.desc": "取代 1Panel 面板本身的 SSL 憑證",
+    "meta.deploy.1panel_panel.label": "1Panel 面板",
+    "meta.deploy.1panel_site.desc": "透過 1Panel API 更新網站 HTTPS 憑證",
+    "meta.deploy.1panel_site.label": "1Panel 網站"
+  }
+}

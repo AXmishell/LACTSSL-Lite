@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.godaddyv3.label": "Go Daddy (v3)"
+  },
+  "ja-JP": {
+    "meta.dns.godaddyv3.label": "Go Daddy (v3)"
+  },
+  "ru-RU": {
+    "meta.dns.godaddyv3.label": "Go Daddy (v3)"
+  },
+  "zh-CN": {
+    "meta.dns.godaddyv3.label": "Go Daddy (v3)"
+  },
+  "zh-TW": {
+    "meta.dns.godaddyv3.label": "Go Daddy (v3)"
+  }
+}

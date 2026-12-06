@@ -214,6 +214,9 @@ export const api = {
     request<T>({ method: 'GET', url, params, headers }),
   post: <T = unknown>(url: string, data?: unknown, headers?: Record<string, string>) =>
     request<T>({ method: 'POST', url, data, headers }),
+  // postSlow 用于 ACME 申请等可能等待 DNS 传播的请求，前端超时放宽到 10 分钟。
+  postSlow: <T = unknown>(url: string, data?: unknown, headers?: Record<string, string>) =>
+    request<T>({ method: 'POST', url, data, headers, timeout: 600000 }),
   put: <T = unknown>(url: string, data?: unknown, headers?: Record<string, string>) =>
     request<T>({ method: 'PUT', url, data, headers }),
   delete: <T = unknown>(url: string, headers?: Record<string, string>) => request<T>({ method: 'DELETE', url, headers }),

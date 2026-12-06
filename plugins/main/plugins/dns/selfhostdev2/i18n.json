@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.selfhostdev2.label": "SelfHost.(de|eu)"
+  },
+  "ja-JP": {
+    "meta.dns.selfhostdev2.label": "SelfHost.(de|eu)"
+  },
+  "ru-RU": {
+    "meta.dns.selfhostdev2.label": "SelfHost.(de|eu)"
+  },
+  "zh-CN": {
+    "meta.dns.selfhostdev2.label": "SelfHost.(de|eu)"
+  },
+  "zh-TW": {
+    "meta.dns.selfhostdev2.label": "SelfHost.(de|eu)"
+  }
+}

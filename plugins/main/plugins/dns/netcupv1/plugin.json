@@ -1,0 +1,13 @@
+{
+  "value": "netcupv1",
+  "label_key": "meta.dns.netcupv1.label",
+  "fields": [
+    {
+      "key": "netcupv1_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

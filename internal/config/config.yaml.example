@@ -19,6 +19,7 @@ server:
   # 是否接受可信代理发送的 PROXY protocol v1/v2；非可信来源发送的 PROXY 头会被拒绝。
   proxy_protocol: false
   # 主监听 TLS；反向代理终止 TLS 时留空。
+  # 也可在设置页「面板 HTTPS」中管理面板证书；此处 cert/key 非空时优先。
   # proxy_client_ca 非空时，持有该 CA 签发客户端证书的连接会被视为可信代理（可选）。
   tls:
     cert: ""
@@ -104,6 +105,7 @@ security:
       login_totp: {max: 5, window_seconds: 600}
       monitor_check: {max: 20, window_seconds: 60}
       notify_test: {max: 20, window_seconds: 60}
+      panel_tls_issue: {max: 5, window_seconds: 600}
       passkey_login_begin: {max: 20, window_seconds: 300}
       passkey_login_fail: {max: 10, window_seconds: 300}
       private_ca_create: {max: 10, window_seconds: 60}

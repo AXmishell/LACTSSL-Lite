@@ -1,0 +1,19 @@
+{
+  "value": "wannafind",
+  "label_key": "meta.dns.wannafind.label",
+  "fields": [
+    {
+      "key": "wannafind_client_id",
+      "label": "Client ID",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "wannafind_client_secret",
+      "label": "Client secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

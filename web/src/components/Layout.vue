@@ -129,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, Bell, Box, Connection, Document, Key, Lock, Menu, Monitor, Odometer, Promotion, Refresh, Setting, SwitchButton, Tickets, UploadFilled } from '@element-plus/icons-vue'
+import { ArrowDown, Bell, Box, Coin, Connection, Document, Key, Lock, Menu, Monitor, Odometer, Promotion, Refresh, Setting, SwitchButton, Tickets, UploadFilled } from '@element-plus/icons-vue'
 import { computed, onMounted, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -206,6 +206,7 @@ const menus: MenuGroup[] = [
     label: 'nav.groupSystem',
     items: [
       { path: '/notifications', label: 'nav.notifications', icon: Bell },
+      { path: '/database', label: 'nav.database', icon: Coin },
       { path: '/sessions', label: 'nav.sessions', icon: Key },
       { path: '/settings', label: 'nav.settings', icon: Setting }
     ]

@@ -272,6 +272,7 @@
   "meta.field.tencent_intl.label": "Международная версия",
   "meta.field.tls_version.label": "Версия TLS",
   "meta.field.token.label": "API Token",
+  "meta.field.token_id.label": "ID токена",
   "meta.field.totp_secret.help": "Секрет Base32, если включена двухфакторная аутентификация",
   "meta.field.totp_secret.label": "Секрет TOTP",
   "meta.field.tristate.option.false": "Отключить",

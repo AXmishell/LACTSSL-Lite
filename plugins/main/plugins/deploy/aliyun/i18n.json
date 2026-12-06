@@ -1,0 +1,72 @@
+{
+  "en-US": {
+    "meta.deploy.aliyun.desc": "Upload the certificate and deploy it to Alibaba Cloud CDN, DCDN, ESA, OSS or WAF according to the selected target",
+    "meta.deploy.aliyun.label": "Alibaba Cloud",
+    "meta.deploy.aliyun_cdn.desc": "Update domain certificates through the Alibaba Cloud CDN API",
+    "meta.deploy.aliyun_cdn.label": "Alibaba Cloud CDN",
+    "meta.deploy.aliyun_dcdn.desc": "Update DCDN domain certificates through the Aliyun API",
+    "meta.deploy.aliyun_dcdn.label": "Aliyun DCDN",
+    "meta.deploy.aliyun_esa.desc": "Upload a certificate to an Aliyun ESA site",
+    "meta.deploy.aliyun_esa.label": "Aliyun ESA",
+    "meta.deploy.aliyun_oss.desc": "Bind a certificate to Aliyun OSS custom domains",
+    "meta.deploy.aliyun_oss.label": "Aliyun OSS",
+    "meta.deploy.aliyun_waf.desc": "Update Aliyun WAF domain certificates, including CNAME access",
+    "meta.deploy.aliyun_waf.label": "Aliyun WAF"
+  },
+  "ja-JP": {
+    "meta.deploy.aliyun.desc": "証明書をアップロードし、選択した対象に応じて Alibaba Cloud CDN、DCDN、ESA、OSS、WAF へデプロイします",
+    "meta.deploy.aliyun.label": "Alibaba Cloud",
+    "meta.deploy.aliyun_cdn.desc": "Alibaba Cloud CDN API を呼び出してドメインの証明書を更新します",
+    "meta.deploy.aliyun_cdn.label": "Alibaba Cloud CDN",
+    "meta.deploy.aliyun_dcdn.desc": "Alibaba Cloud の DCDN API でドメイン証明書を更新します",
+    "meta.deploy.aliyun_dcdn.label": "Aliyun DCDN",
+    "meta.deploy.aliyun_esa.desc": "Alibaba Cloud ESA サイトに証明書をアップロードします",
+    "meta.deploy.aliyun_esa.label": "Aliyun ESA",
+    "meta.deploy.aliyun_oss.desc": "Alibaba Cloud OSS のカスタムドメインに証明書をバインドします",
+    "meta.deploy.aliyun_oss.label": "Aliyun OSS",
+    "meta.deploy.aliyun_waf.desc": "Alibaba Cloud WAF のドメイン証明書を更新します（CNAME 接続に対応）",
+    "meta.deploy.aliyun_waf.label": "Aliyun WAF"
+  },
+  "ru-RU": {
+    "meta.deploy.aliyun.desc": "Загружает сертификат и развёртывает его в Alibaba Cloud CDN, DCDN, ESA, OSS или WAF в зависимости от выбранной цели.",
+    "meta.deploy.aliyun.label": "Alibaba Cloud",
+    "meta.deploy.aliyun_cdn.desc": "Обновляет сертификаты доменов через API Alibaba Cloud CDN.",
+    "meta.deploy.aliyun_cdn.label": "Alibaba Cloud CDN",
+    "meta.deploy.aliyun_dcdn.desc": "Обновляет сертификаты доменов DCDN через API Alibaba Cloud.",
+    "meta.deploy.aliyun_dcdn.label": "Aliyun DCDN",
+    "meta.deploy.aliyun_esa.desc": "Загружает сертификат на сайт Aliyun ESA.",
+    "meta.deploy.aliyun_esa.label": "Aliyun ESA",
+    "meta.deploy.aliyun_oss.desc": "Привязывает сертификат к пользовательским доменам Aliyun OSS.",
+    "meta.deploy.aliyun_oss.label": "Aliyun OSS",
+    "meta.deploy.aliyun_waf.desc": "Обновляет сертификаты доменов Aliyun WAF, включая подключение через CNAME.",
+    "meta.deploy.aliyun_waf.label": "Aliyun WAF"
+  },
+  "zh-CN": {
+    "meta.deploy.aliyun.desc": "上传证书并按所选对象部署到阿里云 CDN、DCDN、ESA、OSS 或 WAF",
+    "meta.deploy.aliyun.label": "阿里云",
+    "meta.deploy.aliyun_cdn.desc": "调用阿里云 CDN API 更新域名证书",
+    "meta.deploy.aliyun_cdn.label": "阿里云 CDN",
+    "meta.deploy.aliyun_dcdn.desc": "调用阿里云全站加速 DCDN 接口更新域名证书",
+    "meta.deploy.aliyun_dcdn.label": "阿里云 DCDN",
+    "meta.deploy.aliyun_esa.desc": "为阿里云边缘安全加速 ESA 站点上传证书",
+    "meta.deploy.aliyun_esa.label": "阿里云 ESA",
+    "meta.deploy.aliyun_oss.desc": "为阿里云 OSS 自定义域名绑定证书",
+    "meta.deploy.aliyun_oss.label": "阿里云 OSS",
+    "meta.deploy.aliyun_waf.desc": "为阿里云 WAF 域名更新证书，支持 CNAME 接入",
+    "meta.deploy.aliyun_waf.label": "阿里云 WAF"
+  },
+  "zh-TW": {
+    "meta.deploy.aliyun.desc": "上傳憑證並依所選對象部署到阿里雲 CDN、DCDN、ESA、OSS 或 WAF",
+    "meta.deploy.aliyun.label": "阿里雲",
+    "meta.deploy.aliyun_cdn.desc": "呼叫阿里雲 CDN API 更新網域憑證",
+    "meta.deploy.aliyun_cdn.label": "阿里雲 CDN",
+    "meta.deploy.aliyun_dcdn.desc": "呼叫阿里雲全站加速 DCDN 介面更新網域憑證",
+    "meta.deploy.aliyun_dcdn.label": "阿里雲 DCDN",
+    "meta.deploy.aliyun_esa.desc": "為阿里雲邊緣安全加速 ESA 站點上傳憑證",
+    "meta.deploy.aliyun_esa.label": "阿里雲 ESA",
+    "meta.deploy.aliyun_oss.desc": "為阿里雲 OSS 自訂網域綁定憑證",
+    "meta.deploy.aliyun_oss.label": "阿里雲 OSS",
+    "meta.deploy.aliyun_waf.desc": "為阿里雲 WAF 網域更新憑證，支援 CNAME 接入",
+    "meta.deploy.aliyun_waf.label": "阿里雲 WAF"
+  }
+}

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	contract "lactssl/pluginsdk/contract"
 )
 
 // Main 是 `lactssl __lua_run <script> <action>` 的入口。
@@ -38,9 +40,26 @@ func Main(args []string) int {
 		Timeout:             scriptTimeout(),
 		AllowNetwork:        action != "manifest",
 		AllowPrivateNetwork: true,
+		Permissions:         envList("LACTSSL_LITE_PLUGIN_PERMISSIONS"),
+		ContractSchema:      strings.TrimSpace(os.Getenv("LACTSSL_LITE_PLUGIN_CONTRACT")),
 		Logf: func(level, message string) {
 			fmt.Fprintf(os.Stderr, "[lua:%s] %s\n", level, message)
 		},
+	}
+	// v2 契约模式下私网访问必须显式声明 network:private；旧脚本保持历史行为。
+	if cfg.ContractMode() {
+		cfg.AllowPrivateNetwork = cfg.HasPermission("network:private")
+	}
+
+	if action == "__describe" {
+		output, err := Describe(context.Background(), script, cfg)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			return 1
+		}
+		_, _ = os.Stdout.Write(output)
+		_, _ = os.Stdout.Write([]byte("\n"))
+		return 0
 	}
 
 	if action == "manifest" {
@@ -57,6 +76,15 @@ func Main(args []string) int {
 	result, err := Execute(context.Background(), script, action, request, cfg)
 	if err != nil {
 		if action == "deploy" {
+			if contractErr, ok := err.(*contract.Error); ok {
+				writeJSON(map[string]any{
+					"ok":        false,
+					"code":      contractErr.Code,
+					"message":   contractErr.Message,
+					"retryable": contractErr.Retryable,
+				})
+				return 0
+			}
 			writeJSON(map[string]any{"ok": false, "message": err.Error()})
 			return 0
 		}
@@ -89,6 +117,25 @@ func Main(args []string) int {
 		}
 	}
 	return 0
+}
+
+func envList(key string) []string {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return nil
+	}
+	parts := strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ';' || r == '\n' })
+	out := make([]string, 0, len(parts))
+	seen := map[string]bool{}
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" || seen[part] {
+			continue
+		}
+		seen[part] = true
+		out = append(out, part)
+	}
+	return out
 }
 
 func scriptTimeout() time.Duration {

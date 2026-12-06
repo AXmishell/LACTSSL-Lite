@@ -1,11 +1,11 @@
 // i18ngen 把 SDK 核心文案与官方插件文案分别合并为运行时语言文件：
 //
 //   - plugins/sdk/i18n/core/<locale>.json -> plugins/sdk/i18n/locales/<locale>.json
-//   - plugins/main/i18n/providers/<kind>/<id>.json -> plugins/main/i18n/locales/<locale>.json
+//   - plugins/main/plugins/<kind>/<id>/i18n.json -> plugins/main/i18n/locales/<locale>.json
 //
-// provider 输入每个 provider 一个文件，文件内含各 locale。两个包分别通过 go:embed
-// 使用各自目录。新增 provider 时只改自己的 i18n 文件，避免多人同时修改 70 KB 的
-// 语言文件。
+// i18n.json 沿用旧的 provider 结构（顶层为 locale -> key -> value），文件
+// 与 plugin.json 放在同一个插件目录。没有 i18n.json 的插件会被跳过；一旦
+// 提供 i18n.json，就必须存在 ID 匹配的 plugin.json（deploy 允许 legacy ID）。
 package main
 
 import (
@@ -19,13 +19,30 @@ import (
 
 const (
 	coreDir      = "plugins/sdk/i18n/core"
-	providersDir = "plugins/main/i18n/providers"
+	pluginsDir   = "plugins/main/plugins"
 	sdkOutDir    = "plugins/sdk/i18n/locales"
 	pluginOutDir = "plugins/main/i18n/locales"
 )
 
+// pluginFile 只解析 i18ngen 做 ID 交叉校验所需的字段。
+type pluginFile struct {
+	Value  string `json:"value"`
+	Legacy []struct {
+		Value string `json:"value"`
+	} `json:"legacy"`
+}
+
+type pluginI18n struct {
+	kind    string
+	id      string
+	path    string
+	locales map[string]map[string]string
+}
+
 func main() {
-	locales := readLocales()
+	providers := readPluginI18n()
+	locales := readLocales(providers)
+
 	coreCatalogs := map[string]map[string]string{}
 	providerCatalogs := map[string]map[string]string{}
 	for _, locale := range locales {
@@ -34,7 +51,7 @@ func main() {
 	}
 
 	mergeDir(coreDir, locales, coreCatalogs)
-	mergeProviders(providerCatalogs)
+	mergeProviders(providers, providerCatalogs)
 
 	for _, locale := range locales {
 		corePath := filepath.Join(sdkOutDir, locale+".json")
@@ -47,11 +64,101 @@ func main() {
 	}
 }
 
-func readLocales() []string {
+// readPluginI18n 读取 dns/deploy 插件目录下的 i18n.json，并校验它对应的
+// plugin.json 存在且 ID 一致。
+func readPluginI18n() []pluginI18n {
+	var out []pluginI18n
+	for _, kind := range []string{"dns", "deploy"} {
+		out = append(out, readI18nDir(filepath.Join(pluginsDir, kind), kind)...)
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].kind != out[j].kind {
+			return out[i].kind < out[j].kind
+		}
+		return out[i].id < out[j].id
+	})
+	return out
+}
+
+func readI18nDir(root, kind string) []pluginI18n {
+	entries, err := os.ReadDir(root)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	check(err)
+
+	var out []pluginI18n
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		id := entry.Name()
+		dir := filepath.Join(root, id)
+		path := filepath.Join(dir, "i18n.json")
+		raw, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		check(err)
+
+		pluginPath := filepath.Join(dir, "plugin.json")
+		pluginRaw, err := os.ReadFile(pluginPath)
+		if os.IsNotExist(err) {
+			fail(fmt.Sprintf("%s: 存在 i18n.json 但没有对应的 plugin.json", path))
+		}
+		check(err)
+		var plugin pluginFile
+		if err := json.Unmarshal(pluginRaw, &plugin); err != nil {
+			fail(fmt.Sprintf("%s: %v", pluginPath, err))
+		}
+		if !matchesPluginID(kind, id, plugin) {
+			fail(fmt.Sprintf("%s: i18n.json 的 ID %q 与 plugin.json 的 ID 不一致", path, id))
+		}
+
+		var locales map[string]map[string]string
+		if err := json.Unmarshal(raw, &locales); err != nil {
+			fail(fmt.Sprintf("%s: %v", path, err))
+		}
+		out = append(out, pluginI18n{
+			kind:    kind,
+			id:      id,
+			path:    path,
+			locales: locales,
+		})
+	}
+	return out
+}
+
+// matchesPluginID 要求 i18n 所在目录 ID 等于 plugin.json 的规范 ID；
+// deploy 插件还可以匹配其 legacy 列表中的旧 ID。deploy 的目录名是 Lua
+// 运行时 ID（例如 baidu），而 catalog provider 可能是 baidu_cdn，因此
+// deploy 只要求同目录 plugin.json 存在且 provider ID 合法。
+func matchesPluginID(kind, id string, plugin pluginFile) bool {
+	if plugin.Value == id {
+		return true
+	}
+	if kind == "deploy" {
+		for _, legacy := range plugin.Legacy {
+			if legacy.Value == id {
+				return true
+			}
+		}
+		return plugin.Value != ""
+	}
+	return false
+}
+
+func readLocales(providers []pluginI18n) []string {
 	seen := map[string]bool{}
 	collectLocaleFiles(coreDir, seen)
-	for _, kind := range []string{"dns", "deploy"} {
-		collectProviderLocales(filepath.Join(providersDir, kind), seen)
+	for _, provider := range providers {
+		for locale := range provider.locales {
+			if strings.TrimSpace(locale) == "" {
+				fail(fmt.Sprintf("%s: 空语言 key", provider.path))
+			}
+			seen[locale] = true
+		}
 	}
 
 	out := make([]string, 0, len(seen))
@@ -80,30 +187,6 @@ func collectLocaleFiles(dir string, seen map[string]bool) {
 	}
 }
 
-// collectProviderLocales 读取 provider 文件外层的 locale key，补充语言集合。
-func collectProviderLocales(dir string, seen map[string]bool) {
-	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
-		return
-	}
-	check(err)
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-		path := filepath.Join(dir, entry.Name())
-		raw, err := os.ReadFile(path)
-		check(err)
-		var values map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &values); err != nil {
-			fail(fmt.Sprintf("%s: %v", path, err))
-		}
-		for locale := range values {
-			seen[locale] = true
-		}
-	}
-}
-
 func mergeDir(dir string, locales []string, catalogs map[string]map[string]string) {
 	for _, locale := range locales {
 		path := filepath.Join(dir, locale+".json")
@@ -120,37 +203,19 @@ func mergeDir(dir string, locales []string, catalogs map[string]map[string]strin
 	}
 }
 
-func mergeProviders(catalogs map[string]map[string]string) {
-	for _, kind := range []string{"dns", "deploy"} {
-		root := filepath.Join(providersDir, kind)
-		entries, err := os.ReadDir(root)
-		if os.IsNotExist(err) {
-			continue
+func mergeProviders(providers []pluginI18n, catalogs map[string]map[string]string) {
+	for _, provider := range providers {
+		// 按 locale 排序，让重复 key 的错误信息稳定可复现。
+		providerLocales := make([]string, 0, len(provider.locales))
+		for locale := range provider.locales {
+			providerLocales = append(providerLocales, locale)
 		}
-		check(err)
-		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
-				continue
+		sort.Strings(providerLocales)
+		for _, locale := range providerLocales {
+			if _, ok := catalogs[locale]; !ok {
+				fail(fmt.Sprintf("%s: 未知语言 %q", provider.path, locale))
 			}
-			id := strings.TrimSuffix(entry.Name(), ".json")
-			if _, err := os.Stat(filepath.Join("plugins/main/catalog", kind, id+".json")); err != nil {
-				fail(fmt.Sprintf("%s/%s/%s.json 没有对应的 plugins/main/catalog/%s/%s.json", providersDir, kind, id, kind, id))
-			}
-			path := filepath.Join(root, entry.Name())
-			raw, err := os.ReadFile(path)
-			check(err)
-			var provider map[string]map[string]string
-			if err := json.Unmarshal(raw, &provider); err != nil {
-				fail(fmt.Sprintf("%s: %v", path, err))
-			}
-			locales := make([]string, 0, len(provider))
-			for locale := range provider {
-				locales = append(locales, locale)
-			}
-			sort.Strings(locales)
-			for _, locale := range locales {
-				merge(locale, path, provider[locale], catalogs)
-			}
+			merge(locale, provider.path, provider.locales[locale], catalogs)
 		}
 	}
 }

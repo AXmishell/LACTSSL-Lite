@@ -29,9 +29,10 @@ HOST_ARCH := $(shell go env GOARCH)
 HOST_EXT  := $(if $(filter windows,$(HOST_OS)),.exe,)
 BIN       := $(DIST_DIR)/lactssl$(HOST_EXT)
 
-# 构建时间与版本号同源，格式与 scripts/version.sh 保持一致。
+# 构建时间与版本号同源，取本地时间并带时区偏移（如 2026-12-06T19:25:00+08:00）；
+# 版本号使用其中的本地墙上时间，格式与 scripts/version.sh 保持一致。
 # 可通过 make VERSION=... BUILD_TIME=... 覆盖。
-BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+BUILD_TIME ?= $(shell sh scripts/build-time.sh)
 BUILD_TIME := $(BUILD_TIME)
 VERSION ?= $(shell sh scripts/version.sh "$(BUILD_TIME)")
 VERSION := $(VERSION)
@@ -58,7 +59,7 @@ WINDOWS_BIN  := $(DIST_DIR)/lactssl-windows-$(WINDOWS_ARCH).exe
 
 .DEFAULT_GOAL := help
 
-.PHONY: all help build web assets linux windows docker test test-sdk vet fmt fmt-check tidy clean distclean version
+.PHONY: all help build web assets linux windows docker test test-sdk plugin-gen plugin-check vet fmt fmt-check tidy clean distclean version
 
 all: build
 
@@ -71,6 +72,8 @@ help:
 	@echo "  make docker       构建 Docker 镜像"
 	@echo "  make test         运行主模块测试"
 	@echo "  make test-sdk     运行 plugins/sdk 测试"
+	@echo "  make plugin-gen   重新生成插件目录、i18n 聚合与 plugins.json"
+	@echo "  make plugin-check 校验插件目录元数据与 i18n 一致性"
 	@echo "  make vet          运行 go vet"
 	@echo "  make fmt          格式化 Go 代码"
 	@echo "  make fmt-check    检查 Go 代码格式"
@@ -80,7 +83,7 @@ help:
 	@echo "  make version      显示本次构建的版本信息"
 	@echo ""
 	@echo "可覆盖变量：VERSION、BUILD_TIME、LINUX_ARCH、MUSL_CC、WINDOWS_ARCH、MINGW_CC"
-	@echo "示例：make build VERSION=1.2.3 BUILD_TIME=2026-12-04T02:10:44Z"
+	@echo "示例：make build VERSION=1.2.3 BUILD_TIME=2026-12-04T10:10:44+08:00"
 
 version:
 	@echo "version:    $(VERSION)"
@@ -154,6 +157,17 @@ test:
 
 test-sdk:
 	cd plugins/sdk && CGO_ENABLED=1 go test ./...
+
+# 插件源码生成：catalog/data.json、i18n/locales 与 plugins.json。
+plugin-gen:
+	go run ./plugins/tools/plugin/cataloggen
+	go run ./plugins/tools/plugin/i18ngen
+	go run ./plugins/tools/plugin/pluginctl manifest
+
+# 插件一致性检查：目录/ID/清单、生成结果与 i18n。
+plugin-check:
+	go run ./plugins/tools/plugin/metadatacheck
+	go run ./plugins/tools/plugin/i18ncheck
 
 vet:
 	CGO_ENABLED=1 go vet ./...

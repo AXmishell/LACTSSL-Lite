@@ -1,0 +1,19 @@
+{
+  "value": "dinahosting",
+  "label_key": "meta.dns.dinahosting.label",
+  "fields": [
+    {
+      "key": "dinahosting_username",
+      "label": "Username",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "dinahosting_password",
+      "label": "Password",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

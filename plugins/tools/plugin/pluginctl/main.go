@@ -117,12 +117,6 @@ type iconAsset struct {
 	Aliases []string
 }
 
-// iconManifest 是 assets/icons/icons.json，按 kind 声明复用关系。
-type iconManifest struct {
-	Schema  int                          `json:"schema"`
-	Aliases map[string]map[string]string `json:"aliases"`
-}
-
 // indexIcon 是索引中的内联图标，kind/id 为规范 ID，aliases 为历史 ID。
 type indexIcon struct {
 	Kind    string   `json:"kind"`
@@ -134,7 +128,7 @@ type indexIcon struct {
 }
 
 const (
-	iconRoot     = "plugins/main/assets/icons"
+	pluginRoot   = "plugins/main/plugins"
 	maxIconBytes = 64 << 10
 )
 
@@ -260,7 +254,7 @@ var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 var tagPattern = regexp.MustCompile(`^[a-z0-9_]+$`)
 
 // sourcePaths 返回影响某个合并包产物的输入。
-// 公共构建输入（go.mod/go.sum、许可证、图标别名表、协议、SDK、i18n 运行时、
+// 公共构建输入（go.mod/go.sum、许可证、协议、SDK、i18n 运行时、
 // outbound 与生成的 catalog 聚合）会编进每个插件包，因此变化时所有由内容
 // 指纹管理的包都会升版；插件自身的源码仍只影响对应类型的包。
 // 这样避免“版本相同但二进制内容不同”，代价是共享代码改动会触发多个包升版。
@@ -270,7 +264,6 @@ func sourcePaths(entry pluginEntry) []string {
 		"go.sum",
 		"plugins/tools/plugin",
 		"plugins/main/LICENSE",
-		"plugins/main/assets/icons/icons.json",
 		"plugins/sdk/protocol",
 		"plugins/sdk/outbound",
 		"plugins/sdk/i18n",
@@ -279,9 +272,9 @@ func sourcePaths(entry pluginEntry) []string {
 	}
 	switch entry.Kind {
 	case "deploy":
-		return append(paths, "internal/plugin/internal/host/deploy", "plugins/main/scripts/deploy", "plugins/main/assets/icons/deploy")
+		return append(paths, "internal/plugin/internal/host/deploy", "plugins/main/plugins/deploy")
 	case "notify":
-		return append(paths, "internal/plugin/internal/host/notify", "plugins/main/scripts/notify", "plugins/main/assets/icons/notify")
+		return append(paths, "internal/plugin/internal/host/notify", "plugins/main/plugins/notify")
 	}
 	return paths
 }
@@ -388,20 +381,12 @@ func entryProviders(entry pluginEntry) []string {
 	return []string{entry.ID}
 }
 
-// loadIcons 读取 assets/icons 下的全部图标，并展开 icons.json 中的别名。
+// loadIcons 读取 plugins/main/plugins/<kind>/<id>/icon.(svg|png|webp) 下的全部图标，
+// 并从 deploy 插件的 legacy 字段展开历史 ID 别名。
 func loadIcons() (map[string]map[string]*iconAsset, error) {
 	icons := map[string]map[string]*iconAsset{}
-	manifest := iconManifest{}
-	manifestPath := filepath.Join(iconRoot, "icons.json")
-	if raw, err := os.ReadFile(manifestPath); err == nil {
-		if err := json.Unmarshal(raw, &manifest); err != nil {
-			return nil, fmt.Errorf("解析 %s 失败: %w", manifestPath, err)
-		}
-	} else if !os.IsNotExist(err) {
-		return nil, err
-	}
 	for _, kind := range []string{"dns", "deploy", "notify"} {
-		dir := filepath.Join(iconRoot, kind)
+		dir := filepath.Join(pluginRoot, kind)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -410,57 +395,31 @@ func loadIcons() (map[string]map[string]*iconAsset, error) {
 			return nil, err
 		}
 		for _, entry := range entries {
-			if entry.IsDir() {
+			if !entry.IsDir() {
 				continue
 			}
-			name := entry.Name()
-			ext := strings.ToLower(filepath.Ext(name))
-			mime, ok := iconMIME[ext]
-			if !ok {
-				return nil, fmt.Errorf("图标 %s 的格式不受支持（仅支持 svg/png/webp）", name)
-			}
-			id := strings.TrimSuffix(name, filepath.Ext(name))
+			id := entry.Name()
 			if !iconIDPattern.MatchString(id) {
 				return nil, fmt.Errorf("图标 ID 非法: %q", id)
 			}
-			info, err := entry.Info()
+			asset, err := loadIconAsset(kind, id, filepath.Join(dir, id))
 			if err != nil {
 				return nil, err
 			}
-			if !info.Mode().IsRegular() {
-				return nil, fmt.Errorf("图标必须是普通文件: %s", name)
+			if asset == nil {
+				continue
 			}
-			if info.Size() > maxIconBytes {
-				return nil, fmt.Errorf("图标 %s 超过 %d 字节", name, maxIconBytes)
-			}
-			data, err := os.ReadFile(filepath.Join(dir, name))
-			if err != nil {
-				return nil, err
+			if kind == "deploy" {
+				aliases, err := deployIconAliases(id, filepath.Join(dir, id))
+				if err != nil {
+					return nil, err
+				}
+				asset.Aliases = aliases
 			}
 			if icons[kind] == nil {
 				icons[kind] = map[string]*iconAsset{}
 			}
-			if _, dup := icons[kind][id]; dup {
-				return nil, fmt.Errorf("图标重复: %s/%s", kind, id)
-			}
-			sum := sha256.Sum256(data)
-			icons[kind][id] = &iconAsset{
-				Kind: kind, ID: id, Ext: ext, MIME: mime,
-				SHA256: hex.EncodeToString(sum[:]), Data: data,
-				Source: filepath.Join(dir, name),
-			}
-		}
-	}
-	for kind, aliases := range manifest.Aliases {
-		for alias, target := range aliases {
-			if !iconIDPattern.MatchString(alias) {
-				return nil, fmt.Errorf("图标别名非法: %q", alias)
-			}
-			asset, ok := icons[kind][target]
-			if !ok {
-				return nil, fmt.Errorf("图标别名 %s/%s 指向不存在的图标 %q", kind, alias, target)
-			}
-			asset.Aliases = append(asset.Aliases, alias)
+			icons[kind][id] = asset
 		}
 	}
 	for _, byID := range icons {
@@ -469,6 +428,88 @@ func loadIcons() (map[string]map[string]*iconAsset, error) {
 		}
 	}
 	return icons, nil
+}
+
+// deployIconAliases 从 deploy 插件的 plugin.json 读取 legacy 旧 ID。旧 ID 与
+// 规范 ID 共用同一张图标，不再维护单独的全局别名表。
+func deployIconAliases(id, dir string) ([]string, error) {
+	path := filepath.Join(dir, "plugin.json")
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		Legacy []struct {
+			Value string `json:"value"`
+		} `json:"legacy"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return nil, fmt.Errorf("解析 %s 失败: %w", path, err)
+	}
+	aliases := make([]string, 0, len(file.Legacy))
+	seen := map[string]bool{}
+	for _, legacy := range file.Legacy {
+		alias := legacy.Value
+		if alias == "" || alias == id || seen[alias] {
+			continue
+		}
+		if !iconIDPattern.MatchString(alias) {
+			return nil, fmt.Errorf("%s: 图标别名非法: %q", path, alias)
+		}
+		seen[alias] = true
+		aliases = append(aliases, alias)
+	}
+	return aliases, nil
+}
+
+// loadIconAsset 从单个插件目录中读取可选的 icon.(svg|png|webp)。
+// 目录内其他文件（.lua、plugin.json、i18n.json）会被忽略；同一目录出现
+// 多个图标文件视为错误，避免发布结果不确定。
+func loadIconAsset(kind, id, dir string) (*iconAsset, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var asset *iconAsset
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		ext := strings.ToLower(filepath.Ext(name))
+		mime, ok := iconMIME[ext]
+		if !ok || !strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), "icon") {
+			continue
+		}
+		if asset != nil {
+			return nil, fmt.Errorf("图标重复: %s/%s", kind, id)
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return nil, err
+		}
+		path := filepath.Join(dir, name)
+		if !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("图标必须是普通文件: %s", path)
+		}
+		if info.Size() > maxIconBytes {
+			return nil, fmt.Errorf("图标 %s 超过 %d 字节", path, maxIconBytes)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		sum := sha256.Sum256(data)
+		asset = &iconAsset{
+			Kind: kind, ID: id, Ext: ext, MIME: mime,
+			SHA256: hex.EncodeToString(sum[:]), Data: data,
+			Source: path,
+		}
+	}
+	return asset, nil
 }
 
 func mustLoadIcons() map[string]map[string]*iconAsset {

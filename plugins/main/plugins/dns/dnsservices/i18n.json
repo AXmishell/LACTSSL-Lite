@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.dnsservices.label": "DNS.services"
+  },
+  "ja-JP": {
+    "meta.dns.dnsservices.label": "DNS.services"
+  },
+  "ru-RU": {
+    "meta.dns.dnsservices.label": "DNS.services"
+  },
+  "zh-CN": {
+    "meta.dns.dnsservices.label": "DNS.services"
+  },
+  "zh-TW": {
+    "meta.dns.dnsservices.label": "DNS.services"
+  }
+}

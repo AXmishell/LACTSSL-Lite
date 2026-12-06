@@ -7,13 +7,13 @@ import (
 )
 
 // 构建信息，由构建命令通过 -ldflags 注入。
-// 版本号由构建时刻（UTC）生成，而不是由 git tag 推导；
+// 版本号取构建地本地时间，而不是由 git tag 推导；
 // 未注入时回退到开发默认值或运行时信息。
 var (
-	// Version 是应用版本号，由构建时刻（UTC）生成，格式为 2006.01.02-150405，
-	// 例如 2026.12.03-101530（对应构建时间 2026-12-03T10:15:30Z）。
+	// Version 是应用版本号，取构建时刻的本地墙上时间，格式为 2006.01.02-150405，
+	// 例如 2026.12.03-101530（对应本地构建时间 2026-12-03T10:15:30+08:00）。
 	Version = "dev"
-	// BuildTime 是二进制构建时间，RFC3339 格式。
+	// BuildTime 是二进制构建时间，RFC3339 格式（含时区偏移）。
 	BuildTime = ""
 	// BuildArch 是二进制构建目标平台，形如 linux/amd64。
 	BuildArch = ""
@@ -33,8 +33,8 @@ func buildInfo() (string, string, string) {
 }
 
 // resolveBuildTime 返回二进制构建时间。
-// 优先使用 ldflags 注入的值；go run、go build 等未注入时回退到可执行文件的修改时间，
-// 避免「关于」页面显示为“—”。
+// 优先使用 ldflags 注入的值；go run、go build 等未注入时回退到可执行文件的修改时间
+// （按本机时区输出），避免「关于」页面显示为“—”。
 func resolveBuildTime() string {
 	if BuildTime != "" {
 		return BuildTime
@@ -47,5 +47,5 @@ func resolveBuildTime() string {
 	if err != nil {
 		return ""
 	}
-	return info.ModTime().UTC().Format(time.RFC3339)
+	return info.ModTime().Format(time.RFC3339)
 }

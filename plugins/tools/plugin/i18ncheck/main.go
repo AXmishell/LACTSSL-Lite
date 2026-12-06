@@ -1,6 +1,8 @@
-// i18ncheck 校验宿主、插件 SDK 与官方插件三套语言文件的一致性：
+// i18ncheck 校验宿主、插件 SDK 与官方插件三套聚合语言文件的一致性：
 //
 //   - internal/i18n/locales、plugins/sdk/i18n/locales、plugins/main/i18n/locales
+//   - 官方插件源文件位于 plugins/main/plugins/<kind>/<id>/i18n.json，
+//     由 i18ngen 合并到 plugins/main/i18n/locales；本工具只检查聚合结果
 //   - 同一 catalog 内各 locale 的 key 集合必须与 zh-CN 完全一致
 //   - 每个 key 的 {placeholder} 集合必须与同 catalog 的 zh-CN 值一致
 //   - 同一 locale 在 internal 与 sdk 中重复的 key 必须具有完全相同的值

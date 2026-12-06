@@ -1,0 +1,19 @@
+{
+  "value": "xinnet",
+  "label_key": "meta.dns.xinnet.label",
+  "fields": [
+    {
+      "key": "xinnet_secret",
+      "label": "Application secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "xinnet_agent_id",
+      "label": "Agent ID",
+      "type": "text",
+      "required": true
+    }
+  ]
+}

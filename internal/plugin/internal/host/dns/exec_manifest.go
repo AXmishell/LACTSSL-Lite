@@ -42,6 +42,10 @@ type DiscoverConfig struct {
 	// ExpectedDigests 是仓库安装记录中的文件名到脚本内容 SHA-256 的映射。
 	// 命中记录时必须在执行 manifest 前校验，防止安装后的文件被替换。
 	ExpectedDigests map[string]string
+	// ContractV2 表示脚本使用 v2 能力契约，执行时需向运行时传递契约版本。
+	ContractV2 bool
+	// Permissions 是 v2 清单声明的权限，执行时传递给运行时用于能力门控。
+	Permissions []string
 }
 
 func (c DiscoverConfig) normalized() DiscoverConfig {

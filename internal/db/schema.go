@@ -276,7 +276,9 @@ func sqliteStatements() []string {
 			allow_internal INTEGER NOT NULL DEFAULT 0,
 			last_check_at DATETIME,
 			next_check_at DATETIME,
-			created_at DATETIME NOT NULL
+			created_at DATETIME NOT NULL,
+			cert_pem TEXT NOT NULL DEFAULT '',
+			cert_meta TEXT NOT NULL DEFAULT ''
 		)`,
 		`CREATE TABLE IF NOT EXISTS logs (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,

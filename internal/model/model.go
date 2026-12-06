@@ -245,6 +245,27 @@ type Monitor struct {
 	LastCheckAt   *time.Time `json:"last_check_at"`
 	NextCheckAt   *time.Time `json:"next_check_at"`
 	CreatedAt     time.Time  `json:"created_at"`
+
+	// CertPEM / CertMeta 保存最近一次成功完成 TLS 握手的证书快照，
+	// 仅在详情接口读取，列表接口不加载，避免大字段拖慢列表查询。
+	CertPEM  string `json:"-"`
+	CertMeta string `json:"-"`
+}
+
+// MonitorCertMeta 是监控快照中与证书内容无关的连接/信任元数据。
+// 这些值以 JSON 文本存入 monitors.cert_meta，供「证书详情」展示。
+type MonitorCertMeta struct {
+	TLSVersion    string    `json:"tls_version"`
+	CipherSuite   string    `json:"cipher_suite"`
+	ALPN          string    `json:"alpn"`
+	RemoteAddr    string    `json:"remote_addr"`
+	ServerName    string    `json:"server_name"`
+	ChainChecked  bool      `json:"chain_checked"`
+	ChainOK       bool      `json:"chain_ok"`
+	ChainError    string    `json:"chain_error"`
+	HostnameOK    bool      `json:"hostname_ok"`
+	HostnameError string    `json:"hostname_error"`
+	SnapshotAt    time.Time `json:"snapshot_at"`
 }
 
 // 日志分类。operation 是业务/操作日志，runtime 是进程运行日志。

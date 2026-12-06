@@ -26,15 +26,26 @@ const (
 // Certificate 是交给插件的最小证书材料。
 // 私钥只通过 stdin 传递，不写入 argv 或环境变量。
 type Certificate struct {
-	Domain       string   `json:"domain"`
-	Domains      []string `json:"domains,omitempty"`
-	Issuer       string   `json:"issuer,omitempty"`
-	Serial       string   `json:"serial,omitempty"`
-	NotBefore    string   `json:"not_before,omitempty"`
-	NotAfter     string   `json:"not_after,omitempty"`
-	CertPEM      string   `json:"cert_pem"`
-	FullchainPEM string   `json:"fullchain_pem"`
-	KeyPEM       string   `json:"key_pem"`
+	Domain       string          `json:"domain"`
+	Domains      []string        `json:"domains,omitempty"`
+	Issuer       string          `json:"issuer,omitempty"`
+	Serial       string          `json:"serial,omitempty"`
+	NotBefore    string          `json:"not_before,omitempty"`
+	NotAfter     string          `json:"not_after,omitempty"`
+	CertPEM      string          `json:"cert_pem"`
+	FullchainPEM string          `json:"fullchain_pem"`
+	KeyPEM       string          `json:"key_pem"`
+	SM2          *SM2Certificate `json:"sm2,omitempty"`
+}
+
+// SM2Certificate 是零信 SM2 双证书包中签名/加密两套证书与私钥。
+type SM2Certificate struct {
+	SignCertPEM      string `json:"sign_cert_pem"`
+	SignKeyPEM       string `json:"sign_key_pem"`
+	SignFullchainPEM string `json:"sign_fullchain_pem"`
+	EncCertPEM       string `json:"enc_cert_pem"`
+	EncKeyPEM        string `json:"enc_key_pem"`
+	EncFullchainPEM  string `json:"enc_fullchain_pem"`
 }
 
 // Request 是一次部署请求。
@@ -75,15 +86,17 @@ var ErrVerifyUnsupported = errors.New("deploy target does not support verify")
 // Action 为 present 或 cleanup；Site 是目标站点标识，Token/KeyAuth 是
 // ACME 验证材料。Auth 与 Config 来自目标凭据和部署节点参数。
 type ChallengeRequest struct {
-	Action   string
-	Provider string
-	Domain   string
-	Site     string
-	Token    string
-	KeyAuth  string
-	Auth     map[string]string
-	Config   map[string]string
-	Locale   string
+	Action    string
+	Provider  string
+	Domain    string
+	Site      string
+	Token     string
+	TokenPath string
+	TokenType string
+	KeyAuth   string
+	Auth      map[string]string
+	Config    map[string]string
+	Locale    string
 }
 
 // ChallengeResult 是验证文件写入/清理的结果。

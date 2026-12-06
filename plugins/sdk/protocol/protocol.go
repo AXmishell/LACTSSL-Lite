@@ -43,6 +43,9 @@ const FeaturePlan = "plan-v1"
 // .well-known/acme-challenge/<token> 并在需要时删除。
 const FeatureChallengeWrite = "challenge-write-v1"
 
+// FeatureSM2Deploy 表示部署目标支持零信 SM2 双证书包的自动部署。
+const FeatureSM2Deploy = "sm2-deploy-v1"
+
 // FeatureRecordWrite 表示 present / cleanup 请求可以携带 record_name、
 // record_value、record_type，从而写入任意名称与值的记录（例如 ZoTrus 风格的
 // 自定义 TXT 记录）。宿主在环境变量中声明该特性；服务商在 manifest 的

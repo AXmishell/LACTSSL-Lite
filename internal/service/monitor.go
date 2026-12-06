@@ -4,6 +4,9 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
 	"net"
 	"net/url"
 	"strings"
@@ -32,11 +35,15 @@ func (m *Manager) CheckMonitor(monitorID int64) error {
 	}
 	next := now.Add(time.Duration(interval) * time.Hour)
 
-	cert, chain, checkErr := fetchCertificate(monitor.Target, monitor.AllowInternal)
+	cert, chain, state, remoteAddr, checkErr := fetchCertificate(monitor.Target, monitor.AllowInternal)
 	status := "valid"
 	message := ""
 	issuer := ""
 	var expires *time.Time
+	// 连接/信任元数据默认视为通过，只有实际校验失败时才置为 false。
+	hostnameOK, hostnameErr := true, ""
+	chainChecked, chainOK, chainErr := false, true, ""
+	var certPEM, certMeta string
 
 	if checkErr != nil {
 		status = "error"
@@ -66,6 +73,8 @@ func (m *Manager) CheckMonitor(monitorID int64) error {
 		host, _, _ := parseTarget(monitor.Target)
 		if host != "" {
 			if err := cert.VerifyHostname(host); err != nil {
+				hostnameOK = false
+				hostnameErr = err.Error()
 				status = "error"
 				message = i18n.Encode("monitor.message.hostname_failed", map[string]any{
 					"message": i18n.Render(m.Locale(), message),
@@ -74,7 +83,11 @@ func (m *Manager) CheckMonitor(monitorID int64) error {
 			} else if status != "expired" && status != "error" {
 				// 除了主机名匹配，还必须校验证书链是否受信任，避免链路上的中间人
 				// 用自签证书伪造“正常”状态、掩盖真实证书问题。
+				// 证书过期/未生效时不会走到这里，详情页需要区分“未校验”与“校验通过”。
+				chainChecked = true
 				if err := verifyPeerChainWithRoots(cert, chain, host, m.TrustedRoots()); err != nil {
+					chainOK = false
+					chainErr = err.Error()
 					status = "error"
 					message = i18n.Encode("monitor.message.trust_failed", map[string]any{
 						"message": i18n.Render(m.Locale(), message),
@@ -83,9 +96,37 @@ func (m *Manager) CheckMonitor(monitorID int64) error {
 				}
 			}
 		}
+		// 只有完成 TLS 握手（即使主机名/链校验失败）才写快照。
+		// 编码或序列化失败不影响本次检查结果，以空快照交给存储层保留旧值。
+		if state != nil {
+			if snapshotPEM, pemErr := encodePeerCertificatesPEM(state.PeerCertificates); pemErr != nil {
+				logger().Warn("编码监控证书快照失败", "monitor_id", monitor.ID, "target", monitor.Target, "error", SafeError(pemErr))
+			} else {
+				meta := model.MonitorCertMeta{
+					TLSVersion:    tls.VersionName(state.Version),
+					CipherSuite:   tls.CipherSuiteName(state.CipherSuite),
+					ALPN:          state.NegotiatedProtocol,
+					RemoteAddr:    remoteAddr,
+					ServerName:    host,
+					ChainChecked:  chainChecked,
+					ChainOK:       chainOK,
+					ChainError:    chainErr,
+					HostnameOK:    hostnameOK,
+					HostnameError: hostnameErr,
+					SnapshotAt:    now,
+				}
+				metaBytes, metaErr := json.Marshal(meta)
+				if metaErr != nil {
+					logger().Warn("序列化监控证书快照失败", "monitor_id", monitor.ID, "target", monitor.Target, "error", SafeError(metaErr))
+				} else {
+					certPEM = snapshotPEM
+					certMeta = string(metaBytes)
+				}
+			}
+		}
 	}
 
-	if err := m.Store.UpdateMonitorResult(monitor.ID, status, message, issuer, expires, &now, &next); err != nil {
+	if err := m.Store.UpdateMonitorResult(monitor.ID, status, message, issuer, expires, &now, &next, certPEM, certMeta); err != nil {
 		return err
 	}
 	level := "info"
@@ -102,13 +143,13 @@ func (m *Manager) CheckMonitor(monitorID int64) error {
 	return checkErr
 }
 
-func fetchCertificate(target string, allowInternal bool) (*x509.Certificate, []*x509.Certificate, error) {
+func fetchCertificate(target string, allowInternal bool) (*x509.Certificate, []*x509.Certificate, *tls.ConnectionState, string, error) {
 	host, port, err := parseTarget(target)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, "", err
 	}
 	if host == "" {
-		return nil, nil, i18n.E("monitor.error.target_unresolvable")
+		return nil, nil, nil, "", i18n.E("monitor.error.target_unresolvable")
 	}
 	addr := net.JoinHostPort(host, port)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -121,7 +162,7 @@ func fetchCertificate(target string, allowInternal bool) (*x509.Certificate, []*
 	}
 	raw, err := dial(ctx, "tcp", addr)
 	if err != nil {
-		return nil, nil, i18n.E("monitor.error.connect_failed", "address", addr, "error", SafeError(err))
+		return nil, nil, nil, "", i18n.E("monitor.error.connect_failed", "address", addr, "error", SafeError(err))
 	}
 	conn := tls.Client(raw, &tls.Config{
 		ServerName: host,
@@ -132,14 +173,42 @@ func fetchCertificate(target string, allowInternal bool) (*x509.Certificate, []*
 	})
 	if err := conn.HandshakeContext(ctx); err != nil {
 		_ = conn.Close()
-		return nil, nil, i18n.E("monitor.error.connect_failed", "address", addr, "error", SafeError(err))
+		return nil, nil, nil, "", i18n.E("monitor.error.connect_failed", "address", addr, "error", SafeError(err))
 	}
 	defer conn.Close()
 	state := conn.ConnectionState()
 	if len(state.PeerCertificates) == 0 {
-		return nil, nil, i18n.E("monitor.error.no_cert")
+		return nil, nil, nil, "", i18n.E("monitor.error.no_cert")
 	}
-	return state.PeerCertificates[0], state.PeerCertificates[1:], nil
+	// 返回 state 值拷贝与远端地址；连接随后关闭，调用方不会再持有 conn。
+	remoteAddr := conn.RemoteAddr().String()
+	return state.PeerCertificates[0], state.PeerCertificates[1:], &state, remoteAddr, nil
+}
+
+// encodePeerCertificatesPEM 把服务端下发的证书编码为只含 CERTIFICATE 块的 PEM。
+// 参照 chain.go 的大小与数量上限，避免异常服务端占用过多内存。
+func encodePeerCertificatesPEM(certs []*x509.Certificate) (string, error) {
+	if len(certs) == 0 {
+		return "", fmt.Errorf("no peer certificates")
+	}
+	if len(certs) > maxChainCertificates {
+		certs = certs[:maxChainCertificates]
+	}
+	var out strings.Builder
+	for _, cert := range certs {
+		if cert == nil {
+			continue
+		}
+		block := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})
+		if out.Len()+len(block) > maxChainPEMBytes {
+			return "", fmt.Errorf("certificate snapshot exceeds %d bytes", maxChainPEMBytes)
+		}
+		out.Write(block)
+	}
+	if out.Len() == 0 {
+		return "", fmt.Errorf("no peer certificates")
+	}
+	return out.String(), nil
 }
 
 // verifyPeerChain 使用系统根证书校验目标证书链，单独报告不受信任/链不完整问题。

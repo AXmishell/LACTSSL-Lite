@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	acme "lactssl/internal/acme"
+	acme "lactssl/internal/acme/main"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 )

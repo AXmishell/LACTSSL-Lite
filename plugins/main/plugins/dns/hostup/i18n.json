@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.hostup.label": "HostUp"
+  },
+  "ja-JP": {
+    "meta.dns.hostup.label": "HostUp"
+  },
+  "ru-RU": {
+    "meta.dns.hostup.label": "HostUp"
+  },
+  "zh-CN": {
+    "meta.dns.hostup.label": "HostUp"
+  },
+  "zh-TW": {
+    "meta.dns.hostup.label": "HostUp"
+  }
+}

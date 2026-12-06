@@ -1,0 +1,21 @@
+{
+  "value": "dnspod",
+  "label_key": "meta.dns.dnspod.label",
+  "desc_key": "meta.dns.dnspod.desc",
+  "fields": [
+    {
+      "key": "api_id",
+      "label_key": "meta.field.token_id.label",
+      "type": "text",
+      "required": true,
+      "placeholder": "123456"
+    },
+    {
+      "key": "api_token",
+      "label_key": "meta.field.token.label",
+      "type": "password",
+      "required": true,
+      "placeholder": "abcdefg..."
+    }
+  ]
+}

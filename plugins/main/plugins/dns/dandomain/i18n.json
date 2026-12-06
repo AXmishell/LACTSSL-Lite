@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.dandomain.label": "DanDomain"
+  },
+  "ja-JP": {
+    "meta.dns.dandomain.label": "DanDomain"
+  },
+  "ru-RU": {
+    "meta.dns.dandomain.label": "DanDomain"
+  },
+  "zh-CN": {
+    "meta.dns.dandomain.label": "DanDomain"
+  },
+  "zh-TW": {
+    "meta.dns.dandomain.label": "DanDomain"
+  }
+}

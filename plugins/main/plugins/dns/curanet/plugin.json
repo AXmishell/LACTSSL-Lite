@@ -1,0 +1,19 @@
+{
+  "value": "curanet",
+  "label_key": "meta.dns.curanet.label",
+  "fields": [
+    {
+      "key": "curanet_client_id",
+      "label": "Client ID",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "curanet_client_secret",
+      "label": "Client secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

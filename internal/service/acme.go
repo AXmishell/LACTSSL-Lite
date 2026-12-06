@@ -14,11 +14,11 @@ import (
 	"sync"
 	"time"
 
-	acme "lactssl/internal/acme"
-	acmeapi "lactssl/internal/acme/api"
-	acmeclient "lactssl/internal/acmeclient"
+	acmeclient "lactssl/internal/acme/client"
+	"lactssl/internal/acme/compat"
+	acme "lactssl/internal/acme/main"
+	acmeapi "lactssl/internal/acme/main/api"
 	"lactssl/internal/certcrypto"
-	"lactssl/internal/dnsprovider"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 	pluginapi "lactssl/internal/plugin"
@@ -195,6 +195,9 @@ type Manager struct {
 	// running 保存 taskID -> *taskRun，供停止任务时取消运行中的上下文。
 	running sync.Map
 	queued  sync.Map
+	// startedAt 是管理器创建时间，用于区分上次进程遗留的 running 任务和
+	// 当前进程已经手动启动的任务。
+	startedAt time.Time
 	// monitorRunning 对同一监控项的并发检查去重：手动点击与定时任务
 	// 可能同时触发，避免重复外拨、重复写库与重复通知。
 	monitorRunning sync.Map
@@ -229,6 +232,7 @@ func New(st *store.Store) *Manager {
 	return &Manager{
 		Store:         st,
 		batchSem:      make(chan struct{}, 4),
+		startedAt:     time.Now().UTC(),
 		mailSender:    SendMail,
 		channelSender: SendNotifyChannel,
 	}
@@ -298,7 +302,7 @@ func (m *Manager) Obtain(ctx context.Context, req ACMERequest) (result *ACMEResu
 
 	stage = "resolve_dns"
 	http01 := isHTTP01Challenge(req.Challenge)
-	var provider dnsprovider.Provider
+	var provider acmeclient.Provider
 	if http01 {
 		// HTTP-01 不需要也不允许解析 DNS 路由或持有 DNS 锁：验证文件由
 		// 站点侧 presenter 写入，失败时不会留下任何 DNS 记录。
@@ -397,8 +401,28 @@ func (m *Manager) Obtain(ctx context.Context, req ACMERequest) (result *ACMEResu
 	return result, nil
 }
 
-// RegisterAccount 使用指定 CA 已保存的 EAB 凭据立即注册（或复用）ACME 账户，
-// 并持久化账户 URI。公共CA配置页据此在保存凭据时提前验证其有效性，
+// ObtainWithStoredCredentials 使用系统设置中的 ACME 邮箱与指定 CA 的 EAB
+// 凭据执行签发。它供不经过任务流程的调用方（例如面板 TLS 证书）复用与任务
+// 相同的 ACME 账户，避免要求调用方自行读取和传递 EAB 密钥。
+func (m *Manager) ObtainWithStoredCredentials(ctx context.Context, req ACMERequest) (*ACMEResult, error) {
+	if strings.TrimSpace(req.Email) == "" {
+		req.Email, _ = m.Store.GetSetting("acme.email")
+	}
+	if strings.TrimSpace(req.EABKid) == "" || strings.TrimSpace(req.EABHMAC) == "" {
+		kid, hmac := m.loadCAEABSettings(req.CA)
+		if strings.TrimSpace(req.EABKid) == "" {
+			req.EABKid = kid
+		}
+		if strings.TrimSpace(req.EABHMAC) == "" {
+			req.EABHMAC = hmac
+		}
+	}
+	return m.Obtain(ctx, req)
+}
+
+// RegisterAccount 立即注册（或复用）指定 CA 的 ACME 账户。需要 EAB 的 CA
+// 使用已保存的 EAB 凭据，不需要 EAB 的公共 CA（如 Let's Encrypt）直接注册。
+// 公共CA配置页据此在保存凭据或手动注册时提前验证配置，
 // 而不是等到首次签发才暴露错误。
 func (m *Manager) RegisterAccount(caValue string) (registration *ACMERegistration, err error) {
 	var email string
@@ -452,7 +476,7 @@ func (m *Manager) RegisterAccount(caValue string) (registration *ACMERegistratio
 
 // newACMEClient 创建并注册 ACME v2 客户端。账户密钥与注册过程串行化，
 // 避免并发首次注册产生不同账户。
-func (m *Manager) newACMEClient(ctx context.Context, ca CADef, email string, keyType certcrypto.KeyType, provider dnsprovider.Provider, eabKid, eabHMAC string) (*acmeclient.Client, *acmeUser, error) {
+func (m *Manager) newACMEClient(ctx context.Context, ca CADef, email string, keyType certcrypto.KeyType, provider acmeclient.Provider, eabKid, eabHMAC string) (*acmeclient.Client, *acmeUser, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -468,7 +492,7 @@ func (m *Manager) newACMEClient(ctx context.Context, ca CADef, email string, key
 	}
 
 	// 兼容不返回 challenge `Link: rel="up"` 的上游（如零信 ZoTrus）。
-	client, err := acmeclient.NewClientWithContext(ctx, withACMECompatibility(&http.Client{Timeout: 60 * time.Second}), "LACTSSL-Lite/1.0", caDirectoryURL(ca, keyType), user.key, keyType)
+	client, err := acmeclient.NewClientWithContext(ctx, acmecompat.WithHTTPClient(&http.Client{Timeout: 60 * time.Second}), "LACTSSL-Lite/1.0", caDirectoryURL(ca, keyType), user.key, keyType)
 	if err != nil {
 		return nil, nil, i18n.Wrap("service.acme.client_init_failed", err, "error", err.Error())
 	}
@@ -663,7 +687,7 @@ func pickLeaf(bundle []byte, domains []string) (*x509.Certificate, error) {
 // newDNSProvider 根据服务商插件构造 DNS Provider。
 // 所有服务商都由 Lua 插件提供，配置直接交给插件进程，
 // 主进程不修改环境变量。
-func newDNSProvider(name string, cfg map[string]string) (dnsprovider.Provider, func(), error) {
+func newDNSProvider(name string, cfg map[string]string) (acmeclient.Provider, func(), error) {
 	plugin, ok := pluginapi.LookupDNS(name)
 	if !ok {
 		return nil, func() {}, i18n.E("service.acme.dns_provider_unavailable", "provider", name)

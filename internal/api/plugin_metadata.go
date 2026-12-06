@@ -95,6 +95,8 @@ func (s *Server) syncPluginMetadata(kind string) {
 				Aliases:         item.Aliases,
 				Fields:          item.Fields,
 				DeployFields:    item.DeployFields,
+				Capabilities:    item.Capabilities,
+				ObjectRules:     item.ObjectRules,
 			})
 		}
 	case pluginKindNotify:

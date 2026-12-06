@@ -28,6 +28,7 @@ const (
 	FeatureVerifyWrite     = protocol.FeatureVerifyWrite
 	FeaturePlan            = protocol.FeaturePlan
 	FeatureChallengeWrite  = protocol.FeatureChallengeWrite
+	FeatureSM2Deploy       = protocol.FeatureSM2Deploy
 )
 
 const (

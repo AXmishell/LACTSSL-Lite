@@ -1,0 +1,19 @@
+{
+  "value": "webglobe",
+  "label_key": "meta.dns.webglobe.label",
+  "fields": [
+    {
+      "key": "webglobe_login",
+      "label": "Username",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "webglobe_api_key",
+      "label": "API token",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

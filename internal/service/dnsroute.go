@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"lactssl/internal/dnsprovider"
+	dnsprovider "lactssl/internal/acme/client"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 )

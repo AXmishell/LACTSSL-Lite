@@ -8,7 +8,9 @@ package plugin
 import (
 	"context"
 	"os/exec"
+	"time"
 
+	hostcommon "lactssl/internal/plugin/internal/host/common"
 	deployimpl "lactssl/internal/plugin/internal/host/deploy"
 	dnsimpl "lactssl/internal/plugin/internal/host/dns"
 	notifyimpl "lactssl/internal/plugin/internal/host/notify"
@@ -109,6 +111,9 @@ type DeployRequest = deployimpl.Request
 // DeployCertificate 是交给部署插件的最小证书材料。
 type DeployCertificate = deployimpl.Certificate
 
+// SM2Certificate 是零信 SM2 双证书包中签名/加密两套证书与私钥。
+type SM2Certificate = deployimpl.SM2Certificate
+
 // DeployOptionsRequest 是一次动态选项读取请求。
 type DeployOptionsRequest = deployimpl.OptionsRequest
 
@@ -144,6 +149,9 @@ type DeployManifestOption = deployimpl.ManifestOption
 
 // DeployManifestCondition 描述字段显示条件。
 type DeployManifestCondition = deployimpl.ManifestCondition
+
+// DeployObjectRule 声明部署对象字段语义。
+type DeployObjectRule = deployimpl.ManifestObjectRule
 
 var (
 	// ErrDeployOptionsUnsupported 表示目标未实现动态选项读取。
@@ -348,6 +356,9 @@ const DeployFeatureDynamicOptions = deployimpl.FeatureDynamicOptions
 // DeployFeatureChallengeWrite 告知插件脚本宿主支持 HTTP-01 验证文件写入能力。
 const DeployFeatureChallengeWrite = deployimpl.FeatureChallengeWrite
 
+// DeployFeatureSM2 表示部署目标声明支持零信 SM2 双证书包的自动部署。
+const DeployFeatureSM2 = deployimpl.FeatureSM2Deploy
+
 // InspectDeployScript 探测并校验单个部署插件脚本。
 func InspectDeployScript(path string, cfg DeployDiscoverConfig) (DeployManifest, string, error) {
 	return deployimpl.InspectScript(path, cfg)
@@ -478,20 +489,39 @@ func MetadataGet(kind, id string) (MetadataEntry, bool) { return metadataimpl.Ge
 // MetadataDelete 删除单个缓存条目。
 func MetadataDelete(kind, id string) { metadataimpl.Delete(kind, id) }
 
+// ContractDescribe 是 v2 契约脚本的清单与已实现方法。
+type ContractDescribe = hostcommon.Describe
+
+// DescribeContractScript 在沙箱中读取 v2 契约脚本的清单与已实现方法。
+// timeout <= 0 时使用 10 秒兜底。
+func DescribeContractScript(ctx context.Context, path string, timeout time.Duration) (ContractDescribe, error) {
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	return hostcommon.DescribeContract(ctx, path, execimpl.Options{
+		Timeout:     timeout,
+		MaxOutputKB: 1024,
+	})
+}
+
 // SetProcessGroup 让子进程运行在独立进程组中。
 func SetProcessGroup(cmd *exec.Cmd) { execimpl.SetProcessGroup(cmd) }
 
 // KillProcessGroup 结束指定进程所在进程组。
 func KillProcessGroup(pid int) { execimpl.KillProcessGroup(pid) }
 
-// InstallDNS 把官方 DNS 脚本同步到 dir，返回写入或更新的文件名。
+// InstallDNS 把官方 DNS 插件同步到 dir，返回安装的 Lua 文件名。
 func InstallDNS(dir string) ([]string, error) { return luapluginsimpl.InstallDNS(dir) }
 
-// InstallDeploy 把官方部署脚本同步到 dir，返回写入或更新的文件名。
+// InstallDeploy 把官方部署插件同步到 dir，返回安装的 Lua 文件名。
 func InstallDeploy(dir string) ([]string, error) { return luapluginsimpl.InstallDeploy(dir) }
 
-// InstallNotify 把官方通知脚本同步到 dir，返回写入或更新的文件名。
+// InstallNotify 把官方通知插件同步到 dir，返回安装的 Lua 文件名。
 func InstallNotify(dir string) ([]string, error) { return luapluginsimpl.InstallNotify(dir) }
+
+// MigrateFlatPlugins 把旧版平铺的 <dir>/<id>.lua 迁移到 <dir>/<id>/<id>.lua。
+// 迁移不改变 Lua 文件名，已有安装记录与文件级启停设置继续有效。
+func MigrateFlatPlugins(dir string) error { return luapluginsimpl.MigrateFlatPlugins(dir) }
 
 // MigratedDNSIDs 返回已经由 Lua 脚本替代的内置 DNS provider ID。
 func MigratedDNSIDs() map[string]bool { return luapluginsimpl.MigratedDNSIDs() }

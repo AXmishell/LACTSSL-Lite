@@ -1,0 +1,13 @@
+{
+  "value": "abion",
+  "label_key": "meta.dns.abion.label",
+  "fields": [
+    {
+      "key": "abion_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

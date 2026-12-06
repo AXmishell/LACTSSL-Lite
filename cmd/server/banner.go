@@ -12,7 +12,7 @@ import (
 
 // printStartup 在监听成功后打印访问入口与运行信息。
 // count 由调用方复用已有的用户计数，避免重复查询数据库。
-func printStartup(cfg *config.Config, entry string, count int64, setupToken string) {
+func printStartup(cfg *config.Config, entry string, count int64, setupToken string, tlsEnabled bool) {
 	addr := displayAddr(cfg.Addr)
 	fmt.Println("==============================================")
 	fmt.Println("  " + cliText("cli.banner"))
@@ -20,7 +20,7 @@ func printStartup(cfg *config.Config, entry string, count int64, setupToken stri
 	fmt.Println("==============================================")
 	if count == 0 {
 		scheme := "http"
-		if cfg.ServerTLS.Cert != "" {
+		if tlsEnabled {
 			scheme = "https"
 		}
 		fmt.Println("  " + cliText("cli.secure_entry", "url", fmt.Sprintf("%s://%s/%s/", scheme, addr, entry)))

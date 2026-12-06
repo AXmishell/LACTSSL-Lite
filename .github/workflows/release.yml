@@ -1,7 +1,7 @@
 name: Release
 
 # 发布流程：
-#   prepare  ：计算版本号（优先 tag，去 v 前缀）与统一构建时间
+#   prepare  ：计算版本号（优先 tag，去 v 前缀）与统一构建时间（发布时区的本地时间）
 #   binaries ：构建 Linux amd64/arm64（均为 musl 静态）、Windows amd64 二进制并打包
 #   release  ：tag 推送时创建 GitHub Release 并上传压缩包与校验和
 #   docker   ：直接复用 binaries 产出的二进制构建多架构镜像并推送到 GHCR
@@ -31,6 +31,10 @@ jobs:
   prepare:
     name: 计算版本
     runs-on: ubuntu-latest
+    env:
+      # 版本号使用发布时区的本地时间；固定时区可保证同一 commit 的产物可复现。
+      # 仓库主要面向中文用户，默认按 Asia/Shanghai 发布，可按需修改。
+      BUILD_TIMEZONE: Asia/Shanghai
     outputs:
       version: ${{ steps.meta.outputs.version }}
       build_time: ${{ steps.meta.outputs.build_time }}
@@ -46,8 +50,10 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -eu
-          # 以提交时间作为构建时间，保证同一 commit 的产物可复现。
-          build_time=$(date -u -d "@$(git show -s --format=%ct "$GITHUB_SHA")" +%Y-%m-%dT%H:%M:%SZ)
+          # 以提交时间作为构建时间，并转换为发布时区（默认 Asia/Shanghai），
+          # 使版本号与本地构建看到的日期时间一致；同一 commit 的产物仍可复现。
+          build_time=$(TZ="${BUILD_TIMEZONE:-Asia/Shanghai}" \
+            date -d "@$(git show -s --format=%ct "$GITHUB_SHA")" +%Y-%m-%dT%H:%M:%S%:z)
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             version="${GITHUB_REF_NAME#v}"
           elif [ -n "${INPUT_VERSION:-}" ]; then

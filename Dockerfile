@@ -21,14 +21,15 @@ ARG GO_IMAGE=golang:1.27.4-alpine
 ARG RUNTIME_IMAGE=alpine:3.22
 
 # 统一计算版本号：优先使用调用方传入的 VERSION / BUILD_TIME，
-# 否则用当前 UTC 时间按 scripts/version.sh 的格式生成。
+# 否则用当前本地时间（带时区偏移）按 scripts/version.sh 的格式生成。
+# 注意：直接 docker build 时容器内默认是 UTC；make docker 会传入宿主机的本地 BUILD_TIME。
 FROM ${RUNTIME_IMAGE} AS version
 ARG VERSION=
 ARG BUILD_TIME=
 WORKDIR /version
-COPY scripts/version.sh ./
+COPY scripts/version.sh scripts/build-time.sh ./
 RUN set -eu; \
-    build_time="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"; \
+    build_time="${BUILD_TIME:-$(sh build-time.sh)}"; \
     version="${VERSION:-$(sh version.sh "$build_time")}"; \
     printf '%s' "$version" > version; \
     printf '%s' "$build_time" > build_time

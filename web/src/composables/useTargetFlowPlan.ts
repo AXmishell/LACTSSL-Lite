@@ -362,7 +362,8 @@ export function useTargetFlowPlan(options: UseTargetFlowPlanOptions) {
         config.value.group_overrides = buildOverrides()
       }
       const url = discover ? '/tasks/target-flow/preview' : '/tasks/target-flow/plan'
-      const data = await api.post<TargetFlowPreview>(url, requestBody(discover))
+      // /plan 只做纯分组，必须带上缓存站点快照；/preview 由服务端重新发现站点。
+      const data = await api.post<TargetFlowPreview>(url, requestBody(!discover))
       if (abort.signal.aborted || current !== requestSeq) return false
       applyPreview(data)
       return true

@@ -1,0 +1,19 @@
+{
+  "value": "pointdns",
+  "label_key": "meta.dns.pointdns.label",
+  "fields": [
+    {
+      "key": "pointdns_username",
+      "label": "Username",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "pointdns_password",
+      "label": "Password",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

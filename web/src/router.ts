@@ -40,6 +40,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'deploy', component: () => import('./views/Credentials.vue'), meta: { titleKey: 'nav.deploy', subtitleKey: 'credentials.deploySubtitle', tab: 'deploy' } },
       { path: 'plugins', component: () => import('./views/Plugins.vue'), meta: { titleKey: 'nav.dnsPlugins', subtitleKey: 'plugins.subtitle' } },
       { path: 'notifications', component: () => import('./views/Notifications.vue'), meta: { titleKey: 'nav.notifications', subtitleKey: 'notifications.subtitle' } },
+      { path: 'database', component: () => import('./views/Database.vue'), meta: { titleKey: 'nav.database', subtitleKey: 'database.subtitle' } },
       { path: 'logs', component: () => import('./views/Logs.vue'), meta: { titleKey: 'nav.logs', subtitleKey: 'logs.subtitle' } },
       // 兼容旧地址：直接打开统一日志页的系统日志页签。
       { path: 'system-logs', component: () => import('./views/Logs.vue'), meta: { titleKey: 'nav.logs', subtitleKey: 'logs.subtitle', logTab: 'system' } },

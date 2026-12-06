@@ -1,0 +1,19 @@
+{
+  "value": "openprovider",
+  "label_key": "meta.dns.openprovider.label",
+  "fields": [
+    {
+      "key": "openprovider_username",
+      "label": "The user's name",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "openprovider_password",
+      "label": "The user's password",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

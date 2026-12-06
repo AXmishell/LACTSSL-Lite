@@ -1,0 +1,18 @@
+{
+  "value": "nordname",
+  "label_key": "meta.dns.nordname.label",
+  "fields": [
+    {
+      "key": "nordname_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "nordname_customer_uuid",
+      "label": "UUID of the customer to access.",
+      "type": "text"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "value": "hostup",
+  "label_key": "meta.dns.hostup.label",
+  "fields": [
+    {
+      "key": "hostup_api_key",
+      "label": "API token (required scopes: read:dns, write:dns, read:domains)",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "value": "gehirn",
+  "label_key": "meta.dns.gehirn.label",
+  "fields": [
+    {
+      "key": "gehirn_token_id",
+      "label": "Token ID",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "gehirn_token_secret",
+      "label": "Token secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "value": "poweradmin",
+  "label_key": "meta.dns.poweradmin.label",
+  "fields": [
+    {
+      "key": "poweradmin_base_url",
+      "label": "Base URL",
+      "type": "text"
+    },
+    {
+      "key": "poweradmin_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

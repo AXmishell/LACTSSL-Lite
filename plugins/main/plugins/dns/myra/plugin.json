@@ -1,0 +1,20 @@
+{
+  "value": "myra",
+  "label_key": "meta.dns.myra.label",
+  "fields": [
+    {
+      "key": "myra_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "myra_api_secret",
+      "label": "API secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

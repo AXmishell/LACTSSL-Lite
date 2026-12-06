@@ -52,17 +52,28 @@ type Field struct {
 	Multiple bool `json:"multiple,omitempty"`
 }
 
+// ObjectRule 是部署对象字段语义，与插件协议 object_rules 保持一致。
+type ObjectRule struct {
+	Field     string     `json:"field,omitempty"`
+	Multiple  bool       `json:"multiple,omitempty"`
+	Fallback  bool       `json:"fallback,omitempty"`
+	Singleton bool       `json:"singleton,omitempty"`
+	Kind      string     `json:"kind,omitempty"`
+	ShowIf    *Condition `json:"show_if,omitempty"`
+}
+
 // Provider 描述一个 DNS 服务商或部署目标。
 type Provider struct {
-	Value        string  `json:"value"`
-	Label        string  `json:"label,omitempty"`
-	LabelKey     string  `json:"label_key,omitempty"`
-	Desc         string  `json:"desc,omitempty"`
-	DescKey      string  `json:"desc_key,omitempty"`
-	Deprecated   bool    `json:"deprecated,omitempty"`
-	LegacyKeep   bool    `json:"legacy_keep,omitempty"`
-	Fields       []Field `json:"fields,omitempty"`
-	DeployFields []Field `json:"deploy_fields,omitempty"`
+	Value        string       `json:"value"`
+	Label        string       `json:"label,omitempty"`
+	LabelKey     string       `json:"label_key,omitempty"`
+	Desc         string       `json:"desc,omitempty"`
+	DescKey      string       `json:"desc_key,omitempty"`
+	Deprecated   bool         `json:"deprecated,omitempty"`
+	LegacyKeep   bool         `json:"legacy_keep,omitempty"`
+	Fields       []Field      `json:"fields,omitempty"`
+	DeployFields []Field      `json:"deploy_fields,omitempty"`
+	ObjectRules  []ObjectRule `json:"object_rules,omitempty"`
 }
 
 // DeployMigration 描述旧部署 ID 如何迁移到规范部署器。
@@ -156,7 +167,26 @@ func lookup(list []Provider, id string) (Provider, bool) {
 func cloneProvider(item Provider) Provider {
 	item.Fields = cloneFields(item.Fields)
 	item.DeployFields = cloneFields(item.DeployFields)
+	item.ObjectRules = cloneObjectRules(item.ObjectRules)
 	return item
+}
+
+func cloneObjectRules(rules []ObjectRule) []ObjectRule {
+	if rules == nil {
+		return nil
+	}
+	out := make([]ObjectRule, len(rules))
+	for i, rule := range rules {
+		out[i] = rule
+		if rule.ShowIf != nil {
+			condition := *rule.ShowIf
+			if rule.ShowIf.Values != nil {
+				condition.Values = append([]string(nil), rule.ShowIf.Values...)
+			}
+			out[i].ShowIf = &condition
+		}
+	}
+	return out
 }
 
 func cloneFields(fields []Field) []Field {
@@ -194,6 +224,20 @@ func EnvForProvider(def Provider, cfg map[string]string) map[string]string {
 			continue
 		}
 		envs[field.Env] = cfg[field.Key]
+	}
+
+	// DNSPod 的 lego 环境变量要求 ID,Token 合并形式。
+	if def.Value == "dnspod" {
+		id := strings.TrimSpace(cfg["api_id"])
+		token := strings.TrimSpace(cfg["api_token"])
+		switch {
+		case id != "" && token != "":
+			envs["DNSPOD_API_KEY"] = id + "," + token
+		case id == "" && token == "":
+			if key := strings.TrimSpace(cfg["api_key"]); key != "" {
+				envs["DNSPOD_API_KEY"] = key
+			}
+		}
 	}
 
 	// Cloudflare 的 API Token 与 Global API Key 是两套互斥凭据。

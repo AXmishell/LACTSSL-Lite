@@ -1,0 +1,13 @@
+{
+  "value": "connbyte",
+  "label_key": "meta.dns.connbyte.label",
+  "fields": [
+    {
+      "key": "connbyte_token",
+      "label": "Token",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

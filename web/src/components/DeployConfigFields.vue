@@ -127,7 +127,7 @@ const dynamicOptions = reactive<Record<string, FieldOption[]>>({})
 
 // 切换凭据或部署对象时重新读取远端选项；同一目标不重复请求，刷新按钮可强制重读。
 watch(
-  () => [props.accountId, props.accountType, props.modelValue?.target],
+  () => [props.accountId, props.accountType, props.modelValue?.target, props.modelValue?.domain_type],
   () => {
     for (const field of visibleFields.value) {
       if (field.options_source) {
@@ -159,7 +159,8 @@ watch(
     props.accountType,
     matchSiteField.value?.key,
     (props.matchDomains || []).join(','),
-    props.modelValue?.target
+    props.modelValue?.target,
+    props.modelValue?.domain_type
   ],
   () => scheduleAutoMatch(),
   { immediate: true }
@@ -260,7 +261,7 @@ function optionsOf(field: FieldDef): FieldOption[] {
 }
 
 function optionKey(field: FieldDef): string {
-  return `${props.accountId || 0}|${field.key}|${props.modelValue?.target || ''}|${field.options_source || ''}`
+  return `${props.accountId || 0}|${field.key}|${props.modelValue?.target || ''}|${props.modelValue?.domain_type || ''}|${field.options_source || ''}`
 }
 
 async function loadOptions(field: FieldDef, force: boolean): Promise<void> {

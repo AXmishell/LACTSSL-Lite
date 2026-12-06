@@ -29,14 +29,35 @@
         @clear-selection="clearSelection"
         @update:include="applyInclude"
         @update:exclude="applyExclude"
-        @update:strategy="selectStrategy"
+        @update:strategy="onStrategyChange"
         @update:maxDomains="setMaxDomains"
         @apply-recommendation="applyRecommendation"
         @select-node="onSelectNode"
         @toggle-site="toggleSite"
         @move-site-to-group="onMoveSite"
         @focus-source="onFocusSource"
-      />
+      >
+        <template #hud-actions>
+          <button
+            v-if="inspectorCollapsed"
+            type="button"
+            class="tf-inspector-open"
+            :aria-label="t('tasks.betaGraphDetail')"
+            :title="t('tasks.betaGraphDetail')"
+            @click="expandInspector"
+          >
+            <el-badge
+              :value="summary.riskCount"
+              :hidden="summary.riskCount === 0"
+              type="danger"
+              class="tf-inspector-open-badge"
+            >
+              <el-icon><Expand /></el-icon>
+            </el-badge>
+            <span>{{ t('tasks.betaGraphDetail') }}</span>
+          </button>
+        </template>
+      </TargetFlowCanvas>
 
       <TargetFlowInspector
         v-if="!inspectorCollapsed"
@@ -56,6 +77,7 @@
         :strategy="strategy"
         :extra-domains="extraDomains"
         :site-domains="siteDomains"
+        :key-type="keyType"
         @update-source="updateSource"
         @remove-source="removeSource"
         @toggle-site="toggleSite"
@@ -68,25 +90,6 @@
         @refresh="readSites"
         @close="collapseInspector"
       />
-
-      <button
-        v-else
-        type="button"
-        class="tf-inspector-open"
-        :aria-label="t('tasks.betaGraphDetail')"
-        :title="t('tasks.betaGraphDetail')"
-        @click="expandInspector"
-      >
-        <el-badge
-          :value="summary.riskCount"
-          :hidden="summary.riskCount === 0"
-          type="danger"
-          class="tf-inspector-open-badge"
-        >
-          <el-icon><Expand /></el-icon>
-        </el-badge>
-        <span>{{ t('tasks.betaGraphDetail') }}</span>
-      </button>
     </div>
   </div>
 </template>
@@ -115,6 +118,7 @@ const props = defineProps<{
   deployAccounts: DeployAccount[]
   publicCa: boolean
   noKeyStorage?: boolean
+  keyType?: string
   flowMode?: FlowMode
   challenge?: ChallengeType
   fullscreen?: boolean
@@ -147,6 +151,7 @@ const {
   selectedKeys,
   start,
   preview,
+  replan,
   ensureFresh,
   markDirty,
   toggleSite,
@@ -293,6 +298,14 @@ function readSites(): void {
   void preview()
 }
 
+// 切换证书分配策略后立即用已读取的站点重算预览，不必再手动点刷新按钮；
+// 这里不重新访问目标（discover），避免目标临时不可达时误报“没有可部署的网站”。
+function onStrategyChange(strategy: CertStrategy): void {
+  selectStrategy(strategy)
+  if (!sources.value.length || !sites.value.length) return
+  void replan()
+}
+
 watch(
   () => props.noKeyStorage,
   () => markDirty()
@@ -369,37 +382,30 @@ defineExpose({
 .tf-inspector-open-badge :deep(.el-badge__content) {
   transform: translateY(-2px);
 }
-/* 折叠后的恢复入口：贴在画布右缘，避免和画布右下角缩放控件冲突。 */
+/* 折叠后的恢复入口：放在画布 HUD 刷新按钮右侧。 */
 .tf-inspector-open {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  width: 34px;
-  padding: 11px 0;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
   border: 1px solid var(--kp-border);
-  border-right: 0;
-  border-radius: 10px 0 0 10px;
+  border-radius: 12px;
   background: #fff;
   color: #2563eb;
+  font-size: 12px;
   cursor: pointer;
-  transform: translateY(-50%);
-  box-shadow: -2px 0 10px rgba(15, 23, 42, 0.07);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .tf-inspector-open:hover {
   background: #eff5ff;
+  border-color: #bfdbfe;
   color: #1d4ed8;
 }
 .tf-inspector-open span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 2px;
-  writing-mode: vertical-rl;
+  white-space: nowrap;
 }
 /* 全屏弹窗在宽屏下已有确定高度：画布直接填满可用工作区，不再用 100vh 估算。 */
 @media (min-width: 1441px) {

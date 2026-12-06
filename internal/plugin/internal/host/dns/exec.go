@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -15,11 +14,12 @@ import (
 	"time"
 	"unicode"
 
-	"lactssl/internal/dnsprovider"
+	dnsprovider "lactssl/internal/acme/client"
 	hostcommon "lactssl/internal/plugin/internal/host/common"
 	pluginproto "lactssl/internal/plugin/internal/proto"
 	"lactssl/internal/plugin/internal/runtime/discovery"
 	pluginexec "lactssl/internal/plugin/internal/runtime/exec"
+	contract "lactssl/pluginsdk/contract"
 )
 
 const (
@@ -135,10 +135,12 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 					timeout:        cfg.Timeout,
 					maxOutputKB:    cfg.MaxOutputKB,
 					sandboxProfile: cfg.SandboxProfile,
+					permissions:    hostcommon.PermissionStrings(item.Manifest.Permissions),
+					contractV2:     contract.IsV2(item.Manifest.Schema),
 				},
 			}
 			if err := RegisterExternal(plugin); err != nil {
-				result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", filepath.Base(item.Path), err))
+				result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", item.Name, err))
 				continue
 			}
 			result.Providers++
@@ -239,6 +241,11 @@ func inspectScript(path string, cfg DiscoverConfig) (Manifest, error) {
 	if err := json.Unmarshal([]byte(stdout), &manifest); err != nil {
 		return Manifest{}, fmt.Errorf("解析 Lua manifest 失败: %v", err)
 	}
+	if contract.IsV2(manifest.Schema) {
+		if err := manifest.NormalizeV2(); err != nil {
+			return Manifest{}, fmt.Errorf("校验 Lua manifest 失败: %w", err)
+		}
+	}
 	return manifest, nil
 }
 
@@ -254,7 +261,12 @@ func InspectScript(path string, cfg DiscoverConfig) (Manifest, string, error) {
 }
 
 func validateManifest(manifest Manifest) error {
-	if manifest.Protocol != protocolVersion {
+	if contract.IsV2(manifest.Schema) {
+		// v2 清单以契约为准：类别、能力接口、权限和元数据由 contract 校验。
+		if err := manifest.ToContract().ValidateForKind(contract.KindDNS); err != nil {
+			return err
+		}
+	} else if manifest.Protocol != protocolVersion {
 		return fmt.Errorf("不支持的插件协议 %q，需要 %q", manifest.Protocol, protocolVersion)
 	}
 	if len(manifest.Providers) == 0 {
@@ -355,6 +367,10 @@ type scriptSettings struct {
 	timeout        time.Duration
 	maxOutputKB    int
 	sandboxProfile string
+	// permissions 是 v2 清单声明的权限，运行时按此注册宿主能力。
+	permissions []string
+	// contractV2 表示脚本使用 v2 能力契约，需要向运行时传递契约与权限。
+	contractV2 bool
 }
 
 type luaPlugin struct {
@@ -481,6 +497,12 @@ func (p *luaPlugin) Verify(ctx context.Context, cfg map[string]string, domain, m
 			"LACTSSL_LITE_DNS_PLUGIN_FEATURES=" + pluginproto.FeatureVerify + "," + pluginproto.FeatureVerifyWrite,
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 		},
+	}
+	if p.settings.contractV2 {
+		options.Env = append(options.Env,
+			"LACTSSL_LITE_PLUGIN_CONTRACT="+contract.Schema,
+			"LACTSSL_LITE_PLUGIN_PERMISSIONS="+strings.Join(p.settings.permissions, ","),
+		)
 	}
 	var stdout, stderr string
 	stdout, stderr, err = hostcommon.RunLua(runCtx, p.script, "verify", body, options)
@@ -649,6 +671,8 @@ func (p *luaProvider) run(action string, request scriptRequest) error {
 		MemoryLimitMB:  p.settings.memoryLimitMB,
 		MaxOutputKB:    p.settings.maxOutputKB,
 		SandboxProfile: p.settings.sandboxProfile,
+		ContractV2:     p.settings.contractV2,
+		Permissions:    p.settings.permissions,
 	})
 	if err != nil {
 		message := pluginexec.Redact(stderr, p.cfg)
@@ -665,16 +689,23 @@ func (p *luaProvider) run(action string, request scriptRequest) error {
 // runScript 使用主程序的 Lua runner 执行脚本 action，并施加超时、输出上限与 RSS 内存上限。
 func runScript(path, action string, stdin []byte, timeout time.Duration, cfg DiscoverConfig) ([]byte, string, error) {
 	cfg = cfg.normalized()
+	env := []string{
+		"LACTSSL_LITE_PLUGIN_PROTOCOL=" + protocolVersion,
+		"LACTSSL_LITE_DNS_PLUGIN_FEATURES=" + pluginproto.FeatureVerify + "," + pluginproto.FeatureVerifyWrite + "," + pluginproto.FeatureRecordWrite,
+		"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
+	}
+	if cfg.ContractV2 {
+		env = append(env,
+			"LACTSSL_LITE_PLUGIN_CONTRACT="+contract.Schema,
+			"LACTSSL_LITE_PLUGIN_PERMISSIONS="+strings.Join(cfg.Permissions, ","),
+		)
+	}
 	stdout, stderr, err := hostcommon.RunLua(context.Background(), path, action, stdin, pluginexec.Options{
 		Timeout:       timeout,
 		MemoryLimitMB: cfg.MemoryLimitMB,
 		MaxOutputKB:   cfg.MaxOutputKB,
 		Sandbox:       pluginexec.SandboxOptions{Profile: cfg.SandboxProfile},
-		Env: []string{
-			"LACTSSL_LITE_PLUGIN_PROTOCOL=" + protocolVersion,
-			"LACTSSL_LITE_DNS_PLUGIN_FEATURES=" + pluginproto.FeatureVerify + "," + pluginproto.FeatureVerifyWrite + "," + pluginproto.FeatureRecordWrite,
-			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
-		},
+		Env:           env,
 	})
 	if errors.Is(err, pluginexec.ErrTimeout) {
 		err = fmt.Errorf("Lua 插件执行超时（%s）", timeout)

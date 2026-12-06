@@ -119,7 +119,8 @@ func (s *Server) updateCAConfig(c *gin.Context) {
 	ok(c, gin.H{"message": i18n.T(current, "api.ok.eab_saved", nil)})
 }
 
-// registerCAConfig 立即使用已保存的 EAB 凭据注册 ACME 账户。
+// registerCAConfig 立即注册（或复用）ACME 账户。需要 EAB 的 CA 会使用
+// 已保存的 EAB 凭据；不需要 EAB 的公共 CA（如 Let's Encrypt）直接注册。
 // 与保存凭据分离：凭据始终落库，注册失败只影响注册状态，不会丢失用户输入。
 func (s *Server) registerCAConfig(c *gin.Context) {
 	ca, found := service.CAInfo(c.Param("value"))
@@ -129,15 +130,13 @@ func (s *Server) registerCAConfig(c *gin.Context) {
 	}
 	current := locale(c)
 	ca = ca.Localized(current)
-	if !ca.EAB {
-		failKey(c, http.StatusBadRequest, "api.error.ca_no_eab", "ca", ca.Label)
-		return
-	}
-	kid, _ := s.Store.GetSetting(service.CAEABKidSettingKey(ca.Value))
-	hmac, _ := s.Store.GetSecret(service.CAEABHMACSettingKey(ca.Value))
-	if strings.TrimSpace(kid) == "" || strings.TrimSpace(hmac) == "" {
-		failKey(c, http.StatusBadRequest, "service.acme.eab_required", "ca", ca.Label)
-		return
+	if ca.EAB {
+		kid, _ := s.Store.GetSetting(service.CAEABKidSettingKey(ca.Value))
+		hmac, _ := s.Store.GetSecret(service.CAEABHMACSettingKey(ca.Value))
+		if strings.TrimSpace(kid) == "" || strings.TrimSpace(hmac) == "" {
+			failKey(c, http.StatusBadRequest, "service.acme.eab_required", "ca", ca.Label)
+			return
+		}
 	}
 	if allowed, wait := s.allow(ratelimit.ACMERegister, "acme-register:"+s.clientRateKey(c)); !allowed {
 		rateLimited(c, wait)

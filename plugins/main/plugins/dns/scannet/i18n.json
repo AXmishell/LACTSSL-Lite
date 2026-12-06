@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.scannet.label": "ScanNet"
+  },
+  "ja-JP": {
+    "meta.dns.scannet.label": "ScanNet"
+  },
+  "ru-RU": {
+    "meta.dns.scannet.label": "ScanNet"
+  },
+  "zh-CN": {
+    "meta.dns.scannet.label": "ScanNet"
+  },
+  "zh-TW": {
+    "meta.dns.scannet.label": "ScanNet"
+  }
+}

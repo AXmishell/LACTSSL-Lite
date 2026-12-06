@@ -1,0 +1,25 @@
+{
+  "value": "ngenix",
+  "label_key": "meta.dns.ngenix.label",
+  "fields": [
+    {
+      "key": "ngenix_username",
+      "label": "Username",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "ngenix_token",
+      "label": "API token",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "ngenix_customer_id",
+      "label": "Customer ID",
+      "type": "text",
+      "required": true
+    }
+  ]
+}

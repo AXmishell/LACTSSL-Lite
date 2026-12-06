@@ -1,0 +1,150 @@
+{
+  "deploy_fields": [
+    {
+      "key": "domain_type",
+      "label_key": "meta.field.qiniu_domain_type.label",
+      "type": "select",
+      "help_key": "meta.field.qiniu_domain_type.help",
+      "default": "cdn",
+      "options": [
+        {
+          "label_key": "meta.field.qiniu_domain_type.option.cdn",
+          "value": "cdn"
+        },
+        {
+          "label_key": "meta.field.qiniu_domain_type.option.kodo",
+          "value": "kodo"
+        }
+      ]
+    },
+    {
+      "key": "domains",
+      "label_key": "meta.field.qiniu_domains.label",
+      "type": "text",
+      "multiple": true,
+      "options_source": "qiniu_domains",
+      "help_key": "meta.field.qiniu_domains.help"
+    },
+    {
+      "key": "cert_name",
+      "label_key": "meta.field.cert_name.label",
+      "type": "text",
+      "help_key": "meta.field.cert_name.help"
+    }
+  ],
+  "desc_key": "meta.deploy.qiniu.desc",
+  "fields": [
+    {
+      "key": "access_key",
+      "label_key": "meta.field.access_key.label",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "secret_key",
+      "label_key": "meta.field.secret_key.label",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "label_key": "meta.deploy.qiniu.label",
+  "legacy": [
+    {
+      "deploy_fields": [
+        {
+          "help_key": "meta.field.domains.help",
+          "key": "domains",
+          "label_key": "meta.field.domains.label",
+          "multiple": true,
+          "options_source": "qiniu_domains",
+          "type": "text"
+        },
+        {
+          "help_key": "meta.field.cert_name.help",
+          "key": "cert_name",
+          "label_key": "meta.field.cert_name.label",
+          "type": "text"
+        }
+      ],
+      "deprecated": true,
+      "desc_key": "meta.deploy.qiniu_cdn.desc",
+      "fields": [
+        {
+          "key": "access_key",
+          "label_key": "meta.field.access_key.label",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "secret_key",
+          "label_key": "meta.field.secret_key.label",
+          "required": true,
+          "type": "password"
+        }
+      ],
+      "label_key": "meta.deploy.qiniu_cdn.label",
+      "object_rules": [
+        {
+          "fallback": true,
+          "field": "domains",
+          "kind": "domain",
+          "multiple": true
+        }
+      ],
+      "value": "qiniu_cdn"
+    },
+    {
+      "deploy_fields": [
+        {
+          "help_key": "meta.field.kodo_domains.help",
+          "key": "domains",
+          "label_key": "meta.field.kodo_domains.label",
+          "multiple": true,
+          "options_source": "qiniu_domains",
+          "type": "text"
+        },
+        {
+          "help_key": "meta.field.cert_name.help",
+          "key": "cert_name",
+          "label_key": "meta.field.cert_name.label",
+          "type": "text"
+        }
+      ],
+      "deprecated": true,
+      "desc_key": "meta.deploy.qiniu_kodo.desc",
+      "fields": [
+        {
+          "key": "access_key",
+          "label_key": "meta.field.access_key.label",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "secret_key",
+          "label_key": "meta.field.secret_key.label",
+          "required": true,
+          "type": "password"
+        }
+      ],
+      "label_key": "meta.deploy.qiniu_kodo.label",
+      "object_rules": [
+        {
+          "fallback": true,
+          "field": "domains",
+          "kind": "domain",
+          "multiple": true
+        }
+      ],
+      "value": "qiniu_kodo"
+    }
+  ],
+  "object_rules": [
+    {
+      "field": "domains",
+      "multiple": true,
+      "fallback": true,
+      "kind": "domain"
+    }
+  ],
+  "value": "qiniu"
+}

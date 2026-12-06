@@ -254,6 +254,165 @@
         </div>
       </el-tab-pane>
 
+      <!-- 面板 HTTPS -->
+      <el-tab-pane :label="t('settings.tabPanelTLS')" name="panel-tls">
+        <div class="k-card settings-card">
+          <div class="settings-scroll">
+            <div class="card-head">
+              <div>
+                <h3>{{ t('settings.panelTLSTitle') }}</h3>
+                <div class="sub">{{ t('settings.panelTLSSub') }}</div>
+              </div>
+              <span class="tag-soft" :class="panelTLS?.active || panelTLS?.config_file_tls ? 'tag-green' : 'tag-gray'">
+                {{ panelTLS?.active || panelTLS?.config_file_tls ? t('settings.panelTLSActive') : t('settings.panelTLSInactive') }}
+              </span>
+            </div>
+
+            <el-alert
+              v-if="panelTLS?.config_file_tls"
+              :title="t('settings.panelTLSConfigFileTitle')"
+              :description="t('settings.panelTLSConfigFileDesc')"
+              type="info"
+              :closable="false"
+              show-icon
+            />
+            <el-alert
+              v-else-if="panelTLSError"
+              :title="panelTLSError"
+              type="error"
+              :closable="false"
+              show-icon
+            />
+
+            <template v-else>
+              <el-skeleton v-if="!panelTLS" :rows="6" animated />
+              <template v-else>
+              <el-alert
+                v-if="panelTLSInsecure"
+                :title="t('settings.panelTLSInsecureTitle')"
+                :description="t('settings.panelTLSInsecureDesc')"
+                type="warning"
+                :closable="false"
+                show-icon
+                style="margin-bottom: 14px"
+              />
+              <div class="setting-row">
+                <div>
+                  <div class="setting-name">{{ t('settings.panelTLSEnabled') }}</div>
+                  <div class="muted" style="margin-top: 4px">{{ t('settings.panelTLSEnabledHint') }}</div>
+                </div>
+                <el-switch
+                  v-model="panelTLSForm.enabled"
+                  :loading="panelTLSSaving"
+                  @change="onPanelTLSEnabledChange"
+                />
+              </div>
+
+              <div class="settings-section">
+                <div class="section-head">
+                  <h3>{{ t('settings.panelTLSCertTitle') }}</h3>
+                  <div class="sub">{{ t('settings.panelTLSCertSub') }}</div>
+                </div>
+                <div v-if="panelTLS?.certificate" class="crypto-meta">
+                  <span class="muted break-all">{{ t('settings.panelTLSSubject') }}: {{ panelTLS.certificate.subject }}</span>
+                  <span class="muted break-all">{{ t('settings.panelTLSIssuer') }}: {{ panelTLS.certificate.issuer }}</span>
+                  <span class="muted">{{ t('settings.panelTLSNotAfter') }}: {{ formatDate(panelTLS.certificate.not_after) }}</span>
+                  <span class="muted mono">{{ t('settings.panelTLSSerial') }}: {{ panelTLS.certificate.serial }}</span>
+                </div>
+                <div v-else class="muted">{{ t('settings.panelTLSNoCert') }}</div>
+
+                <el-form label-position="top" style="margin-top: 14px">
+                  <el-form-item :label="t('settings.panelTLSCertPEM')">
+                    <el-input
+                      v-model="panelTLSForm.cert_pem"
+                      type="textarea"
+                      :rows="6"
+                      :placeholder="t('settings.panelTLSCertPEMPlaceholder')"
+                    />
+                  </el-form-item>
+                  <el-form-item :label="t('settings.panelTLSKeyPEM')">
+                    <el-input
+                      v-model="panelTLSForm.key_pem"
+                      type="textarea"
+                      :rows="6"
+                      :placeholder="t('settings.panelTLSKeyPEMPlaceholder')"
+                    />
+                  </el-form-item>
+                  <el-button type="primary" :loading="panelTLSSaving" @click="savePanelTLSManual">
+                    {{ t('settings.panelTLSSaveManual') }}
+                  </el-button>
+                </el-form>
+              </div>
+
+              <div class="settings-section">
+                <div class="section-head">
+                  <h3>{{ t('settings.panelTLSACMETitle') }}</h3>
+                  <div class="sub">{{ t('settings.panelTLSACMESub') }}</div>
+                </div>
+                <el-form label-position="top">
+                  <el-form-item :label="t('settings.panelTLSDomains')">
+                    <el-input v-model="panelTLSForm.domains" :placeholder="t('settings.panelTLSDomainsPlaceholder')" />
+                    <div class="form-help">{{ t('settings.panelTLSDomainsHelp') }}</div>
+                  </el-form-item>
+                  <div class="grid grid-2">
+                    <el-form-item :label="t('settings.panelTLSCA')">
+                      <el-select v-model="panelTLSForm.ca" style="width: 100%">
+                        <el-option v-for="ca in panelTLSCAs" :key="ca.value" :label="ca.label" :value="ca.value" />
+                      </el-select>
+                    </el-form-item>
+                    <el-form-item :label="t('settings.panelTLSKeyType')">
+                      <el-select v-model="panelTLSForm.key_type" style="width: 100%">
+                        <el-option v-for="item in panelTLSKeyTypes" :key="item.value" :label="item.label" :value="item.value" />
+                      </el-select>
+                    </el-form-item>
+                  </div>
+                  <div class="grid grid-2">
+                    <el-form-item :label="t('settings.panelTLSDNSAccount')">
+                      <el-select
+                        v-model="panelTLSForm.dns_account_id"
+                        clearable
+                        style="width: 100%"
+                        :placeholder="t('settings.panelTLSDNSAccountPlaceholder')"
+                      >
+                        <el-option
+                          v-for="account in panelTLSDNSAccounts"
+                          :key="account.id"
+                          :label="`${account.name} · ${account.provider}`"
+                          :value="account.id"
+                        />
+                      </el-select>
+                      <div class="form-help">{{ t('settings.panelTLSDNSAccountHelp') }}</div>
+                    </el-form-item>
+                    <el-form-item :label="t('settings.panelTLSChallenge')">
+                      <el-input model-value="DNS-01" disabled />
+                    </el-form-item>
+                  </div>
+                  <div class="grid grid-2">
+                    <el-form-item :label="t('settings.panelTLSAutoRenew')">
+                      <el-switch v-model="panelTLSForm.auto_renew" />
+                    </el-form-item>
+                    <el-form-item :label="t('settings.panelTLSRenewDays')">
+                      <el-input-number
+                        v-model="panelTLSForm.renew_days"
+                        :min="1"
+                        :max="60"
+                        :disabled="!panelTLSForm.auto_renew"
+                        style="width: 100%"
+                      />
+                    </el-form-item>
+                  </div>
+                  <el-button type="primary" :loading="panelTLSIssuing" :disabled="!panelTLSCAs.length" @click="issuePanelTLS">
+                    {{ t('settings.panelTLSIssue') }}
+                  </el-button>
+                  <div class="form-help">{{ t('settings.panelTLSIssueHint') }}</div>
+                </el-form>
+              </div>
+              </template>
+            </template>
+          </div>
+        </div>
+      </el-tab-pane>
+
       <!-- 备份与恢复 -->
       <el-tab-pane :label="t('settings.tabBackup')" name="backup">
         <div class="k-card settings-card backup-card">
@@ -941,8 +1100,10 @@ import { formatDate, apiErrorMessage } from '../utils'
 import type {
   AuthResult,
   BackupInfo,
+  DNSAccount,
   MessageResult,
   Meta,
+  PanelTLSStatus,
   PasskeyInfo,
   SecurityEventView,
   Settings as AppSettings,
@@ -1138,6 +1299,27 @@ const entryForm = reactive({ entry: '' })
 const entryReauth = reactive({ password: '', totp: '' })
 const entryReauthVisible = ref(false)
 
+const panelTLS = ref<PanelTLSStatus | null>(null)
+const panelTLSSaving = ref(false)
+const panelTLSIssuing = ref(false)
+const panelTLSError = ref('')
+const panelTLSDNSAccounts = ref<DNSAccount[]>([])
+const panelTLSForm = reactive({
+  enabled: false,
+  cert_pem: '',
+  key_pem: '',
+  domains: '',
+  ca: 'letsencrypt',
+  key_type: 'ecdsa',
+  dns_account_id: 0,
+  auto_renew: true,
+  renew_days: 30
+})
+
+const panelTLSCAs = computed(() => (meta.value?.cas || []).filter((item) => item.value !== 'zotrus'))
+const panelTLSKeyTypes = computed(() => (meta.value?.key_types || []).filter((item) => item.value !== 'sm2'))
+const panelTLSInsecure = computed(() => window.location.protocol !== 'https:')
+
 const emailVisible = ref(false)
 const emailForm = reactive({ email: '', password: '', totp: '' })
 const passwordVisible = ref(false)
@@ -1261,6 +1443,129 @@ function applySettings(data: AppSettings): void {
     last_error: policy?.last_error || '',
     last_delivered_at: policy?.last_delivered_at || null
   })
+}
+
+function applyPanelTLS(data: PanelTLSStatus): void {
+  panelTLS.value = data
+  panelTLSError.value = ''
+  panelTLSForm.enabled = data.enabled
+  panelTLSForm.cert_pem = ''
+  panelTLSForm.key_pem = ''
+  panelTLSForm.domains = Array.isArray(data.acme?.domains) ? data.acme.domains.join(', ') : ''
+  panelTLSForm.ca = data.acme?.ca || 'letsencrypt'
+  panelTLSForm.key_type = data.acme?.key_type || 'ecdsa'
+  panelTLSForm.dns_account_id = data.acme?.dns_account_id || 0
+  panelTLSForm.auto_renew = data.acme?.auto_renew !== false
+  panelTLSForm.renew_days = data.acme?.renew_days || 30
+}
+
+async function loadPanelTLS(): Promise<void> {
+  try {
+    applyPanelTLS(await api.get<PanelTLSStatus>('/panel-tls'))
+    panelTLSError.value = ''
+  } catch (error: unknown) {
+    panelTLSError.value = apiErrorMessage(error)
+  }
+}
+
+async function loadPanelTLSDNSAccounts(): Promise<void> {
+  try {
+    panelTLSDNSAccounts.value = await api.get<DNSAccount[]>('/dns-accounts')
+  } catch {
+    // 数据库锁定时凭据接口不可用；面板 TLS 仍可手动填写证书。
+    panelTLSDNSAccounts.value = []
+  }
+}
+
+// panelTLSTargetURL 优先使用证书覆盖的域名，避免用户通过 IP 访问时跳到
+// 只包含公网域名的证书上。端口沿用当前管理页面端口。
+function panelTLSTargetURL(enable: boolean): string {
+  const protocol = enable ? 'https:' : 'http:'
+  const names = panelTLS.value?.certificate?.dns_names || []
+  const candidate = names.find((name) => name && !name.startsWith('*.')) || window.location.hostname
+  const currentPort = window.location.port || (window.location.protocol === 'https:' ? '443' : '80')
+  const defaultPort = enable ? '443' : '80'
+  const port = currentPort === defaultPort ? '' : `:${currentPort}`
+  return `${protocol}//${candidate}${port}${window.location.pathname}${window.location.search}`
+}
+
+function notifyPanelTLSRestart(enable: boolean): void {
+  const target = panelTLSTargetURL(enable)
+  ElMessage.warning(t(enable ? 'settings.panelTLSRestarting' : 'settings.panelTLSDisableRestarting', { url: target }))
+  window.setTimeout(() => {
+    window.location.replace(target)
+  }, 2500)
+}
+
+async function onPanelTLSEnabledChange(value: boolean | string | number): Promise<void> {
+  const enable = Boolean(value)
+  panelTLSSaving.value = true
+  try {
+    const data = await api.put<PanelTLSStatus>('/panel-tls/enabled', { enabled: enable })
+    applyPanelTLS(data)
+    if (data.restarting) {
+      notifyPanelTLSRestart(enable)
+    } else {
+      ElMessage.success(enable ? t('settings.panelTLSEnabledMsg') : t('settings.panelTLSDisabledMsg'))
+    }
+  } catch (error: unknown) {
+    panelTLSForm.enabled = !enable
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    panelTLSSaving.value = false
+  }
+}
+
+async function savePanelTLSManual(): Promise<void> {
+  if (!panelTLSForm.cert_pem.trim() || !panelTLSForm.key_pem.trim()) {
+    ElMessage.warning(t('settings.panelTLSManualRequired'))
+    return
+  }
+  panelTLSSaving.value = true
+  try {
+    const data = await api.put<PanelTLSStatus>('/panel-tls/manual', {
+      enabled: panelTLSForm.enabled,
+      cert_pem: panelTLSForm.cert_pem,
+      key_pem: panelTLSForm.key_pem
+    })
+    applyPanelTLS(data)
+    ElMessage.success(t('settings.panelTLSSaved'))
+    if (data.restarting) notifyPanelTLSRestart(panelTLSForm.enabled)
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    panelTLSSaving.value = false
+  }
+}
+
+async function issuePanelTLS(): Promise<void> {
+  const domains = panelTLSForm.domains
+    .split(/[\s,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+  if (!domains.length) {
+    ElMessage.warning(t('settings.panelTLSDomainRequired'))
+    return
+  }
+  panelTLSIssuing.value = true
+  try {
+    const data = await api.postSlow<PanelTLSStatus>('/panel-tls/acme/issue', {
+      domains,
+      ca: panelTLSForm.ca,
+      key_type: panelTLSForm.key_type,
+      dns_account_id: Number(panelTLSForm.dns_account_id) || 0,
+      auto_renew: panelTLSForm.auto_renew,
+      renew_days: panelTLSForm.renew_days,
+      enabled: true
+    })
+    applyPanelTLS(data)
+    ElMessage.success(t('settings.panelTLSIssued'))
+    if (data.restarting) notifyPanelTLSRestart(true)
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    panelTLSIssuing.value = false
+  }
 }
 
 async function saveSecurity(): Promise<void> {
@@ -1441,7 +1746,15 @@ async function reload(): Promise<void> {
     const [metaData, settingData] = await Promise.all([loadMeta(true), loadSettings(true), loadUser(true)])
     meta.value = metaData
     applySettings(settingData)
-    await Promise.all([loadStatus(), loadBackupInfo(), loadPasskeys(), loadTrustedCAs(), loadCryptoInfo()])
+    await Promise.all([
+      loadStatus(),
+      loadBackupInfo(),
+      loadPasskeys(),
+      loadTrustedCAs(),
+      loadCryptoInfo(),
+      loadPanelTLS(),
+      loadPanelTLSDNSAccounts()
+    ])
   } catch (error: unknown) {
     ElMessage.error(apiErrorMessage(error))
   }

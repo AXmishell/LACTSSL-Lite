@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.nordname.label": "NordName"
+  },
+  "ja-JP": {
+    "meta.dns.nordname.label": "NordName"
+  },
+  "ru-RU": {
+    "meta.dns.nordname.label": "NordName"
+  },
+  "zh-CN": {
+    "meta.dns.nordname.label": "NordName"
+  },
+  "zh-TW": {
+    "meta.dns.nordname.label": "NordName"
+  }
+}

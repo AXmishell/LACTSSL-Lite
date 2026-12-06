@@ -53,6 +53,9 @@ func (r *runtime) doMultipart(L *glua.LState, table *glua.LTable) (glua.LValue, 
 	if endpoint == "" {
 		return glua.LNil, fmt.Errorf("http.multipart 缺少 url")
 	}
+	if err := r.checkURLPermission(endpoint); err != nil {
+		return glua.LNil, err
+	}
 	if err := outbound.ValidateServiceURL(endpoint); err != nil {
 		return glua.LNil, err
 	}
@@ -156,6 +159,9 @@ func (r *runtime) doHTTP(L *glua.LState, table *glua.LTable) (glua.LValue, error
 	endpoint := cfgString(L, table, "url", "")
 	if endpoint == "" {
 		return glua.LNil, fmt.Errorf("http.request 缺少 url")
+	}
+	if err := r.checkURLPermission(endpoint); err != nil {
+		return glua.LNil, err
 	}
 	if err := outbound.ValidateServiceURL(endpoint); err != nil {
 		return glua.LNil, err
@@ -320,6 +326,31 @@ func tableStringMap(L *glua.LState, value glua.LValue) map[string]string {
 }
 
 // publicOnly 判断 URL 是否只解析到公网地址。
+// checkURLPermission 在 v2 契约模式下按 URL 协议校验网络权限。
+// 旧脚本没有权限声明，保持原有行为。
+func (r *runtime) checkURLPermission(endpoint string) error {
+	if !r.config.ContractMode() {
+		return nil
+	}
+	parsed, err := url.Parse(strings.TrimSpace(endpoint))
+	if err != nil {
+		return fmt.Errorf("解析 URL 失败: %w", err)
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "http":
+		if !r.config.HasPermission("network:http") {
+			return fmt.Errorf("脚本未声明 network:http 权限: %s", outbound.RedactURL(endpoint))
+		}
+	case "https":
+		if !r.config.HasPermission("network:https") {
+			return fmt.Errorf("脚本未声明 network:https 权限: %s", outbound.RedactURL(endpoint))
+		}
+	default:
+		return fmt.Errorf("不支持的 URL 协议: %q", parsed.Scheme)
+	}
+	return nil
+}
+
 func publicOnly(endpoint string) (bool, error) {
 	parsed, err := url.Parse(endpoint)
 	if err != nil {

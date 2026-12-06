@@ -82,6 +82,42 @@ func (s *Store) GetZotrusOrderByTask(taskID int64) (*model.ZotrusOrder, error) {
 	return order, nil
 }
 
+// ListZotrusOrdersByTask 返回任务下的全部零信订单，按新到旧排序。
+// 目标流程 Beta 的每个证书组可能各有一条订单，因此不能只取最近一条。
+func (s *Store) ListZotrusOrdersByTask(taskID int64) ([]*model.ZotrusOrder, error) {
+	if taskID <= 0 {
+		return nil, nil
+	}
+	rows, err := s.DB.Query(`SELECT id,task_id,domains,key_type,order_url,account_uri,finalize_url,certificate_url,key_pem,csr_der,challenges,status,error,created_at,updated_at
+		FROM zotrus_orders WHERE task_id=? ORDER BY id DESC`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]*model.ZotrusOrder, 0)
+	for rows.Next() {
+		order, scanErr := s.scanZotrusOrder(rows)
+		if scanErr != nil {
+			_ = rows.Close()
+			return nil, scanErr
+		}
+		list = append(list, order)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	// 在结果集关闭后再挂载 SM2 材料，避免占满仅有的数据库连接。
+	for _, order := range list {
+		if err := s.attachZotrusSM2Order(order); err != nil {
+			return nil, err
+		}
+	}
+	return list, nil
+}
+
 // GetZotrusOrderByID 按主键返回零信订单。
 func (s *Store) GetZotrusOrderByID(id int64) (*model.ZotrusOrder, error) {
 	row := s.DB.QueryRow(`SELECT id,task_id,domains,key_type,order_url,account_uri,finalize_url,certificate_url,key_pem,csr_der,challenges,status,error,created_at,updated_at
@@ -103,11 +139,12 @@ func (s *Store) DueZotrusRetries(now time.Time, limit int) ([]model.ZotrusRetry,
 	if limit <= 0 {
 		limit = 10
 	}
-	rows, err := s.DB.Query(`SELECT o.task_id,o.id FROM zotrus_orders o
+	rows, err := s.DB.Query(`SELECT o.task_id,MAX(o.id) FROM zotrus_orders o
 		JOIN tasks t ON t.id=o.task_id
 		WHERE o.status IN (?,?) AND t.status='waiting_dns'
 			AND o.updated_at<=? AND o.created_at>=?
-		ORDER BY o.updated_at LIMIT ?`,
+		GROUP BY o.task_id
+		ORDER BY MIN(o.updated_at) LIMIT ?`,
 		model.ZotrusOrderPending, model.ZotrusOrderVerifying, now, now.Add(-zotrusRetryMaxAge), limit)
 	if err != nil {
 		return nil, err
@@ -172,6 +209,17 @@ func (s *Store) TouchZotrusOrder(id int64) error {
 		return nil
 	}
 	_, err := s.DB.Exec(`UPDATE zotrus_orders SET updated_at=? WHERE id=?`, nowUTC(), id)
+	return err
+}
+
+// TouchZotrusOrdersByTask 刷新任务下所有待验证订单的 updated_at。
+// 目标流程 Beta 可能同时有多个证书组订单，重试时应整体进入冷却。
+func (s *Store) TouchZotrusOrdersByTask(taskID int64) error {
+	if taskID <= 0 {
+		return nil
+	}
+	_, err := s.DB.Exec(`UPDATE zotrus_orders SET updated_at=? WHERE task_id=? AND status IN (?,?)`,
+		nowUTC(), taskID, model.ZotrusOrderPending, model.ZotrusOrderVerifying)
 	return err
 }
 

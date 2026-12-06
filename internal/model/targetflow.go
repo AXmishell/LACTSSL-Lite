@@ -142,6 +142,8 @@ type TargetSite struct {
 	Warnings        []string `json:"warnings,omitempty"`
 	SiteField       string   `json:"site_field,omitempty"`
 	MultipleValues  bool     `json:"multiple_values,omitempty"`
+	// Kind 是部署对象类型（site/domain/bucket/panel），用于文案与判断。
+	Kind string `json:"kind,omitempty"`
 	// Webroot 是站点根目录，HTTP-01 校验文件会写入其 .well-known/acme-challenge。
 	Webroot string `json:"webroot,omitempty"`
 }

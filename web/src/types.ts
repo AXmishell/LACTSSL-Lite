@@ -60,12 +60,23 @@ export interface FieldDef {
   multiple?: boolean
 }
 
+// DeployObjectRule 声明部署对象字段语义，与后端 object_rules 保持一致。
+export interface DeployObjectRule {
+  field?: string
+  multiple?: boolean
+  fallback?: boolean
+  singleton?: boolean
+  kind?: 'site' | 'domain' | 'bucket' | 'panel' | string
+  show_if?: FieldCondition
+}
+
 export interface ProviderDef {
   value: string
   label: string
   desc?: string
   fields: FieldDef[]
   deploy_fields?: FieldDef[]
+  object_rules?: DeployObjectRule[]
   capabilities?: string[]
   available?: boolean
   source?: 'builtin' | 'exec' | string
@@ -315,6 +326,38 @@ export interface TrustedCA {
   not_before: string
   not_after: string
   created_at: string
+}
+
+export interface PanelTLSCertificateInfo {
+  subject: string
+  issuer: string
+  dns_names: string[]
+  not_before: string
+  not_after: string
+  serial: string
+  signature_algorithm: string
+  public_key_algorithm: string
+}
+
+export interface PanelTLSACMEConfig {
+  domains: string[]
+  ca: string
+  key_type: string
+  challenge: string
+  dns_account_id: number
+  auto_renew: boolean
+  renew_days: number
+}
+
+export interface PanelTLSStatus {
+  enabled: boolean
+  active: boolean
+  source: 'manual' | 'acme' | ''
+  certificate?: PanelTLSCertificateInfo | null
+  acme: PanelTLSACMEConfig
+  updated_at?: string | null
+  config_file_tls: boolean
+  restarting?: boolean
 }
 
 export interface DNSAccount {
@@ -641,6 +684,8 @@ export interface TargetSite {
   warnings?: string[]
   site_field?: string
   multiple_values?: boolean
+  // 部署对象类型（site/domain/bucket/panel），用于文案与判断。
+  kind?: string
 }
 
 export interface CertGroup {
@@ -877,6 +922,35 @@ export interface Monitor {
   created_at: string
 }
 
+// 监控详情返回的 TLS 连接快照；字段来自最近一次成功检测。
+export interface MonitorConnectionInfo {
+  tls_version: string
+  cipher_suite: string
+  alpn: string
+  remote_addr: string
+  server_name: string
+  snapshot_at: string
+}
+
+// 监控详情中的信任校验结果，分别记录证书链与主机名是否通过。
+export interface MonitorTrustInfo {
+  chain_checked: boolean
+  chain_ok: boolean
+  chain_error: string
+  hostname_ok: boolean
+  hostname_error: string
+}
+
+// MonitorDetail 是监控项详情接口的完整响应；certificate 可能为空表示尚未成功采集。
+export interface MonitorDetail {
+  monitor: Monitor
+  certificate: CertificateAnalysis | null
+  connection: MonitorConnectionInfo
+  trust: MonitorTrustInfo
+  stale: boolean
+  fullchain_pem: string
+}
+
 export interface LogEntry {
   id: number
   source: string
@@ -957,6 +1031,30 @@ export interface BackupInfo {
   config_included: boolean
   pending_restore: boolean
   last_backup_at: string | null
+}
+
+export interface DatabaseStats {
+  file_size: number
+  wal_size: number
+  shm_size: number
+  page_size: number
+  page_count: number
+  freelist_count: number
+  live_bytes: number
+  free_bytes: number
+  auto_vacuum: number
+  journal_mode: string
+  backup_limit_bytes: number
+}
+
+export interface DatabaseVacuumResult {
+  before_bytes: number
+  after_bytes: number
+  freed_bytes: number
+  wal_size: number
+  shm_size: number
+  duration_ms: number
+  stats?: DatabaseStats
 }
 
 export interface TOTPSetup {

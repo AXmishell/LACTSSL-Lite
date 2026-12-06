@@ -1,0 +1,13 @@
+{
+  "value": "dnsmint",
+  "label_key": "meta.dns.dnsmint.label",
+  "fields": [
+    {
+      "key": "dnsmint_api_key",
+      "label": "API key with the dns01:write scope",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

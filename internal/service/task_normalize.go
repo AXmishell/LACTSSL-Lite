@@ -133,9 +133,6 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 		}
 	}
 	isZotrusCA := !isPrivateCA && body.CAPoolID == 0 && strings.TrimSpace(body.CA) == "zotrus"
-	if isZotrusCA && model.IsTargetFlow(body.FlowMode) {
-		return i18n.E("zotrus.beta_unsupported")
-	}
 	if isZotrusCA {
 		for _, domain := range body.Domains {
 			if strings.HasPrefix(strings.TrimSpace(domain), "*.") {
@@ -144,7 +141,8 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 		}
 	}
 	if body.FlowMode == model.FlowTargetHTTP01 {
-		// HTTP-01 只能用于公共 ACME CA；私有 CA、零信和 SM2 均不支持。
+		// HTTP-01 只能用于公共 ACME CA；私有 CA 不支持。零信
+		// HTTP-01 由独立 zotrusacme 实现处理，不参与通用 CA 调度组。
 		if isPrivateCA {
 			return i18n.E("task.error.ca_unsupported")
 		}
@@ -155,7 +153,7 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 						return i18n.E("task.error.ca_unsupported")
 					}
 					if strings.EqualFold(strings.TrimSpace(item.CAValue), "zotrus") {
-						return i18n.E("zotrus.beta_unsupported")
+						return i18n.E("service.zotrus.pool_unsupported")
 					}
 				}
 			}
@@ -191,6 +189,20 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 			return nil
 		}
 		switch {
+		case isZotrusCA && body.FlowMode == model.FlowTargetBeta:
+			// 目标流程 Beta 的域名在运行时发现，这里不能提前生成按域名路由；
+			// 但必须至少有一个显式 DNS 账户或启用的域名绑定，签发时才能自动
+			// 写入 CNAME 验证记录。
+			if body.DNSAccountID > 0 {
+				if _, err := s.store.GetDNSAccount(body.DNSAccountID); err != nil {
+					return i18n.E("service.zotrus.dns_required")
+				}
+			} else {
+				bindings, err := s.store.ListEnabledDNSZoneBindings()
+				if err != nil || len(bindings) == 0 {
+					return i18n.E("service.zotrus.dns_required")
+				}
+			}
 		case isZotrusCA:
 			// 零信不再支持手动添加记录：创建任务时必须解析出可自动写入的 DNS 路由，
 			// 包括编辑任务时保留的历史路由。任何无法解析路由的情况都提示补充
@@ -227,9 +239,7 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 	default:
 		return i18n.E("task.error.key_type_unsupported")
 	}
-	if body.FlowMode == model.FlowTargetHTTP01 && body.KeyType == "sm2" {
-		return i18n.E("task.error.key_type_unsupported")
-	}
+
 	if body.KeyType == "sm2" && (!isZotrusCA || body.CAPoolID != 0) {
 		return i18n.E("task.error.sm2_ca_required")
 	}
@@ -307,6 +317,40 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 	} else {
 		cfg.Challenge = "dns01"
 	}
+	// 零信不支持通配符证书：目标流程会在运行时按站点域名申请，
+	// 这里提前拒绝显式的通配符策略/手动域名，避免签发阶段才失败。
+	caValue := strings.TrimSpace(body.CA)
+	if caValue == "" && body.CAPoolID == 0 {
+		caValue = s.setting("acme.ca", "letsencrypt")
+	}
+	if strings.EqualFold(caValue, "zotrus") {
+		if strings.EqualFold(strings.TrimSpace(cfg.Policy.Strategy), model.StrategyWildcard) {
+			return i18n.E("zotrus.wildcard_unsupported")
+		}
+		hasWildcard := func(values []string) bool {
+			for _, value := range values {
+				if strings.HasPrefix(strings.TrimSpace(value), "*.") {
+					return true
+				}
+			}
+			return false
+		}
+		for _, domains := range cfg.Policy.ExtraDomains {
+			if hasWildcard(domains) {
+				return i18n.E("zotrus.wildcard_unsupported")
+			}
+		}
+		for _, domains := range cfg.SiteDomains {
+			if hasWildcard(domains) {
+				return i18n.E("zotrus.wildcard_unsupported")
+			}
+		}
+		for _, group := range cfg.Overrides {
+			if hasWildcard(group.Domains) {
+				return i18n.E("zotrus.wildcard_unsupported")
+			}
+		}
+	}
 	if len(cfg.Sources) == 0 {
 		return i18n.E("task.error.target_flow_source_required")
 	}
@@ -336,19 +380,22 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		}
 		merged := MergeDeployConfig(def, account.Config, source.DeployConfig)
 		deployCfg := FilterDeployConfig(def, merged)
+		// SM2 双证书允许先保存到任意部署目标：不支持的目标会在部署时自动
+		// 降级为只部署 ECC/RSA 主证书，并在日志中明确提示。
 		// 部署参数落库前剔除声明为密钥的字段，认证信息只保留在目标凭据中。
 		for _, field := range def.DeployFields {
 			if field.Secret {
 				delete(deployCfg, field.Key)
 			}
 		}
-		if DeployObjectIsSingleton(def, deployCfg) {
+		object, resolved := ResolveDeployObject(def, deployCfg)
+		if object.Singleton {
 			return i18n.E("task.error.target_flow_singleton_target", "name", account.Name)
 		}
-		fieldKey, _, _, ok := DeployObjectFieldInfo(def, deployCfg)
-		if !ok {
+		if !resolved || strings.TrimSpace(object.Field) == "" {
 			return i18n.E("task.error.target_flow_plan_unsupported", "name", account.Name)
 		}
+		fieldKey := object.Field
 		if err := validateFieldsExcept(def.DeployFields, deployCfg, map[string]bool{fieldKey: true}, current); err != nil {
 			return err
 		}

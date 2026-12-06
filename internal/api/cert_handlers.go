@@ -418,11 +418,8 @@ func (s *Server) deployCertificate(c *gin.Context) {
 		failKey(c, http.StatusNotFound, "api.error.cert_not_found")
 		return
 	}
-	// SM2 双证书需要三套证书和私钥，一期尚未扩展部署目标。
-	if cert.HasSM2 {
-		failKey(c, http.StatusBadRequest, "service.sm2.deployment_unsupported")
-		return
-	}
+	// SM2 双证书不再整体拒绝：不支持的目标会在部署时只下发 ECC/RSA 主证书，
+	// 并在部署记录与日志中明确提示。
 	// ACME Server 签发的证书没有服务端私钥，部署插件通常需要
 	// 私钥才能完成目标站点更新，这里统一拒绝，避免部分部署后才失败。
 	if !cert.KeyAvailable {
@@ -485,12 +482,17 @@ func (s *Server) deployToTarget(c *gin.Context, cert *model.Certificate, account
 		Status:          "success",
 		Message:         i18n.Encode("deploy.success_manual", nil),
 	}
-	if err := s.Manager.DeployContext(c.Request.Context(), cert, account, deployCfg); err != nil {
+	fallbackSM2, err := s.Manager.DeployContextWithSM2Fallback(c.Request.Context(), cert, account, deployCfg)
+	if err != nil {
 		result["success"] = false
 		result["message"] = i18n.ErrorText(locale(c), err)
 		record.Status = "failed"
 		record.Message = truncateText(i18n.EncodeError(err), 800)
 		s.Store.AddLogKey("deploy", cert.TaskID, "error", "log.deploy.manual_failed", map[string]any{"account": account.Name, "message": i18n.ErrorText(locale(c), err)})
+	} else if fallbackSM2 {
+		result["message"] = i18n.T(locale(c), "deploy.success_sm2_fallback", nil)
+		record.Message = i18n.Encode("deploy.success_sm2_fallback", nil)
+		s.Store.AddLogKey("deploy", cert.TaskID, "warning", "log.deploy.sm2_fallback_ecc_only_manual", map[string]any{"account": account.Name})
 	} else {
 		s.Store.AddLogKey("deploy", cert.TaskID, "success", "log.deploy.manual_success", map[string]any{"account": account.Name})
 	}

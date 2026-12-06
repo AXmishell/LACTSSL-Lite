@@ -51,6 +51,8 @@ scripts\build-windows.cmd
 
 产物位于 `dist/`：`lactssl.exe`、`lactssl.exe.sha256` 与 `lactssl_<版本>_windows_amd64.zip`。
 可通过 `-Version`、`-BuildTime`、`-Arch`、`-SkipWeb`、`-NoZip` 调整构建行为。
+版本号默认取构建时刻的**本地时间**（如 `2026.12.04-101901`）；`-BuildTime` / `BUILD_TIME`
+使用带时区偏移的 RFC3339 格式（如 `2026-12-04T10:10:44+08:00`），省略时取当前本地时间。
 
 
 
@@ -93,23 +95,37 @@ notify_plugins:
 
 修改 YAML 后需重启服务。数据库内的设置（SMTP、通知渠道等）可直接在界面修改，立即生效。
 
-插件只支持 Lua 脚本（`.lua`）：插件目录中的其他文件会被忽略，上传接口也只接受 `.lua` 文件；不再探测或执行原生可执行插件。
-
-
-
 ## 目录结构
 
 ```
-cmd/server/         入口、启动流程、数据库打开
-internal/api/       HTTP 路由、中间件、处理器
-internal/service/   业务逻辑（ACME、DNS 路由、部署、监控、通知）
-internal/store/     数据访问
-internal/db/        SQLCipher 连接与表结构
-internal/plugin/    插件运行时、沙箱
-plugins/main/       内置 Lua 插件与元数据
-plugins/sdk/        插件协议与开发 SDK
-plugins/tools/      插件构建、索引与校验工具
-web/                Vue 前端
+cmd/server/          入口、启动流程、数据库打开与恢复
+internal/acme/       ACME 客户端、内置 CA 服务端与 zotrus（SM2）客户端
+internal/api/        HTTP 路由、中间件、处理器
+internal/auth/       登录认证与 Passkey
+internal/backup/     数据备份与恢复
+internal/caref/      CA 参考数据（速率限制等）
+internal/certcrypto/ 证书密钥与加解密
+internal/config/     配置加载与初始化（含 config.yaml.example）
+internal/db/         SQLCipher 连接与表结构
+internal/i18n/       多语言资源与加载
+internal/keyring/    加密口令、密钥环与保险库
+internal/logging/    日志采集、轮转与输出
+internal/model/      数据模型
+internal/netutil/    客户端 IP 解析与 PROXY protocol
+internal/paneltls/   面板 HTTPS 证书、热加载与自动续期
+internal/plugin/     插件运行时、沙箱
+internal/ratelimit/  限流
+internal/service/    业务逻辑（ACME、DNS 路由、部署、监控、通知）
+internal/store/      数据访问
+internal/truststore/ 系统信任库读写
+internal/util/       通用工具
+internal/webui/      前端产物嵌入
+plugins/main/        内置 Lua 插件：plugins/<kind>/<id>/ 下的脚本、元数据、i18n 与图标
+plugins/sdk/         插件协议与开发 SDK
+plugins/tools/       插件构建、索引、校验与迁移工具
+scripts/             Windows 构建脚本与版本工具
+docker/              Release 镜像与入口脚本
+web/                 Vue 前端
 ```
 
 ## 许可证

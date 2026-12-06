@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.dnscale.label": "DNScale"
+  },
+  "ja-JP": {
+    "meta.dns.dnscale.label": "DNScale"
+  },
+  "ru-RU": {
+    "meta.dns.dnscale.label": "DNScale"
+  },
+  "zh-CN": {
+    "meta.dns.dnscale.label": "DNScale"
+  },
+  "zh-TW": {
+    "meta.dns.dnscale.label": "DNScale"
+  }
+}

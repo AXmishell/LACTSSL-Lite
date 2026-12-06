@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	pluginproto "lactssl/internal/plugin/internal/proto"
 	"lactssl/internal/plugin/internal/runtime/discovery"
 	pluginexec "lactssl/internal/plugin/internal/runtime/exec"
+	contract "lactssl/pluginsdk/contract"
 )
 
 const (
@@ -33,13 +35,20 @@ var (
 	localePattern = regexp.MustCompile(`^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$`)
 	tokenPattern  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	fieldTypes    = map[string]bool{"": true, "text": true, "password": true, "textarea": true, "number": true, "select": true, "switch": true}
-	maxDeployers  = 512
-	maxFields     = 64
-	maxLocales    = 32
+	// objectRuleKinds 是部署对象规则允许的对象类型。
+	objectRuleKinds = map[string]bool{"": true, "site": true, "domain": true, "bucket": true, "panel": true}
+	maxDeployers    = 512
+	maxFields       = 64
+	maxObjectRules  = 16
+	maxLocales      = 32
 	// maxOptions 是单次动态选项读取的上限，避免异常插件脚本返回超大列表。
 	maxOptions = 1000
 	// maxChallengePath 是插件返回的验证文件路径上限。
 	maxChallengePath = 512
+	// maxChallengeTokenContent 是带 tokenPath 的验证文件内容上限。这类 token
+	// 由 CA 原样写入文件（例如零信的文件验证），可能包含换行或标点，不能按
+	// ACME 的文件名规则校验。
+	maxChallengeTokenContent = 4096
 	// maxPlanWebroot 是站点根目录的返回长度上限。
 	maxPlanWebroot = 512
 	// maxChallengeSite 是站点标识的长度上限。
@@ -48,17 +57,18 @@ var (
 
 // ExternalDeployer 是由 Lua 插件脚本提供的部署目标元数据。
 type ExternalDeployer struct {
-	ID              string            `json:"id"`
-	Name            string            `json:"name,omitempty"`
-	NameI18n        map[string]string `json:"name_i18n,omitempty"`
-	Description     string            `json:"description,omitempty"`
-	DescriptionI18n map[string]string `json:"description_i18n,omitempty"`
-	Aliases         []string          `json:"aliases,omitempty"`
-	Fields          []ManifestField   `json:"fields,omitempty"`
-	DeployFields    []ManifestField   `json:"deploy_fields,omitempty"`
-	Capabilities    []string          `json:"capabilities,omitempty"`
-	Script          string            `json:"script"`
-	Version         string            `json:"version,omitempty"`
+	ID              string               `json:"id"`
+	Name            string               `json:"name,omitempty"`
+	NameI18n        map[string]string    `json:"name_i18n,omitempty"`
+	Description     string               `json:"description,omitempty"`
+	DescriptionI18n map[string]string    `json:"description_i18n,omitempty"`
+	Aliases         []string             `json:"aliases,omitempty"`
+	Fields          []ManifestField      `json:"fields,omitempty"`
+	DeployFields    []ManifestField      `json:"deploy_fields,omitempty"`
+	Capabilities    []string             `json:"capabilities,omitempty"`
+	ObjectRules     []ManifestObjectRule `json:"object_rules,omitempty"`
+	Script          string               `json:"script"`
+	Version         string               `json:"version,omitempty"`
 	// Enabled 表示该部署目标已在管理界面启用并注册到运行时。
 	Enabled bool `json:"enabled"`
 	// FileEnabled 表示该目标所属的插件脚本未被管理员停用。
@@ -135,6 +145,8 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 					timeout:        cfg.Timeout,
 					maxOutputKB:    cfg.MaxOutputKB,
 					sandboxProfile: cfg.SandboxProfile,
+					permissions:    hostcommon.PermissionStrings(item.Manifest.Permissions),
+					contractV2:     contract.IsV2(item.Manifest.Schema),
 				},
 			})
 			result.Deployers++
@@ -149,6 +161,7 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 				Fields:          deployer.Fields,
 				DeployFields:    deployer.DeployFields,
 				Capabilities:    deployer.Capabilities,
+				ObjectRules:     deployer.ObjectRules,
 				Script:          item.Path,
 				Version:         item.Manifest.Version,
 				Enabled:         true,
@@ -268,6 +281,11 @@ func inspectScript(path string, cfg DiscoverConfig) (Manifest, error) {
 	if err := json.Unmarshal([]byte(stdout), &manifest); err != nil {
 		return Manifest{}, fmt.Errorf("解析 Lua manifest 失败: %v", err)
 	}
+	if contract.IsV2(manifest.Schema) {
+		if err := manifest.NormalizeV2(); err != nil {
+			return Manifest{}, fmt.Errorf("校验 Lua manifest 失败: %w", err)
+		}
+	}
 	return manifest, nil
 }
 
@@ -283,7 +301,12 @@ func InspectScript(path string, cfg DiscoverConfig) (Manifest, string, error) {
 }
 
 func validateManifest(manifest Manifest) error {
-	if manifest.Protocol != protocolVersion {
+	if contract.IsV2(manifest.Schema) {
+		// v2 清单以契约为准：类别、能力接口、权限和元数据由 contract 校验。
+		if err := manifest.ToContract().ValidateForKind(contract.KindDeploy); err != nil {
+			return err
+		}
+	} else if manifest.Protocol != protocolVersion {
 		return fmt.Errorf("不支持的插件协议 %q，需要 %q", manifest.Protocol, protocolVersion)
 	}
 	if len(manifest.Deployers) == 0 {
@@ -335,8 +358,85 @@ func validateManifest(manifest Manifest) error {
 		if err := validateFields(deployer.ID, "部署", deployer.DeployFields, keys); err != nil {
 			return err
 		}
+		if err := validateObjectRules(deployer.ID, deployer.ObjectRules, deployer.DeployFields, keys); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// validateObjectRules 校验部署对象规则。规则决定 plan 对象值写入哪个字段，
+// 因此字段必须真实存在；合并目标可以按模式声明多条规则，但同一模式下不能
+// 出现重复声明，避免解析顺序产生歧义。
+func validateObjectRules(deployerID string, rules []ManifestObjectRule, deployFields []ManifestField, keys map[string]bool) error {
+	if len(rules) == 0 {
+		return nil
+	}
+	if len(rules) > maxObjectRules {
+		return fmt.Errorf("部署目标 %s 的部署对象规则数量超过 %d", deployerID, maxObjectRules)
+	}
+	deployKeys := make(map[string]bool, len(deployFields))
+	for _, field := range deployFields {
+		deployKeys[field.Key] = true
+	}
+	seen := make(map[string]bool, len(rules))
+	for index, rule := range rules {
+		field := strings.TrimSpace(rule.Field)
+		kind := strings.ToLower(strings.TrimSpace(rule.Kind))
+		if !objectRuleKinds[kind] {
+			return fmt.Errorf("部署目标 %s 的第 %d 条部署对象规则 kind 非法: %q", deployerID, index+1, rule.Kind)
+		}
+		if rule.Singleton {
+			if field != "" {
+				return fmt.Errorf("部署目标 %s 的第 %d 条部署对象规则不能同时声明 field 与 singleton", deployerID, index+1)
+			}
+		} else {
+			if field == "" {
+				return fmt.Errorf("部署目标 %s 的第 %d 条部署对象规则缺少 field", deployerID, index+1)
+			}
+			if !deployKeys[field] {
+				return fmt.Errorf("部署目标 %s 的部署对象规则引用了不存在的部署字段: %q", deployerID, field)
+			}
+		}
+		if rule.ShowIf != nil {
+			if !keys[rule.ShowIf.Key] {
+				return fmt.Errorf("部署目标 %s 的部署对象规则显示条件引用了不存在的字段: %q", deployerID, rule.ShowIf.Key)
+			}
+			if len(rule.ShowIf.Values) > 64 {
+				return fmt.Errorf("部署目标 %s 的部署对象规则显示条件选项过多", deployerID)
+			}
+			for _, value := range rule.ShowIf.Values {
+				if strings.TrimSpace(value) == "" || len(value) > 128 {
+					return fmt.Errorf("部署目标 %s 的部署对象规则显示条件值非法", deployerID)
+				}
+			}
+		}
+		identity := objectRuleIdentity(rule)
+		if seen[identity] {
+			return fmt.Errorf("部署目标 %s 的部署对象规则重复或冲突: %s", deployerID, identity)
+		}
+		seen[identity] = true
+	}
+	return nil
+}
+
+// objectRuleIdentity 生成规则组内的冲突标识：同一个部署字段或单例目标在同一
+// 显示条件下只允许出现一次。
+func objectRuleIdentity(rule ManifestObjectRule) string {
+	target := strings.TrimSpace(rule.Field)
+	if rule.Singleton {
+		target = "@singleton"
+	}
+	condition := ""
+	if rule.ShowIf != nil {
+		condition = strings.TrimSpace(rule.ShowIf.Key) + "=" + strings.TrimSpace(rule.ShowIf.Value)
+		if len(rule.ShowIf.Values) > 0 {
+			values := append([]string(nil), rule.ShowIf.Values...)
+			sort.Strings(values)
+			condition += "[" + strings.Join(values, ",") + "]"
+		}
+	}
+	return target + "|" + condition
 }
 
 func validateFields(deployerID, kind string, fields []ManifestField, keys map[string]bool) error {
@@ -504,6 +604,10 @@ type scriptSettings struct {
 	timeout        time.Duration
 	maxOutputKB    int
 	sandboxProfile string
+	// permissions 是 v2 清单声明的权限，运行时按此注册宿主能力。
+	permissions []string
+	// contractV2 表示脚本使用 v2 能力契约，需要向运行时传递契约与权限。
+	contractV2 bool
 }
 
 type luaDeployer struct {
@@ -527,6 +631,12 @@ func (d *luaDeployer) run(ctx context.Context, action string, stdin []byte, time
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 		},
 	}
+	if d.settings.contractV2 {
+		options.Env = append(options.Env,
+			"LACTSSL_LITE_PLUGIN_CONTRACT="+contract.Schema,
+			"LACTSSL_LITE_PLUGIN_PERMISSIONS="+strings.Join(d.settings.permissions, ","),
+		)
+	}
 	return hostcommon.RunLua(ctx, d.script, action, stdin, options)
 }
 
@@ -546,6 +656,7 @@ func (d *luaDeployer) Info() ExternalDeployer {
 		Fields:          d.deployer.Fields,
 		DeployFields:    d.deployer.DeployFields,
 		Capabilities:    d.deployer.Capabilities,
+		ObjectRules:     d.deployer.ObjectRules,
 		Script:          d.script,
 		Version:         d.version,
 		Enabled:         true,
@@ -585,6 +696,9 @@ func (d *luaDeployer) verifyDigest() error {
 func (d *luaDeployer) Deploy(ctx context.Context, req Request) error {
 	if err := d.verifyDigest(); err != nil {
 		return err
+	}
+	if req.Certificate.SM2 != nil && !hasSM2DeployCapability(d.deployer.Capabilities) {
+		return fmt.Errorf("部署插件 %s 未声明 %s 能力，不能自动部署 SM2 双证书", d.ID(), pluginproto.FeatureSM2Deploy)
 	}
 
 	body, err := json.Marshal(scriptRequest{
@@ -838,21 +952,74 @@ func truncateUTF8(value string, max int) string {
 }
 
 type scriptChallengeRequest struct {
-	Action   string            `json:"action"`
-	Protocol string            `json:"protocol,omitempty"`
-	Provider string            `json:"provider"`
-	Domain   string            `json:"domain"`
-	Site     string            `json:"site,omitempty"`
-	Token    string            `json:"token"`
-	KeyAuth  string            `json:"key_auth"`
-	Auth     map[string]string `json:"auth,omitempty"`
-	Config   map[string]string `json:"config,omitempty"`
-	Locale   string            `json:"locale,omitempty"`
+	Action    string            `json:"action"`
+	Protocol  string            `json:"protocol,omitempty"`
+	Provider  string            `json:"provider"`
+	Domain    string            `json:"domain"`
+	Site      string            `json:"site,omitempty"`
+	Token     string            `json:"token"`
+	TokenPath string            `json:"token_path,omitempty"`
+	TokenType string            `json:"token_type,omitempty"`
+	KeyAuth   string            `json:"key_auth"`
+	Auth      map[string]string `json:"auth,omitempty"`
+	Config    map[string]string `json:"config,omitempty"`
+	Locale    string            `json:"locale,omitempty"`
+}
+
+// normalizeChallengeTokenPath 校验 CA 指定的验证文件路径，并归一化为
+// 站点根目录下的相对路径。只允许 .well-known/ 下的文件，拒绝任何路径穿越。
+func normalizeChallengeTokenPath(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil
+	}
+	if len(value) > maxChallengePath {
+		return "", fmt.Errorf("验证文件路径过长")
+	}
+	if strings.ContainsAny(value, "\\\x00") || strings.Contains(value, "..") {
+		return "", fmt.Errorf("验证文件路径非法")
+	}
+	cleaned := strings.TrimPrefix(path.Clean("/"+strings.TrimPrefix(value, "/")), "/")
+	if strings.HasPrefix(cleaned, "well-known/") {
+		cleaned = "." + cleaned
+	}
+	if !strings.HasPrefix(cleaned, ".well-known/") || cleaned == ".well-known/" {
+		return "", fmt.Errorf("验证文件路径必须位于 .well-known 目录")
+	}
+	return cleaned, nil
+}
+
+// validateChallengeToken 校验验证材料。没有 tokenPath 时 token 会拼进
+// 标准 ACME 路径，必须满足 base64url 文件名规则；有 tokenPath 时 token
+// 是写入文件的原始内容（零信等 CA 的文件验证），只限制长度和 NUL。
+func validateChallengeToken(token, tokenPath string) error {
+	if token == "" {
+		return fmt.Errorf("验证文件 token 不能为空")
+	}
+	if len(token) > maxChallengeTokenContent {
+		return fmt.Errorf("验证文件 token 过长")
+	}
+	if strings.ContainsRune(token, 0) {
+		return fmt.Errorf("验证文件 token 非法")
+	}
+	if tokenPath == "" && !tokenPattern.MatchString(token) {
+		return fmt.Errorf("验证文件 token 非法")
+	}
+	return nil
 }
 
 func hasChallengeCapability(values []string) bool {
 	for _, value := range values {
 		if strings.EqualFold(strings.TrimSpace(value), pluginproto.FeatureChallengeWrite) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasSM2DeployCapability(values []string) bool {
+	for _, value := range values {
+		if strings.EqualFold(strings.TrimSpace(value), pluginproto.FeatureSM2Deploy) {
 			return true
 		}
 	}
@@ -878,8 +1045,16 @@ func (d *luaDeployer) Challenge(ctx context.Context, req ChallengeRequest) (Chal
 		return ChallengeResult{}, fmt.Errorf("无效的验证文件操作: %q", req.Action)
 	}
 	token := strings.TrimSpace(req.Token)
-	if !tokenPattern.MatchString(token) {
-		return ChallengeResult{}, fmt.Errorf("验证文件 token 非法")
+	tokenPath, err := normalizeChallengeTokenPath(req.TokenPath)
+	if err != nil {
+		return ChallengeResult{}, err
+	}
+	if err := validateChallengeToken(token, tokenPath); err != nil {
+		return ChallengeResult{}, err
+	}
+	tokenType := strings.TrimSpace(req.TokenType)
+	if tokenType != "" && !strings.EqualFold(tokenType, "HTTP") && !strings.EqualFold(tokenType, "HTTPS") {
+		return ChallengeResult{}, fmt.Errorf("验证文件协议类型非法")
 	}
 	domain := strings.TrimSpace(req.Domain)
 	if domain == "" {
@@ -903,16 +1078,18 @@ func (d *luaDeployer) Challenge(ctx context.Context, req ChallengeRequest) (Chal
 	}
 
 	body, err := json.Marshal(scriptChallengeRequest{
-		Action:   action,
-		Protocol: protocolVersion,
-		Provider: d.ID(),
-		Domain:   domain,
-		Site:     site,
-		Token:    token,
-		KeyAuth:  req.KeyAuth,
-		Auth:     cloneConfig(req.Auth),
-		Config:   cloneConfig(req.Config),
-		Locale:   req.Locale,
+		Action:    action,
+		Protocol:  protocolVersion,
+		Provider:  d.ID(),
+		Domain:    domain,
+		Site:      site,
+		Token:     token,
+		TokenPath: tokenPath,
+		TokenType: tokenType,
+		KeyAuth:   req.KeyAuth,
+		Auth:      cloneConfig(req.Auth),
+		Config:    cloneConfig(req.Config),
+		Locale:    req.Locale,
 	})
 	if err != nil {
 		return ChallengeResult{}, fmt.Errorf("编码插件验证文件请求失败: %w", err)

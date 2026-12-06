@@ -1,0 +1,13 @@
+{
+  "value": "nexdns",
+  "label_key": "meta.dns.nexdns.label",
+  "fields": [
+    {
+      "key": "nexdns_api_token",
+      "label": "API token",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

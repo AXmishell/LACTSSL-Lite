@@ -216,6 +216,7 @@
                     <el-option v-for="item in keyTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
                   </el-select>
                   <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2Hint') }}</div>
+                  <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2DeployHint') }}</div>
                 </el-form-item>
               </div>
               <div class="grid grid-2" style="gap: 0 16px">
@@ -257,6 +258,9 @@
                   {{ t('tasks.noDeploy') }}
                 </div>
               </el-form-item>
+              <div v-if="form.key_type === 'sm2'" class="form-help" style="margin-bottom: 12px">
+                {{ t('tasks.keyTypeSM2DeployHint') }}
+              </div>
               <DeployConfigFields
                 v-if="selectedDeployAccount"
                 :key="selectedNode.id"
@@ -358,6 +362,7 @@
           :deploy-accounts="deployAccounts"
           :public-ca="!isPrivateCA"
           :no-key-storage="form.no_key_storage"
+          :key-type="form.key_type"
           :flow-mode="form.flow_mode"
           :challenge="isHTTP01 ? 'http01' : 'dns01'"
           :fullscreen="true"
@@ -376,16 +381,16 @@
         <section class="beta-settings">
           <div class="beta-settings-title">{{ t('tasks.betaApplySettings') }}</div>
         <el-form label-position="top" class="config-form">
-          <el-form-item v-if="!isHTTP01 && !isPrivateCA && !isZotrusCA" :label="t('tasks.dnsAccount')" required>
+          <el-form-item v-if="!isHTTP01 && !isPrivateCA" :label="t('tasks.dnsAccount')" :required="!isZotrusCA">
             <el-select v-model="form.dns_account_id" :placeholder="t('tasks.dnsPlaceholder')" style="width: 100%">
               <el-option :label="t('tasks.dnsAutoOption')" :value="0" />
               <el-option v-for="item in dnsAccounts" :key="item.id" :label="`${item.name} · ${dnsLabel(item.provider)}`" :value="item.id" />
             </el-select>
-            <div v-if="!dnsAccounts.length" class="form-help warn">{{ t('tasks.noDns') }}</div>
+            <div v-if="isZotrusCA" class="form-help">{{ t('tasks.zotrusDnsAutoHint') }}</div>
+            <div v-else-if="!dnsAccounts.length" class="form-help warn">{{ t('tasks.noDns') }}</div>
             <div v-else-if="!form.dns_account_id" class="form-help">{{ t('tasks.dnsAutoBetaHint') }}</div>
           </el-form-item>
           <div v-else-if="isHTTP01" class="config-tip" style="margin-bottom: 12px">{{ t('tasks.http01Hint') }}</div>
-          <div v-else-if="isZotrusCA" class="config-tip" style="margin-bottom: 12px">{{ t('tasks.zotrusBetaUnsupported') }}</div>
           <div v-else class="config-tip" style="margin-bottom: 12px">{{ t('tasks.privateCADnsTip') }}</div>
           <el-form-item :label="t('tasks.caMode')">
             <el-radio-group v-model="form.ca_mode" @change="onCAModeChange">
@@ -411,7 +416,7 @@
             <el-form-item v-else :label="t('tasks.caLabel')">
               <el-select v-model="form.ca" style="width: 100%" @change="onCAValueChange">
                 <el-option-group :label="t('tasks.publicCA')">
-                  <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" :disabled="ca.value === 'zotrus' && isTargetFlow" />
+                  <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" />
                 </el-option-group>
                 <el-option-group v-if="meta?.private_cas?.length" :label="t('tasks.privateCA')">
                   <el-option v-for="ca in meta?.private_cas || []" :key="ca.value" :label="ca.label" :value="ca.value" :disabled="isHTTP01" />
@@ -423,6 +428,7 @@
                 <el-option v-for="item in keyTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
               <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2Hint') }}</div>
+              <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2DeployHint') }}</div>
             </el-form-item>
           </div>
           <el-form-item v-if="isHTTP01" :label="t('tasks.http01Title')">
@@ -613,16 +619,22 @@ const domainInvalidLines = computed(() =>
 )
 const visibleDomainInvalidLines = computed(() => (domainsEditing.value ? [] : domainInvalidLines.value))
 
-// SM2 双证书是零信专属能力：只有单 CA + zotrus 时才展示该私钥类型。
+// SM2 双证书是零信专属能力：单 CA + zotrus 时展示，标准流程和目标流程
+// 都支持完整签发与部署。
+const allowSM2 = computed(
+  () => form.ca_mode === 'single' && form.ca === 'zotrus'
+)
 const keyTypeOptions = computed(() => {
-  const allowSM2 = form.ca_mode === 'single' && form.ca === 'zotrus'
-  return (meta.value?.key_types || []).filter((item) => item.value !== 'sm2' || allowSM2)
+  return (meta.value?.key_types || []).filter(
+    (item) => item.value !== 'sm2' || allowSM2.value
+  )
 })
 
-// 切换 CA 或改为 CA 调度组后，已选中的 SM2 不再可用，回退到默认 ECDSA。
-watch([() => form.ca_mode, () => form.ca], () => {
+// 切换 CA、改为 CA 调度组或目标流程后，已选中的 SM2 不再可用，
+// 回退到默认 ECDSA。
+watch([() => form.ca_mode, () => form.ca, () => form.flow_mode], () => {
   if (form.key_type !== 'sm2') return
-  if (form.ca_mode === 'single' && form.ca === 'zotrus') return
+  if (allowSM2.value) return
   form.key_type = 'ecdsa'
 })
 
@@ -712,11 +724,9 @@ function onFlowModeChange(mode: FlowMode): void {
     form.dns_account_id = 0
     form.dns_routes = []
     resetDNSResolve()
-    // HTTP-01 只能配合公共 ACME CA；切到该模式时主动避开私有 CA 与零信。
-    if (
-      form.ca_mode === 'single' &&
-      (form.ca.startsWith('private-ca:') || form.ca === 'zotrus')
-    ) {
+    // HTTP-01 不写 DNS，因此零信可以走标准 ACME 验证；私有 CA 不支持
+    // HTTP-01，切到该模式时仍自动回退到公共 CA。
+    if (form.ca_mode === 'single' && form.ca.startsWith('private-ca:')) {
       form.ca =
         meta.value?.cas?.find((ca) => ca.value !== 'zotrus')?.value || 'letsencrypt'
     }

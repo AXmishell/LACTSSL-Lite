@@ -1,0 +1,20 @@
+{
+  "value": "tele3",
+  "label_key": "meta.dns.tele3.label",
+  "fields": [
+    {
+      "key": "tele3_key",
+      "label": "Key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "tele3_secret",
+      "label": "Secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

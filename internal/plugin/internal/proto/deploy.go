@@ -8,6 +8,7 @@ type (
 	DeployField             = protocol.DeployField
 	DeployOption            = protocol.DeployOption
 	DeployCondition         = protocol.DeployCondition
+	DeployObjectRule        = protocol.DeployObjectRule
 	DeployOptionsRequest    = protocol.DeployOptionsRequest
 	DeployOptionsResponse   = protocol.DeployOptionsResponse
 	DeployPlanRequest       = protocol.DeployPlanRequest

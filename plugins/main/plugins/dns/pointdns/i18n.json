@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.pointdns.label": "PointDNS/PointHQ"
+  },
+  "ja-JP": {
+    "meta.dns.pointdns.label": "PointDNS/PointHQ"
+  },
+  "ru-RU": {
+    "meta.dns.pointdns.label": "PointDNS/PointHQ"
+  },
+  "zh-CN": {
+    "meta.dns.pointdns.label": "PointDNS/PointHQ"
+  },
+  "zh-TW": {
+    "meta.dns.pointdns.label": "PointDNS/PointHQ"
+  }
+}

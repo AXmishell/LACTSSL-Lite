@@ -32,6 +32,7 @@ type TargetSourceInfo struct {
 	AccountType string `json:"account_type"`
 	SiteField   string `json:"site_field"`
 	Multiple    bool   `json:"multiple"`
+	Kind        string `json:"kind,omitempty"`
 }
 
 // TargetFlowDiscovery 是一次站点读取的结果。
@@ -72,15 +73,15 @@ func (m *Manager) DiscoverTargetSitesWithDomains(ctx context.Context, sources []
 		}
 		merged := MergeDeployConfig(def, account.Config, source.DeployConfig)
 		deployCfg := FilterDeployConfig(def, merged)
-		if DeployObjectIsSingleton(def, deployCfg) {
+		info, object := ResolveDeployObject(def, deployCfg)
+		if info.Singleton {
 			return TargetFlowDiscovery{}, i18n.E("task.error.target_flow_singleton_target", "name", account.Name)
 		}
-		fieldKey, multiple, _, ok := DeployObjectFieldInfo(def, deployCfg)
-		if !ok {
+		if !object || strings.TrimSpace(info.Field) == "" {
 			return TargetFlowDiscovery{}, i18n.E("task.error.target_flow_plan_unsupported", "name", account.Name)
 		}
 		// 站点字段只用于写回部署值，读取清单时不应限制在某一个站点。
-		delete(deployCfg, fieldKey)
+		delete(deployCfg, info.Field)
 		plan, err := m.PlanDeployObjects(ctx, account, deployCfg, locale)
 		if err != nil {
 			if errors.Is(err, pluginapi.ErrDeployPlanUnsupported) {
@@ -88,18 +89,16 @@ func (m *Manager) DiscoverTargetSitesWithDomains(ctx context.Context, sources []
 			}
 			return TargetFlowDiscovery{}, i18n.E("task.error.target_flow_plan_failed", "name", account.Name, "error", sanitizeErrorText(err.Error()))
 		}
-		if plan.Field != "" {
-			fieldKey = plan.Field
-		}
-		if plan.Multiple {
-			multiple = true
-		}
+		info = MergeDeployObjectPlan(def, info, plan.Field, plan.Multiple)
+		fieldKey := info.Field
+		multiple := info.Multiple
 		discovery.Sources = append(discovery.Sources, TargetSourceInfo{
 			AccountID:   account.ID,
 			AccountName: account.Name,
 			AccountType: account.Type,
 			SiteField:   fieldKey,
 			Multiple:    multiple,
+			Kind:        info.Kind,
 		})
 		for _, object := range plan.Objects {
 			value := strings.TrimSpace(object.Value)
@@ -140,6 +139,7 @@ func (m *Manager) DiscoverTargetSitesWithDomains(ctx context.Context, sources []
 				Webroot:        strings.TrimSpace(object.Webroot),
 				SiteField:      fieldKey,
 				MultipleValues: multiple,
+				Kind:           info.Kind,
 			}
 			if site.Name == "" {
 				site.Name = value

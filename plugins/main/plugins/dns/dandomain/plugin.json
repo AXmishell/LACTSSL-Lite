@@ -1,0 +1,19 @@
+{
+  "value": "dandomain",
+  "label_key": "meta.dns.dandomain.label",
+  "fields": [
+    {
+      "key": "dandomain_client_id",
+      "label": "Client ID",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "dandomain_client_secret",
+      "label": "Client secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

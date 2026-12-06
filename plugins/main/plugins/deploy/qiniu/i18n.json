@@ -1,0 +1,42 @@
+{
+  "en-US": {
+    "meta.deploy.qiniu.desc": "Upload the certificate and bind Qiniu Cloud CDN accelerated domains or Kodo custom origin domains according to the selected domain type",
+    "meta.deploy.qiniu.label": "Qiniu Cloud",
+    "meta.deploy.qiniu_cdn.desc": "Upload the certificate and bind accelerated domains through the Qiniu Cloud CDN API",
+    "meta.deploy.qiniu_cdn.label": "Qiniu Cloud CDN",
+    "meta.deploy.qiniu_kodo.desc": "Upload the certificate and bind Qiniu Cloud Kodo custom origin domains",
+    "meta.deploy.qiniu_kodo.label": "Qiniu Cloud Kodo"
+  },
+  "ja-JP": {
+    "meta.deploy.qiniu.desc": "証明書をアップロードし、選択したドメイン種別に応じて Qiniu Cloud CDN のアクセラレーションドメインまたは Kodo のカスタムオリジンドメインにバインドします",
+    "meta.deploy.qiniu.label": "Qiniu Cloud",
+    "meta.deploy.qiniu_cdn.desc": "証明書をアップロードし、Qiniu Cloud CDN API でアクセラレーションドメインにバインドします",
+    "meta.deploy.qiniu_cdn.label": "Qiniu Cloud CDN",
+    "meta.deploy.qiniu_kodo.desc": "証明書をアップロードし、Qiniu Cloud Kodo のカスタムオリジンドメインにバインドします",
+    "meta.deploy.qiniu_kodo.label": "Qiniu Cloud Kodo"
+  },
+  "ru-RU": {
+    "meta.deploy.qiniu.desc": "Загружает сертификат и привязывает его к ускоренным доменам Qiniu Cloud CDN или пользовательским доменам источника Kodo в зависимости от выбранного типа домена.",
+    "meta.deploy.qiniu.label": "Qiniu Cloud",
+    "meta.deploy.qiniu_cdn.desc": "Загружает сертификат и привязывает ускоренные домены через API Qiniu Cloud CDN.",
+    "meta.deploy.qiniu_cdn.label": "Qiniu Cloud CDN",
+    "meta.deploy.qiniu_kodo.desc": "Загружает сертификат и привязывает пользовательские домены источника Qiniu Cloud Kodo.",
+    "meta.deploy.qiniu_kodo.label": "Qiniu Cloud Kodo"
+  },
+  "zh-CN": {
+    "meta.deploy.qiniu.desc": "上传证书并按所选域名类型绑定七牛云 CDN 加速域名或 Kodo 自定义源站域名",
+    "meta.deploy.qiniu.label": "七牛云",
+    "meta.deploy.qiniu_cdn.desc": "上传证书并通过七牛云 CDN API 绑定加速域名",
+    "meta.deploy.qiniu_cdn.label": "七牛云 CDN",
+    "meta.deploy.qiniu_kodo.desc": "上传证书并绑定七牛云 Kodo 自定义源站域名",
+    "meta.deploy.qiniu_kodo.label": "七牛云 Kodo"
+  },
+  "zh-TW": {
+    "meta.deploy.qiniu.desc": "上傳憑證並依所選網域類型綁定七牛雲 CDN 加速網域或 Kodo 自訂源站網域",
+    "meta.deploy.qiniu.label": "七牛雲",
+    "meta.deploy.qiniu_cdn.desc": "上傳憑證並透過七牛雲 CDN API 綁定加速網域",
+    "meta.deploy.qiniu_cdn.label": "七牛雲 CDN",
+    "meta.deploy.qiniu_kodo.desc": "上傳憑證並綁定七牛雲 Kodo 自訂源站網域",
+    "meta.deploy.qiniu_kodo.label": "七牛雲 Kodo"
+  }
+}

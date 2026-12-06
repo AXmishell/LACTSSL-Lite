@@ -350,6 +350,19 @@ func (s *Store) ResetRunningTasks() {
 	_, _ = s.DB.Exec(`UPDATE tasks SET status='pending', message=?, next_run_at=? WHERE status='running'`, i18n.Encode("task.status.requeued", nil), nowUTC())
 }
 
+// ResetRunningTasksBefore 只重置在 startedAt 之前启动的 running 任务。
+// 调度器可能在解锁后才启动，此时用户已经手动触发了任务；不能把这些
+// 当前进程内仍在执行的任务误判为上次进程遗留并改回 pending。
+func (s *Store) ResetRunningTasksBefore(startedAt time.Time) {
+	if startedAt.IsZero() {
+		s.ResetRunningTasks()
+		return
+	}
+	_, _ = s.DB.Exec(`UPDATE tasks SET status='pending', message=?, next_run_at=?
+		WHERE status='running' AND (last_run_at IS NULL OR last_run_at < ?)`,
+		i18n.Encode("task.status.requeued", nil), nowUTC(), startedAt.UTC())
+}
+
 // Maintenance 清理过期数据，避免数据库无限增长。
 func (s *Store) Maintenance() error {
 	var firstErr error
@@ -1464,6 +1477,13 @@ func (s *Store) GetMonitor(id int64) (*model.Monitor, error) {
 	return scanMonitor(row)
 }
 
+// GetMonitorDetail 查询监控项及其最近一次证书快照。
+// 详情接口专用，列表接口不读取 cert_pem/cert_meta，避免加载大字段。
+func (s *Store) GetMonitorDetail(id int64) (*model.Monitor, error) {
+	row := s.DB.QueryRow(`SELECT id,name,target,interval_hours,enabled,status,message,expires_at,issuer,last_check_at,next_check_at,created_at,allow_internal,cert_pem,cert_meta FROM monitors WHERE id=?`, id)
+	return scanMonitorDetail(row)
+}
+
 // CreateMonitor 新建监控项。
 func (s *Store) CreateMonitor(m *model.Monitor) error {
 	now := nowUTC()
@@ -1493,9 +1513,13 @@ func (s *Store) DeleteMonitor(id int64) error {
 }
 
 // UpdateMonitorResult 更新监控结果。
-func (s *Store) UpdateMonitorResult(id int64, status, message, issuer string, expires *time.Time, lastCheck, nextCheck *time.Time) error {
-	_, err := s.DB.Exec(`UPDATE monitors SET status=?,message=?,issuer=?,expires_at=?,last_check_at=?,next_check_at=? WHERE id=?`,
-		status, message, issuer, expires, lastCheck, nextCheck, id)
+// certPEM / certMeta 仅在本次成功完成 TLS 握手时非空；传空字符串会保留旧快照。
+func (s *Store) UpdateMonitorResult(id int64, status, message, issuer string, expires *time.Time, lastCheck, nextCheck *time.Time, certPEM, certMeta string) error {
+	_, err := s.DB.Exec(`UPDATE monitors SET status=?,message=?,issuer=?,expires_at=?,last_check_at=?,next_check_at=?,
+		cert_pem = CASE WHEN ? = '' THEN cert_pem ELSE ? END,
+		cert_meta = CASE WHEN ? = '' THEN cert_meta ELSE ? END
+		WHERE id=?`,
+		status, message, issuer, expires, lastCheck, nextCheck, certPEM, certPEM, certMeta, certMeta, id)
 	return err
 }
 
@@ -1523,6 +1547,28 @@ func scanMonitor(row interface{ Scan(...any) error }) (*model.Monitor, error) {
 	var enabled, allowInternal int
 	var expires, lastCheck, nextCheck sql.NullTime
 	if err := row.Scan(&m.ID, &m.Name, &m.Target, &m.IntervalHour, &enabled, &m.Status, &m.Message, &expires, &m.Issuer, &lastCheck, &nextCheck, &m.CreatedAt, &allowInternal); err != nil {
+		return nil, err
+	}
+	m.Enabled = enabled == 1
+	m.AllowInternal = allowInternal == 1
+	if expires.Valid {
+		m.ExpiresAt = &expires.Time
+	}
+	if lastCheck.Valid {
+		m.LastCheckAt = &lastCheck.Time
+	}
+	if nextCheck.Valid {
+		m.NextCheckAt = &nextCheck.Time
+	}
+	return &m, nil
+}
+
+// scanMonitorDetail 在 scanMonitor 的基础上追加 cert_pem / cert_meta 两列。
+func scanMonitorDetail(row interface{ Scan(...any) error }) (*model.Monitor, error) {
+	var m model.Monitor
+	var enabled, allowInternal int
+	var expires, lastCheck, nextCheck sql.NullTime
+	if err := row.Scan(&m.ID, &m.Name, &m.Target, &m.IntervalHour, &enabled, &m.Status, &m.Message, &expires, &m.Issuer, &lastCheck, &nextCheck, &m.CreatedAt, &allowInternal, &m.CertPEM, &m.CertMeta); err != nil {
 		return nil, err
 	}
 	m.Enabled = enabled == 1
@@ -1723,7 +1769,7 @@ func logFilterWhere(filter LogFilter, likeOp, escapeClause string) (string, []an
 
 // ListLogsFiltered 按过滤条件分页查询日志。
 func (s *Store) ListLogsFiltered(filter LogFilter, limit, offset int) ([]model.LogEntry, int64, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
 	}
 	where, whereArgs, err := logFilterWhere(filter, s.likeOperator(), s.likeEscapeClause())

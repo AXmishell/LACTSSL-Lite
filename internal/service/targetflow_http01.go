@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	acmeclient "lactssl/internal/acme/client"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 	pluginapi "lactssl/internal/plugin"
@@ -150,31 +151,34 @@ func buildHTTP01Target(site model.TargetSite, account *model.DeployAccount, sour
 	merged := MergeDeployConfig(def, account.Config, sourceConfig)
 	deployConfig := FilterDeployConfig(def, merged)
 	deployConfig = deployModeFallback(account, deployConfig)
-	fieldKey, _, _, ok := DeployObjectFieldInfo(def, deployConfig)
-	if !ok {
+	object, resolved := ResolveDeployObject(def, deployConfig)
+	if !resolved || object.Singleton || strings.TrimSpace(object.Field) == "" {
 		return http01Target{}, i18n.E("task.error.http01_source_unsupported", "name", siteLabel(site))
 	}
-	deployConfig[fieldKey] = site.Value
+	deployConfig[object.Field] = site.Value
 	return http01Target{site: site, account: account, config: deployConfig}, nil
 }
 
-// Present 把 keyAuth 写入目标站点，并可选探测 HTTP 可达性。
-func (c *http01Presenter) Present(ctx context.Context, domain, token, keyAuth string) error {
+// Present 把验证材料写入目标站点，并可选探测验证 URL 是否可达。
+func (c *http01Presenter) Present(ctx context.Context, challenge acmeclient.HTTP01Challenge) error {
+	domain := challenge.Domain
 	target, err := c.lookup(domain)
 	if err != nil {
 		return err
 	}
 	providerID := http01ProviderID(target.account, target.config)
 	result, err := pluginapi.WriteDeployChallenge(ctx, providerID, pluginapi.DeployChallengeRequest{
-		Action:   "present",
-		Provider: target.account.Type,
-		Domain:   domain,
-		Site:     target.site.Value,
-		Token:    token,
-		KeyAuth:  keyAuth,
-		Auth:     target.account.Config,
-		Config:   target.config,
-		Locale:   string(c.locale),
+		Action:    "present",
+		Provider:  target.account.Type,
+		Domain:    domain,
+		Site:      target.site.Value,
+		Token:     challenge.Token,
+		TokenPath: challenge.TokenPath,
+		TokenType: challenge.TokenType,
+		KeyAuth:   challenge.KeyAuth,
+		Auth:      target.account.Config,
+		Config:    target.config,
+		Locale:    string(c.locale),
 	})
 	if err != nil {
 		return i18n.Wrap("task.error.http01_challenge_failed", err, "domain", domain, "error", sanitizeErrorText(err.Error()))
@@ -190,30 +194,33 @@ func (c *http01Presenter) Present(ctx context.Context, domain, token, keyAuth st
 		})
 	}
 	if c.probe {
-		c.probeChallenge(ctx, domain, token)
+		c.probeChallenge(ctx, challenge)
 	}
 	return nil
 }
 
-// CleanUp 在保留验证文件时直接返回，否则删除本次写入的 token 文件。
-func (c *http01Presenter) CleanUp(ctx context.Context, domain, token, keyAuth string) error {
+// CleanUp 在保留验证文件时直接返回，否则删除本次写入的验证文件。
+func (c *http01Presenter) CleanUp(ctx context.Context, challenge acmeclient.HTTP01Challenge) error {
 	if c.keep {
 		return nil
 	}
+	domain := challenge.Domain
 	target, err := c.lookup(domain)
 	if err != nil {
 		return err
 	}
 	result, err := pluginapi.WriteDeployChallenge(ctx, http01ProviderID(target.account, target.config), pluginapi.DeployChallengeRequest{
-		Action:   "cleanup",
-		Provider: target.account.Type,
-		Domain:   domain,
-		Site:     target.site.Value,
-		Token:    token,
-		KeyAuth:  keyAuth,
-		Auth:     target.account.Config,
-		Config:   target.config,
-		Locale:   string(c.locale),
+		Action:    "cleanup",
+		Provider:  target.account.Type,
+		Domain:    domain,
+		Site:      target.site.Value,
+		Token:     challenge.Token,
+		TokenPath: challenge.TokenPath,
+		TokenType: challenge.TokenType,
+		KeyAuth:   challenge.KeyAuth,
+		Auth:      target.account.Config,
+		Config:    target.config,
+		Locale:    string(c.locale),
 	})
 	if err != nil {
 		return i18n.Wrap("task.error.http01_challenge_failed", err, "domain", domain, "error", sanitizeErrorText(err.Error()))
@@ -225,7 +232,7 @@ func (c *http01Presenter) CleanUp(ctx context.Context, domain, token, keyAuth st
 		path := strings.TrimSpace(result.Path)
 		if path == "" {
 			// 插件未返回绝对路径时用可读的相对位置兜底，避免日志出现未替换占位符。
-			path = domain + "/.well-known/acme-challenge/" + token
+			path = domain + challengePath(challenge)
 		}
 		c.store.AddLogKey("task", c.task.ID, "info", "log.task.http01_file_removed", map[string]any{
 			"domain": domain,
@@ -234,6 +241,19 @@ func (c *http01Presenter) CleanUp(ctx context.Context, domain, token, keyAuth st
 		})
 	}
 	return nil
+}
+
+// challengePath 返回验证文件在站点根目录下的路径。
+func challengePath(challenge acmeclient.HTTP01Challenge) string {
+	path := strings.TrimSpace(challenge.TokenPath)
+	if path == "" {
+		return "/.well-known/acme-challenge/" + challenge.Token
+	}
+	path = strings.TrimLeft(strings.ReplaceAll(path, "\\", "/"), "/")
+	if strings.HasPrefix(path, "well-known/") {
+		path = "." + path
+	}
+	return "/" + path
 }
 
 func (c *http01Presenter) lookup(domain string) (http01Target, error) {
@@ -249,27 +269,31 @@ func (c *http01Presenter) lookup(domain string) (http01Target, error) {
 }
 
 // probeChallenge 提交前探测验证 URL，仅告警不阻断签发。
-func (c *http01Presenter) probeChallenge(ctx context.Context, domain, token string) {
+func (c *http01Presenter) probeChallenge(ctx context.Context, challenge acmeclient.HTTP01Challenge) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, http01ProbeTimeout)
 	defer cancel()
-	url := "http://" + strings.TrimSuffix(domain, ".") + "/.well-known/acme-challenge/" + token
+	scheme := "http"
+	if strings.EqualFold(strings.TrimSpace(challenge.TokenType), "HTTPS") {
+		scheme = "https"
+	}
+	url := scheme + "://" + strings.TrimSuffix(challenge.Domain, ".") + challengePath(challenge)
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, nil)
 	if err != nil {
-		c.logProbeFailure(domain, err.Error())
+		c.logProbeFailure(challenge.Domain, err.Error())
 		return
 	}
 	client := &http.Client{Timeout: http01ProbeTimeout}
 	resp, err := client.Do(req)
 	if err != nil {
-		c.logProbeFailure(domain, err.Error())
+		c.logProbeFailure(challenge.Domain, err.Error())
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		c.logProbeFailure(domain, resp.Status)
+		c.logProbeFailure(challenge.Domain, resp.Status)
 	}
 }
 

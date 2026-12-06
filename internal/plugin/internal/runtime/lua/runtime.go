@@ -29,14 +29,35 @@ const (
 type Config struct {
 	// Timeout 是单次执行超时；<=0 时使用 DefaultTimeout。
 	Timeout time.Duration
-	// AllowNetwork 控制是否注册 lactssl.http。
+	// AllowNetwork 控制是否注册网络模块；v2 契约模式下由 Permissions 决定。
 	AllowNetwork bool
 	// AllowPrivateNetwork 允许脚本访问回环/私网地址。
 	AllowPrivateNetwork bool
+	// Permissions 是 v2 插件声明的权限集合。非空时按权限注册宿主模块。
+	Permissions []string
+	// ContractSchema 非空表示按 v2 契约执行，权限优先于 AllowNetwork。
+	ContractSchema string
 	// Logf 接收脚本日志；为 nil 时丢弃。
 	Logf func(level, message string)
 	// MaxResponseBytes 是单次 HTTP 响应保留上限，<=0 时使用 1 MiB。
 	MaxResponseBytes int64
+}
+
+// ContractMode 表示当前执行是否处于 v2 契约模式。
+func (c Config) ContractMode() bool {
+	return strings.TrimSpace(c.ContractSchema) != ""
+}
+
+// HasPermission 判断脚本是否声明了任一权限。
+func (c Config) HasPermission(names ...string) bool {
+	for _, name := range names {
+		for _, permission := range c.Permissions {
+			if permission == name {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (c Config) normalized() Config {
@@ -249,11 +270,7 @@ func (r *runtime) callAction(L *glua.LState, plugin *glua.LTable, action string,
 	resultValue := L.Get(-2)
 	L.Pop(2)
 	if errValue != glua.LNil {
-		message := glua.LVAsString(errValue)
-		if strings.TrimSpace(message) == "" {
-			message = errValue.String()
-		}
-		return nil, errors.New(message)
+		return nil, contractErrorFromValue(errValue)
 	}
 	return luaToGo(resultValue), nil
 }

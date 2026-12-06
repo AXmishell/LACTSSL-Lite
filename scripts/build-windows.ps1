@@ -16,10 +16,11 @@
       dist/lactssl_<版本>_windows_<架构>.zip
 
 .PARAMETER Version
-    版本号。省略时按 BUILD_TIME 生成日期版本，形如 2026.12.04-021901。
+    版本号。省略时按 BUILD_TIME 中的本地时间生成日期版本，形如 2026.12.04-101901。
 
 .PARAMETER BuildTime
-    UTC 构建时间，格式 YYYY-MM-DDTHH:MM:SSZ。省略时取当前 UTC 时间。
+    本地构建时间，RFC3339 格式，带时区偏移（如 2026-12-04T10:10:44+08:00）或 Z。
+    省略时取当前本地时间。
 
 .PARAMETER Arch
     目标架构，默认 amd64。
@@ -37,7 +38,7 @@
     pwsh -File scripts/build-windows.ps1
 
 .EXAMPLE
-    pwsh -File scripts/build-windows.ps1 -Version 1.2.3 -BuildTime 2026-12-04T02:10:44Z
+    pwsh -File scripts/build-windows.ps1 -Version 1.2.3 -BuildTime 2026-12-04T10:10:44+08:00
 #>
 [CmdletBinding()]
 param(
@@ -93,28 +94,38 @@ function Resolve-BuildTime {
     param([string]$Value)
 
     if ([string]::IsNullOrWhiteSpace($Value)) {
-        return [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss', $Invariant) + 'Z'
+        return [DateTimeOffset]::Now.ToString('yyyy-MM-ddTHH:mm:sszzz', $Invariant)
     }
 
-    $parsed = [DateTime]::MinValue
-    $styles = [System.Globalization.DateTimeStyles]::AssumeUniversal -bor
-        [System.Globalization.DateTimeStyles]::AdjustToUniversal
+    # 只接受带时区的 RFC3339 形式，避免版本号把本地时间误当成 UTC。
+    if ($Value -notmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$') {
+        throw "无效的 BuildTime：$Value（要求 YYYY-MM-DDTHH:MM:SSZ 或 YYYY-MM-DDTHH:MM:SS+08:00）"
+    }
+    $wallClock = [DateTime]::MinValue
     $ok = [DateTime]::TryParseExact(
-        $Value,
-        'yyyy-MM-ddTHH:mm:ssZ',
+        $Value.Substring(0, 19),
+        'yyyy-MM-ddTHH:mm:ss',
         $Invariant,
-        $styles,
-        [ref]$parsed
+        [System.Globalization.DateTimeStyles]::None,
+        [ref]$wallClock
     )
     if (-not $ok) {
-        throw "无效的 BuildTime：$Value（要求 YYYY-MM-DDTHH:MM:SSZ）"
+        throw "无效的 BuildTime：$Value（日期时间超出有效范围）"
     }
-    return $parsed.ToString('yyyy-MM-ddTHH:mm:ss', $Invariant) + 'Z'
+    $zone = $Value.Substring(19)
+    if ($zone -ne 'Z') {
+        $zoneHour = [int]$zone.Substring(1, 2)
+        $zoneMinute = [int]$zone.Substring(4, 2)
+        if ($zoneHour -gt 23 -or $zoneMinute -gt 59) {
+            throw "无效的 BuildTime：$Value（时区偏移超出有效范围）"
+        }
+    }
+    return $Value
 }
 
 function Format-DateVersion {
-    param([Parameter(Mandatory)][datetime]$UtcTime)
-    return $UtcTime.ToString('yyyy.MM.dd-HHmmss', $Invariant)
+    param([Parameter(Mandatory)][datetime]$WallClock)
+    return $WallClock.ToString('yyyy.MM.dd-HHmmss', $Invariant)
 }
 
 # 使用 .NET 流写入 gzip，避免依赖 Windows 上通常不存在的 gzip 命令。
@@ -165,12 +176,12 @@ $DistDir    = Join-Path $RepoRoot 'dist'
 
 $BuildTime = Resolve-BuildTime $BuildTime
 if ([string]::IsNullOrWhiteSpace($Version)) {
+    # 版本号取 BUILD_TIME 里的本地墙上时间，不再换算成 UTC。
     $Version = Format-DateVersion ([DateTime]::ParseExact(
-        $BuildTime,
-        'yyyy-MM-ddTHH:mm:ssZ',
+        $BuildTime.Substring(0, 19),
+        'yyyy-MM-ddTHH:mm:ss',
         $Invariant,
-        [System.Globalization.DateTimeStyles]::AssumeUniversal -bor
-            [System.Globalization.DateTimeStyles]::AdjustToUniversal
+        [System.Globalization.DateTimeStyles]::None
     ))
 }
 else {

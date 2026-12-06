@@ -22,6 +22,7 @@ import (
 	"lactssl/internal/i18n"
 	"lactssl/internal/logging"
 	"lactssl/internal/netutil"
+	"lactssl/internal/paneltls"
 	plugin "lactssl/internal/plugin"
 )
 
@@ -162,6 +163,13 @@ func run() error {
 	}
 
 	server := newAPIServer(cfg, st, authManager, manager, entry, vault, logger)
+	// 面板 TLS 配置独立于业务证书，使用 SQLCipher 数据库密钥派生的密钥加密保存。
+	// 初始化失败时直接退出，避免启用 HTTPS 的实例静默降级为明文。
+	panelTLS, err := paneltls.New(st, manager, server.Tasks, []byte(cfg.DatabaseCipherKey), logger)
+	if err != nil {
+		return fmt.Errorf("初始化面板 TLS 失败: %w", err)
+	}
+	server.PanelTLS = panelTLS
 	// 用户计数只查询一次，同时用于初始化令牌判断与启动横幅。
 	count, err := st.CountUsers()
 	if err != nil {
@@ -224,47 +232,90 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("可信代理配置无效: %w", err)
 	}
-	// 监听必须在主流程同步完成：端口占用等错误应在打印入口前快速失败，
-	// 而不是在后台协程里 log.Fatalf 跳过 defer 清理。
-	listener, httpServer, mainTLSConfig, err := newHTTPRuntime(cfg, server.Router(), trustedProxies)
-	if err != nil {
-		return err
+	// config.yaml 的 server.tls 优先时，面板证书不会被使用，也不再消耗 ACME
+	// 配额自动续期；移除 server.tls 并重启后自动恢复。
+	if cfg.ServerTLS.Cert == "" {
+		panelTLS.Start(ctx)
 	}
 
-	// 监听已成功建立，此时再打印入口，避免端口未监听就提示可访问地址。
-	printStartup(cfg, entry, count, setupToken)
-	logger.Info("HTTP 服务监听",
-		"addr", cfg.Addr,
-		"tls", cfg.ServerTLS.Cert != "",
-		"proxy_protocol", cfg.ProxyProtocol,
-	)
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serve(httpServer, listener, mainTLSConfig, cfg.ServerTLS.Cert, cfg.ServerTLS.Key)
-	}()
+	// 设置页切换 HTTPS 或修改证书来源时，不退出进程，而是在原进程内
+	// 重建监听器；会话、数据库与后台任务保持不变。
+	reloadHTTP := make(chan struct{}, 1)
+	server.ReloadHTTP = func() {
+		select {
+		case reloadHTTP <- struct{}{}:
+		default:
+		}
+	}
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(quit)
+
 	var serveErr error
-	select {
-	case <-quit:
-		log.Println(cliText("cli.shutting_down"))
-	case <-restart:
-		log.Println(cliText("cli.restoring_backup"))
-		// 恢复内容已落盘，本进程退出后由进程管理器拉起新进程应用配置与数据库。
-		log.Println("恢复内容已暂存，进程退出后需由进程管理器拉起")
-	case err := <-errCh:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Error("HTTP 服务异常退出", "error", err)
-			serveErr = err
+	firstRuntime := true
+	stop := false
+	for !stop {
+		// 监听必须在主流程同步完成：端口占用等错误应在打印入口前快速失败，
+		// 而不是在后台协程里 log.Fatalf 跳过 defer 清理。
+		listener, httpServer, mainTLSConfig, tlsEnabled, err := newHTTPRuntime(cfg, server.Router(), trustedProxies, panelTLS)
+		if err != nil {
+			return err
 		}
+		if firstRuntime {
+			// 监听已成功建立，此时再打印入口，避免端口未监听就提示可访问地址。
+			printStartup(cfg, entry, count, setupToken, tlsEnabled)
+			logger.Info("HTTP 服务监听",
+				"addr", cfg.Addr,
+				"tls", tlsEnabled,
+				"proxy_protocol", cfg.ProxyProtocol,
+			)
+			firstRuntime = false
+		} else {
+			logger.Info("HTTP 服务监听已重新加载", "addr", cfg.Addr, "tls", tlsEnabled)
+		}
+		errCh := make(chan error, 1)
+		go func(srv *http.Server, l net.Listener, tlsCfg *tls.Config) {
+			errCh <- serve(srv, l, tlsCfg, cfg.ServerTLS.Cert, cfg.ServerTLS.Key)
+		}(httpServer, listener, mainTLSConfig)
+
+		select {
+		case <-quit:
+			log.Println(cliText("cli.shutting_down"))
+			stop = true
+		case <-restart:
+			log.Println(cliText("cli.restoring_backup"))
+			// 恢复内容已落盘，本进程退出后由进程管理器拉起新进程应用配置与数据库。
+			log.Println("恢复内容已暂存，进程退出后需由进程管理器拉起")
+			stop = true
+		case <-reloadHTTP:
+			logger.Info("重新加载 HTTP 监听", "addr", cfg.Addr)
+			shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+			_ = httpServer.Shutdown(shutdownCtx)
+			shutdownCancel()
+			_ = listener.Close()
+			// 等待 Serve 协程退出，避免下一轮绑定同一端口时旧监听器仍存活。
+			select {
+			case <-errCh:
+			case <-time.After(5 * time.Second):
+			}
+			continue
+		case err := <-errCh:
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
+				logger.Error("HTTP 服务异常退出", "error", err)
+				serveErr = err
+			}
+			stop = true
+		}
+
+		// defer cancel 覆盖所有早退路径；Shutdown 前再显式取消一次，
+		// 让后台任务先收到退出信号，再等待在途请求结束。
+		cancel()
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		_ = httpServer.Shutdown(shutdownCtx)
+		shutdownCancel()
+		_ = listener.Close()
 	}
-	// defer cancel 覆盖所有早退路径；Shutdown 前再显式取消一次，
-	// 让后台任务先收到退出信号，再等待在途请求结束。
-	cancel()
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer shutdownCancel()
-	_ = httpServer.Shutdown(shutdownCtx)
 	log.Println(i18n.T(cliLocale(), "log.system.exit", nil))
 	if serveErr != nil {
 		return fmt.Errorf("%s: %w", cliText("cli.error.http_start"), serveErr)
@@ -275,8 +326,10 @@ func run() error {
 // serve 在已创建好的监听器上启动 HTTP 服务。
 // TLS 仍交给 ServeTLS 处理，以保留标准库的 HTTP/2 自动配置。
 func serve(srv *http.Server, listener net.Listener, tlsConfig *tls.Config, certFile, keyFile string) error {
-	if tlsConfig != nil && certFile != "" {
+	if tlsConfig != nil {
 		srv.TLSConfig = tlsConfig
+		// 面板 TLS 使用 GetCertificate 动态取证书，certFile/keyFile 为空；
+		// config.yaml 静态 TLS 仍把文件交给 ServeTLS 加载。
 		return srv.ServeTLS(listener, certFile, keyFile)
 	}
 	return srv.Serve(listener)

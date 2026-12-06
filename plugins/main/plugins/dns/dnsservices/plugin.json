@@ -1,0 +1,19 @@
+{
+  "value": "dnsservices",
+  "label_key": "meta.dns.dnsservices.label",
+  "fields": [
+    {
+      "key": "dnsservices_username",
+      "label": "Username",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "dnsservices_password",
+      "label": "Password",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

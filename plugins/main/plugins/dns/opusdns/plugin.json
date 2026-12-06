@@ -1,0 +1,13 @@
+{
+  "value": "opusdns",
+  "label_key": "meta.dns.opusdns.label",
+  "fields": [
+    {
+      "key": "opusdns_api_key",
+      "label": "API key (format: opk_...)",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

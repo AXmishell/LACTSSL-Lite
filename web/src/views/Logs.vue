@@ -161,7 +161,7 @@
             background
             @current-change="load()"
           />
-          <PageSizeSelect v-model="size" :max="200" @change="onSizeChange" />
+          <PageSizeSelect v-model="size" @change="onSizeChange" />
         </div>
       </div>
     </div>

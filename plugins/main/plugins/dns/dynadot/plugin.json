@@ -1,0 +1,20 @@
+{
+  "value": "dynadot",
+  "label_key": "meta.dns.dynadot.label",
+  "fields": [
+    {
+      "key": "dynadot_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "dynadot_api_secret",
+      "label": "API secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

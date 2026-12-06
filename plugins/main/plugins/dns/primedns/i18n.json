@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.primedns.label": "PrimeDNS"
+  },
+  "ja-JP": {
+    "meta.dns.primedns.label": "PrimeDNS"
+  },
+  "ru-RU": {
+    "meta.dns.primedns.label": "PrimeDNS"
+  },
+  "zh-CN": {
+    "meta.dns.primedns.label": "PrimeDNS"
+  },
+  "zh-TW": {
+    "meta.dns.primedns.label": "PrimeDNS"
+  }
+}

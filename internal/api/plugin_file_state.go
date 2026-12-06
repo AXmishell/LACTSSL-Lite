@@ -136,7 +136,7 @@ func (s *Server) setPluginFileEnabled(c *gin.Context) {
 		return
 	}
 	file := strings.TrimSpace(c.Param("file"))
-	path, err := pluginapi.SafePluginPath(dir, file)
+	path, err := resolvePluginLuaPath(dir, file)
 	if err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.plugin_name_invalid")
 		return
@@ -500,7 +500,7 @@ func (s *Server) shadowDNSProviders() []pluginapi.DNSExternalProvider {
 			out = append(out, pluginapi.DNSExternalProvider{
 				ID:          entry.ID,
 				Name:        entry.Name,
-				Script:      filepath.Join(dir, meta.Filename),
+				Script:      pluginFileScript(dir, meta.Filename),
 				Version:     meta.Version,
 				Enabled:     false,
 				FileEnabled: false,
@@ -551,7 +551,7 @@ func (s *Server) shadowDeployers() []pluginapi.DeployExternalDeployer {
 			item := pluginapi.DeployExternalDeployer{
 				ID:          entry.ID,
 				Name:        entry.Name,
-				Script:      filepath.Join(dir, meta.Filename),
+				Script:      pluginFileScript(dir, meta.Filename),
 				Version:     meta.Version,
 				Enabled:     false,
 				FileEnabled: false,
@@ -604,7 +604,7 @@ func (s *Server) shadowNotifyChannels() []pluginapi.NotifyExternalChannel {
 			out = append(out, pluginapi.NotifyExternalChannel{
 				ID:          entry.ID,
 				Name:        entry.Name,
-				Script:      filepath.Join(dir, meta.Filename),
+				Script:      pluginFileScript(dir, meta.Filename),
 				Version:     meta.Version,
 				Enabled:     false,
 				FileEnabled: false,

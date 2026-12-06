@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	acmeclient "lactssl/internal/acmeclient"
+	acmeclient "lactssl/internal/acme/client"
 	"lactssl/internal/certcrypto"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
@@ -104,8 +104,8 @@ func (m *Manager) RunTaskWithOptions(taskID int64, trigger string, opts RunOptio
 			if ctx.Err() != nil {
 				return errTaskStopped
 			}
-			order, _ := m.Store.GetZotrusOrderByTask(task.ID)
-			applied, waitErr := m.markZotrusWaiting(task, order, &start)
+			orders, _ := m.Store.ListZotrusOrdersByTask(task.ID)
+			applied, waitErr := m.markZotrusWaiting(task, orders, &start)
 			if waitErr != nil {
 				return i18n.E("task.error.update_status_failed", "error", waitErr.Error())
 			}
@@ -182,12 +182,8 @@ func (m *Manager) executeTask(ctx context.Context, run *taskRun, task *model.Tas
 		return errTaskStopped
 	}
 
-	// 一期只支持 SM2 证书包的签发与下载；部署节点仍按单套证书写入，
-	// 直接部署会静默丢掉两张 SM2 证书，因此这里显式拒绝。
-	if cert.HasSM2 && hasEnabledDeployNode(pipeline) {
-		return i18n.E("service.sm2.deployment_unsupported")
-	}
-
+	// SM2 双证书由部署目标自行决定是否接收：不支持的目标只部署 ECC/RSA
+	// 主证书，并在部署记录与任务日志中明确提示，不再整体拒绝部署。
 	deployErrors, deployedCount, deployErr := m.runDeployNodes(ctx, task, cert, pipeline)
 	if applyNode.Config.NoKeyStorage || task.NoKeyStorage {
 		// 部署已经完成，及时丢弃内存中的明文私钥，缩短密钥驻留时间。
@@ -240,14 +236,23 @@ func (m *Manager) executeTask(ctx context.Context, run *taskRun, task *model.Tas
 }
 
 // markZotrusWaiting 把任务切换到等待自动 DNS 验证状态，并记录已写入的记录。
-func (m *Manager) markZotrusWaiting(task *model.Task, order *model.ZotrusOrder, start *time.Time) (bool, error) {
+// 目标流程 Beta 可能有多个证书组订单，因此这里记录全部待验证订单。
+func (m *Manager) markZotrusWaiting(task *model.Task, orders []*model.ZotrusOrder, start *time.Time) (bool, error) {
+	certID := task.CertID
+	if latest, latestErr := m.Store.LatestTaskCertificate(task.ID); latestErr == nil && latest != nil {
+		certID = latest.ID
+	}
 	message := i18n.Encode("task.message.waiting_dns", nil)
-	applied, err := m.Store.FinishTaskRun(task.ID, "waiting_dns", message, start, nil, task.CertID)
+	applied, err := m.Store.FinishTaskRun(task.ID, "waiting_dns", message, start, nil, certID)
 	if err != nil || !applied {
 		return applied, err
 	}
 	m.Store.AddLogKey("task", task.ID, "info", "log.task.zotrus_waiting", nil)
-	if order != nil {
+	parts := make([]string, 0, len(orders))
+	for _, order := range orders {
+		if order == nil || (order.Status != model.ZotrusOrderPending && order.Status != model.ZotrusOrderVerifying) {
+			continue
+		}
 		for _, challenge := range order.Challenges {
 			m.Store.AddLogKey("task", task.ID, "info", "log.task.zotrus_record", map[string]any{
 				"domain": challenge.Domain,
@@ -256,8 +261,9 @@ func (m *Manager) markZotrusWaiting(task *model.Task, order *model.ZotrusOrder, 
 				"value":  challenge.RecordValue,
 			})
 		}
+		parts = append(parts, zotrusSummary(order))
 	}
-	logger().Info("任务等待零信 DNS 验证", "task_id", task.ID, "records", zotrusSummary(order))
+	logger().Info("任务等待零信 DNS 验证", "task_id", task.ID, "records", strings.Join(parts, "; "))
 	return true, nil
 }
 
@@ -268,15 +274,6 @@ func findPipelineNode(nodes []model.PipelineNode, nodeType string) (model.Pipeli
 		}
 	}
 	return model.PipelineNode{}, false
-}
-
-func hasEnabledDeployNode(nodes []model.PipelineNode) bool {
-	for _, node := range nodes {
-		if node.Type == model.PipelineDeploy && node.Enabled {
-			return true
-		}
-	}
-	return false
 }
 
 // runApplyNode 执行申请证书模块。返回的 bool 表示本次是否真的签发了新证书。
@@ -405,6 +402,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 	} else {
 		m.Store.AddLogKey("task", task.ID, "info", "log.task.force_issue", nil)
 	}
+	isTargetHTTP01 := task.FlowMode == model.FlowTargetHTTP01
 	if !isPrivateCA && poolID > 0 {
 		// 确认需要签发后再推进游标，确保证书复用不会打乱轮询顺序。
 		candidates, err = m.SelectCACandidates(poolID, true)
@@ -412,6 +410,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 			return nil, false, err
 		}
 		for _, candidate := range candidates {
+			// 零信由独立的 zotrusacme 客户端处理，不参与通用 CA 调度组。
 			if candidate.Value == "zotrus" {
 				return nil, false, i18n.E("service.zotrus.pool_unsupported")
 			}
@@ -422,13 +421,29 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 	var sm2Bundle *model.CertificateBundle
 	usedCA := caValue
 	usedLabel := caValue
+	usedZotrusOrderID := int64(0)
 	issued := false
-	if strings.TrimSpace(caValue) == "zotrus" {
+	// 零信 HTTP-01 走 zotrusacme 独立实现：使用 tokenPath/tokenType 扩展，
+	// 并按官方客户端行为写入 token。
+	if poolID == 0 && strings.TrimSpace(caValue) == "zotrus" && challenge != nil && strings.EqualFold(challenge.Type, "http01") {
+		var sm2ChallengeBundle *model.CertificateBundle
+		result, sm2ChallengeBundle, err = m.obtainZotrusHTTP01(ctx, task, caValue, domains, keyType, challenge.HTTP01, noKeyStorage)
+		if err != nil {
+			if limited := rateLimitErrorFrom(err); limited != nil {
+				return nil, false, limited
+			}
+			return nil, false, err
+		}
+		cert, saveErr := m.saveIssuedCertificate(task, domains, caValue, result, sm2ChallengeBundle, noKeyStorage, 0)
+		if saveErr != nil {
+			return nil, false, saveErr
+		}
+		return cert, true, nil
+	}
+	// 零信 DNS-01 仍走专用订单流程（tokenPath/tokenType 为 CNAME 扩展）。
+	if strings.TrimSpace(caValue) == "zotrus" && !isTargetHTTP01 {
 		if poolID > 0 {
 			return nil, false, i18n.E("service.zotrus.pool_unsupported")
-		}
-		if model.IsTargetFlow(task.FlowMode) {
-			return nil, false, i18n.E("service.zotrus.beta_unsupported")
 		}
 		email, _ := m.Store.GetSetting("acme.email")
 		if strings.TrimSpace(email) == "" {
@@ -445,7 +460,45 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 			if noKeyStorage {
 				return nil, false, i18n.E("service.sm2.no_key_storage_unsupported")
 			}
-			if opts.ResumeZotrus {
+			if model.IsTargetFlow(task.FlowMode) {
+				eabKid, eabHMAC := m.loadCAEABSettings(zotrusCA.Value)
+				order, orderErr := m.findReusableZotrusOrderByDomains(task.ID, domains, "sm2")
+				if orderErr != nil {
+					return nil, false, orderErr
+				}
+				if order == nil || order.SM2 == nil {
+					order, orderErr = m.createZotrusSM2OrderCore(ctx, task, zotrusCA, domains, email, eabKid, eabHMAC)
+					if orderErr != nil {
+						if limited := rateLimitErrorFrom(orderErr); limited != nil {
+							return nil, false, limited
+						}
+						return nil, false, orderErr
+					}
+				}
+				usedZotrusOrderID = order.ID
+				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				cleanup, presentErr := m.prepareZotrusRecords(task, order)
+				if presentErr != nil {
+					return nil, false, presentErr
+				}
+				m.waitZotrusRecords(ctx, order)
+				current, bundle, completeErr := m.completeZotrusSM2Order(ctx, zotrusCA, email, order)
+				if completeErr != nil {
+					var stillPending *ZotrusStillPendingError
+					if errors.As(completeErr, &stillPending) {
+						return nil, false, completeErr
+					}
+					cleanup()
+					if limited := rateLimitErrorFrom(completeErr); limited != nil {
+						return nil, false, limited
+					}
+					return nil, false, completeErr
+				}
+				cleanup()
+				result = current
+				sm2Bundle = bundle
+				issued = true
+			} else if opts.ResumeZotrus {
 				order, orderErr := m.Store.GetZotrusOrderByTask(task.ID)
 				if orderErr != nil {
 					return nil, false, orderErr
@@ -456,6 +509,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 				if !sameDomainSet(order.Domains, domains) || order.KeyType != "sm2" {
 					return nil, false, i18n.E("service.zotrus.order_stale")
 				}
+				usedZotrusOrderID = order.ID
 				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				cleanup, presentErr := m.prepareZotrusRecords(task, order)
 				if presentErr != nil {
@@ -489,6 +543,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 					}
 					return nil, false, createErr
 				}
+				usedZotrusOrderID = pending.ID
 				cleanup, presentErr := m.prepareZotrusRecords(task, pending)
 				if presentErr != nil {
 					return nil, false, presentErr
@@ -514,7 +569,47 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 			}
 		} else {
 			zotrusKeyType := certificateKeyType(keyType)
-			if opts.ResumeZotrus {
+			if model.IsTargetFlow(task.FlowMode) {
+				// 目标流程 Beta 一个任务可能有多个证书组订单：按域名集合
+				// 查找可继续验证的订单，没有则为当前组新建订单。
+				eabKid, eabHMAC := m.loadCAEABSettings(zotrusCA.Value)
+				order, orderErr := m.findReusableZotrusOrderByDomains(task.ID, domains, string(zotrusKeyType))
+				if orderErr != nil {
+					return nil, false, orderErr
+				}
+				if order == nil {
+					order, orderErr = m.createZotrusOrderCore(ctx, task, zotrusCA, domains, zotrusKeyType, email, eabKid, eabHMAC)
+					if orderErr != nil {
+						if limited := rateLimitErrorFrom(orderErr); limited != nil {
+							return nil, false, limited
+						}
+						return nil, false, orderErr
+					}
+				}
+				usedZotrusOrderID = order.ID
+				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				cleanup, presentErr := m.prepareZotrusRecords(task, order)
+				if presentErr != nil {
+					return nil, false, presentErr
+				}
+				m.waitZotrusRecords(ctx, order)
+				current, completeErr := m.completeZotrusOrder(ctx, zotrusCA, zotrusKeyType, email, order)
+				if completeErr != nil {
+					var stillPending *ZotrusStillPendingError
+					if errors.As(completeErr, &stillPending) {
+						// 记录仍在验证中，保留 DNS 记录由后台调度继续重试。
+						return nil, false, completeErr
+					}
+					cleanup()
+					if limited := rateLimitErrorFrom(completeErr); limited != nil {
+						return nil, false, limited
+					}
+					return nil, false, completeErr
+				}
+				cleanup()
+				result = current
+				issued = true
+			} else if opts.ResumeZotrus {
 				order, orderErr := m.Store.GetZotrusOrderByTask(task.ID)
 				if orderErr != nil {
 					return nil, false, orderErr
@@ -525,6 +620,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 				if !sameDomainSet(order.Domains, domains) || order.KeyType != string(zotrusKeyType) {
 					return nil, false, i18n.E("service.zotrus.order_stale")
 				}
+				usedZotrusOrderID = order.ID
 				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				cleanup, presentErr := m.prepareZotrusRecords(task, order)
 				if presentErr != nil {
@@ -557,6 +653,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 					}
 					return nil, false, createErr
 				}
+				usedZotrusOrderID = pending.ID
 				cleanup, presentErr := m.prepareZotrusRecords(task, pending)
 				if presentErr != nil {
 					return nil, false, presentErr
@@ -688,6 +785,16 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 			m.Store.AddLogKey("task", task.ID, "info", "log.task.ca_used", map[string]any{"ca": usedLabel})
 		}
 	}
+	cert, err := m.saveIssuedCertificate(task, domains, usedCA, result, sm2Bundle, noKeyStorage, usedZotrusOrderID)
+	if err != nil {
+		return nil, false, err
+	}
+	return cert, true, nil
+}
+
+// saveIssuedCertificate 把签发结果落库，并处理 SM2 证书包、零信订单清理
+// 以及不落盘私钥的临时内存使用。普通 ACME、零信 HTTP-01 与目标流程共用。
+func (m *Manager) saveIssuedCertificate(task *model.Task, domains []string, usedCA string, result *ACMEResult, sm2Bundle *model.CertificateBundle, noKeyStorage bool, zotrusOrderID int64) (*model.Certificate, error) {
 	m.Store.AddLogKey("task", task.ID, "success", "log.task.issued", map[string]any{"time": result.NotAfter.Local().Format("2006-01-02 15:04:05")})
 
 	storedKeyPEM := result.KeyPEM
@@ -710,28 +817,29 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 		Status:        "valid",
 	}
 	if err := m.Store.CreateCertificate(cert); err != nil {
-		return nil, false, i18n.E("task.error.save_cert_failed", "error", err.Error())
+		return nil, i18n.E("task.error.save_cert_failed", "error", err.Error())
 	}
 	if sm2Bundle != nil {
 		sm2Bundle.CertID = cert.ID
 		if err := m.Store.CreateCertificateBundle(sm2Bundle); err != nil {
 			// 证书包不完整时不能把 ECC 主证书当成完整结果留下。
 			_ = m.Store.DeleteCertificate(cert.ID)
-			return nil, false, i18n.E("task.error.save_cert_failed", "error", err.Error())
+			return nil, i18n.E("task.error.save_cert_failed", "error", err.Error())
 		}
 		cert.HasSM2 = true
 		cert.SM2Bundle = sm2Bundle
 	}
-	if strings.TrimSpace(caValue) == "zotrus" {
-		// 证书已落库，待验证订单不再需要保留私钥。
-		_ = m.Store.DeleteZotrusOrderByTask(task.ID)
+	if strings.TrimSpace(usedCA) == "zotrus" && zotrusOrderID > 0 {
+		// 证书已落库，仅删除本次使用的订单；目标流程其它证书组的
+		// 待验证订单仍需保留，供后台继续重试。
+		_ = m.Store.DeleteZotrusOrder(zotrusOrderID)
 	}
 	if noKeyStorage {
 		// 落库后再把私钥挂到内存对象上，仅供本次任务流程的部署节点使用。
 		// 该对象不会再次写库；任务结束后私钥随对象回收。
 		cert.KeyPEM = result.KeyPEM
 	}
-	return cert, true, nil
+	return cert, nil
 }
 
 // findReusableCertificate 查找可以复用的有效证书。
@@ -1000,7 +1108,7 @@ func (m *Manager) runDeployNodes(ctx context.Context, task *model.Task, cert *mo
 			m.Store.AddLogKey("deploy", task.ID, "error", "log.deploy.config_missing", map[string]any{"node": nodeName(node, m.Locale())})
 			continue
 		}
-		ok, deployErr := m.deployOne(ctx, task, cert, account, node.Config.DeployConfig, nodeName(node, m.Locale()))
+		ok, _, deployErr := m.deployOne(ctx, task, cert, account, node.Config.DeployConfig, nodeName(node, m.Locale()))
 		if ctx.Err() != nil {
 			return deployErrors, deployed, errTaskStopped
 		}
@@ -1014,8 +1122,9 @@ func (m *Manager) runDeployNodes(ctx context.Context, task *model.Task, cert *mo
 }
 
 // deployOne 执行一次部署并写入部署记录。普通流程与目标流程 Beta 共用，
-// 保证部署记录、日志和失败处理口径一致。
-func (m *Manager) deployOne(ctx context.Context, task *model.Task, cert *model.Certificate, account *model.DeployAccount, deployCfg map[string]string, displayName string) (bool, error) {
+// 保证部署记录、日志和失败处理口径一致。第二个返回值表示目标不支持 SM2
+// 双证书，本次只部署了 ECC/RSA 主证书。
+func (m *Manager) deployOne(ctx context.Context, task *model.Task, cert *model.Certificate, account *model.DeployAccount, deployCfg map[string]string, displayName string) (bool, bool, error) {
 	record := &model.DeployRecord{
 		CertID:          cert.ID,
 		DeployAccountID: account.ID,
@@ -1023,22 +1132,32 @@ func (m *Manager) deployOne(ctx context.Context, task *model.Task, cert *model.C
 		TaskID:          task.ID,
 		Status:          "success",
 	}
-	err := m.DeployContext(ctx, cert, account, deployCfg)
+	fallbackSM2, err := m.DeployContextWithSM2Fallback(ctx, cert, account, deployCfg)
 	if ctx.Err() != nil {
 		// 停止任务期间不做部署失败记录，避免把用户主动停止误报为部署失败。
-		return false, errTaskStopped
+		return false, false, errTaskStopped
 	}
 	if err != nil {
 		record.Status = "failed"
 		record.Message = truncate(i18n.EncodeError(err), 800)
 		m.Store.AddLogKey("deploy", task.ID, "error", "log.deploy.failed", map[string]any{"node": displayName, "account": account.Name, "message": i18n.ErrorText(m.Locale(), err)})
 		logger().Warn("部署失败", "task_id", task.ID, "cert_id", cert.ID, "account", account.Name, "node", displayName, "error", SafeError(err))
+	} else if fallbackSM2 {
+		// 目标不支持 SM2 双证书：只下发了 ECC/RSA 主证书，必须明确提示，
+		// 避免用户误以为国密证书已经生效。
+		record.Message = i18n.Encode("deploy.success_sm2_fallback", nil)
+		m.Store.AddLogKey("deploy", task.ID, "warning", "log.deploy.sm2_fallback_ecc_only", map[string]any{"node": displayName, "account": account.Name})
+	} else if cert.SM2Bundle != nil {
+		// SM2 双证书还需要目标服务器上的 Nginx 启用国密模块并配置签名/加密证书，
+		// 这里明确提示，避免部署静默成功但国密握手未生效。
+		record.Message = i18n.Encode("deploy.success_sm2_warning", nil)
+		m.Store.AddLogKey("deploy", task.ID, "warning", "log.deploy.sm2_nginx_required", map[string]any{"node": displayName, "account": account.Name})
 	} else {
 		record.Message = i18n.Encode("deploy.success", nil)
 		m.Store.AddLogKey("deploy", task.ID, "success", "log.deploy.success", map[string]any{"node": displayName, "account": account.Name, "type": account.Type})
 	}
 	_ = m.Store.CreateDeployRecord(record)
-	return err == nil, err
+	return err == nil, fallbackSM2, err
 }
 
 // executeTargetFlow 执行目标流程 Beta：
@@ -1073,7 +1192,11 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 		return err
 	}
 	discovery.Warnings = append(discovery.Warnings, buildWarnings...)
-	m.assignReusableCertificates(groups, task.RenewDays, m.targetFlowAllowedCAs(task, applyNode), applyNode.Config.NoKeyStorage || task.NoKeyStorage)
+	// 强制重签时必须跳过复用，否则每个证书组都会直接使用旧证书，
+	// 申请节点里的 ForceIssue 判断也永远不会执行到。
+	if !opts.ForceIssue {
+		m.assignReusableCertificates(groups, task.RenewDays, m.targetFlowAllowedCAs(task, applyNode), applyNode.Config.NoKeyStorage || task.NoKeyStorage)
+	}
 
 	m.Store.AddLogKey("task", task.ID, "info", "log.task.target_flow_discovered", map[string]any{
 		"sites":  countSelectedSites(discovery.Sites),
@@ -1114,7 +1237,8 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 		})
 		var cert *model.Certificate
 		var issued bool
-		if group.ReuseCertID > 0 {
+		// 双保险：即使调用方传入了 ReuseCertID，强制重签也不能复用旧证书。
+		if !opts.ForceIssue && group.ReuseCertID > 0 {
 			reused, getErr := m.Store.GetCertificate(group.ReuseCertID)
 			if getErr == nil && reused != nil && certificateCoversDomains(reused.Domains, group.Domains) && !renewalDue(reused.NotBefore, reused.NotAfter, task.RenewDays) {
 				cert = reused
@@ -1142,6 +1266,13 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 					persistLinks()
 					return errTaskStopped
 				}
+				var stillPending *ZotrusStillPendingError
+				if errors.As(err, &stillPending) {
+					// 当前证书组的 DNS 验证尚未完成：保留已签发证书的关联，
+					// 让任务进入 waiting_dns，由调度器继续处理剩余证书组。
+					persistLinks()
+					return err
+				}
 				var limited *RateLimitError
 				if errors.As(err, &limited) {
 					return err
@@ -1157,7 +1288,15 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 		}
 		certs = append(certs, cert)
 		uniqueCerts[cert.ID] = true
-		groupDeployed, groupFailed, groupErrors := m.deployTargetGroup(ctx, task, cert, group, cfg.Sources, locale)
+		groupDeployed, groupFailed, groupErrors, groupSM2Deployed := m.deployTargetGroup(ctx, task, cert, group, cfg.Sources, locale)
+		if cert.SM2Bundle != nil && groupDeployed > 0 && groupSM2Deployed == 0 {
+			// 目标都不支持 SM2 双证书，本次只部署了 ECC/RSA 主证书。
+			discovery.Warnings = appendWarningOnce(discovery.Warnings, i18n.T(locale, "task.target_flow.sm2_fallback_ecc_only", nil))
+		}
+		if groupSM2Deployed > 0 {
+			// 多个证书组可能共用同一 SM2 证书包，提示只需保留一条。
+			discovery.Warnings = appendWarningOnce(discovery.Warnings, i18n.T(locale, "task.target_flow.sm2_nginx_required", nil))
+		}
 		if applyNode.Config.NoKeyStorage || task.NoKeyStorage {
 			// 该证书组部署结束，释放仅存在于内存中的私钥。
 			cert.KeyPEM = ""
@@ -1248,7 +1387,7 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 
 // deployTargetGroup 将一个证书组部署到组内所有站点。
 // 多值字段可以一次提交整组站点；单值字段则逐个站点部署，避免互相覆盖。
-func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert *model.Certificate, group model.CertGroup, sources []model.TargetSource, locale i18n.Locale) (int, int, []string) {
+func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert *model.Certificate, group model.CertGroup, sources []model.TargetSource, locale i18n.Locale) (int, int, []string, int) {
 	byAccount := make(map[int64]map[string]string, len(sources))
 	for _, source := range sources {
 		byAccount[source.DeployAccountID] = source.DeployConfig
@@ -1261,11 +1400,11 @@ func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert 
 		}
 		bySiteAccount[site.AccountID] = append(bySiteAccount[site.AccountID], site)
 	}
-	deployed, failed := 0, 0
+	deployed, failed, sm2Deployed := 0, 0, 0
 	deployErrors := make([]string, 0)
 	for _, accountID := range order {
 		if ctx.Err() != nil {
-			return deployed, failed, deployErrors
+			return deployed, failed, deployErrors, sm2Deployed
 		}
 		sites := bySiteAccount[accountID]
 		account, err := m.Store.GetDeployAccount(accountID)
@@ -1282,12 +1421,13 @@ func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert 
 		}
 		baseCfg := MergeDeployConfig(def, account.Config, byAccount[accountID])
 		deployCfg := FilterDeployConfig(def, baseCfg)
-		fieldKey, multiple, _, ok := DeployObjectFieldInfo(def, deployCfg)
-		if !ok {
+		object, resolved := ResolveDeployObject(def, deployCfg)
+		if !resolved || object.Singleton || strings.TrimSpace(object.Field) == "" {
 			failed += len(sites)
 			deployErrors = append(deployErrors, account.Name+": "+i18n.T(locale, "task.error.target_flow_plan_unsupported", map[string]any{"name": account.Name}))
 			continue
 		}
+		fieldKey, multiple := object.Field, object.Multiple
 		// plan 返回的 multiple 比 manifest 静态字段更准确。
 		for _, site := range sites {
 			if site.MultipleValues {
@@ -1304,12 +1444,15 @@ func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert 
 			}
 			unitCfg := cloneStringMap(deployCfg)
 			unitCfg[fieldKey] = strings.Join(values, ",")
-			okDeploy, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": strings.Join(values, ", ")}))
+			okDeploy, fallbackSM2, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": strings.Join(values, ", ")}))
 			if ctx.Err() != nil {
-				return deployed, failed, deployErrors
+				return deployed, failed, deployErrors, sm2Deployed
 			}
 			if okDeploy {
 				deployed += len(sites)
+				if cert.SM2Bundle != nil && !fallbackSM2 {
+					sm2Deployed += len(sites)
+				}
 			} else {
 				failed += len(sites)
 				deployErrors = append(deployErrors, account.Name+": "+truncate(i18n.ErrorText(locale, deployErr), 200))
@@ -1318,23 +1461,26 @@ func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert 
 		}
 		for _, site := range sites {
 			if ctx.Err() != nil {
-				return deployed, failed, deployErrors
+				return deployed, failed, deployErrors, sm2Deployed
 			}
 			unitCfg := cloneStringMap(deployCfg)
 			unitCfg[fieldKey] = site.Value
-			okDeploy, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": siteLabel(site)}))
+			okDeploy, fallbackSM2, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": siteLabel(site)}))
 			if ctx.Err() != nil {
-				return deployed, failed, deployErrors
+				return deployed, failed, deployErrors, sm2Deployed
 			}
 			if okDeploy {
 				deployed++
+				if cert.SM2Bundle != nil && !fallbackSM2 {
+					sm2Deployed++
+				}
 			} else {
 				failed++
 				deployErrors = append(deployErrors, account.Name+"/"+siteLabel(site)+": "+truncate(i18n.ErrorText(locale, deployErr), 200))
 			}
 		}
 	}
-	return deployed, failed, deployErrors
+	return deployed, failed, deployErrors, sm2Deployed
 }
 
 // targetFlowAllowedCAs 返回目标流程可复用的 CA 集合，避免任务切换 CA 后
@@ -1386,6 +1532,20 @@ func cloneStringMap(src map[string]string) map[string]string {
 		out[key] = value
 	}
 	return out
+}
+
+// appendWarningOnce 追加一条目标流程提示；相同提示已存在时跳过，
+// 避免同一任务中的多个证书组重复展示。
+func appendWarningOnce(warnings []string, warning string) []string {
+	if strings.TrimSpace(warning) == "" {
+		return warnings
+	}
+	for _, existing := range warnings {
+		if existing == warning {
+			return warnings
+		}
+	}
+	return append(warnings, warning)
 }
 
 func (m *Manager) targetFlowNextRun(task *model.Task, certs []*model.Certificate, failed bool) *time.Time {

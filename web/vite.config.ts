@@ -267,33 +267,38 @@ function escapeRegExp(raw: string): string {
 }
 const apiProxyPattern = entry ? `^/${escapeRegExp(entry)}/api(?:/|$)` : ''
 
-// formatVersion 把 RFC3339 构建时刻格式化为 2026.12.03-101530（UTC）。
-// 该格式与 scripts/version.sh、后端 -ldflags 注入的版本号一致；无法解析时返回空串。
+// formatVersion 把 RFC3339 构建时刻格式化为 2026.12.03-101530。
+// 版本号取时间字符串里的本地墙上时间（不再换算成 UTC），
+// 与 scripts/version.sh 保持一致；无法解析时返回空串。
 function formatVersion(raw: string): string {
-  const match = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})?$/)
+  const match = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/)
   if (!match) return ''
-  const [, year, month, day, hour, minute, second, zone] = match
-  let time = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second))
-  if (zone && zone !== 'Z') {
-    const sign = zone.startsWith('-') ? -1 : 1
-    const [zoneHour, zoneMinute] = zone.slice(1).split(':').map(Number)
-    time -= sign * (zoneHour * 60 + zoneMinute) * 60_000
-  }
-  const at = new Date(time)
+  const [, year, month, day, hour, minute, second] = match
+  return `${year}.${month}.${day}-${hour}${minute}${second}`
+}
+
+// localBuildTime 返回当前本地时间的 RFC3339 表示（含时区偏移），
+// 用于单独执行 npm run build、没有 BUILD_TIME 时的版本号回退。
+function localBuildTime(): string {
+  const now = new Date()
   const pad = (value: number): string => String(value).padStart(2, '0')
+  const offset = -now.getTimezoneOffset()
+  const sign = offset >= 0 ? '+' : '-'
+  const abs = Math.abs(offset)
   return (
-    `${at.getUTCFullYear()}.${pad(at.getUTCMonth() + 1)}.${pad(at.getUTCDate())}` +
-    `-${pad(at.getUTCHours())}${pad(at.getUTCMinutes())}${pad(at.getUTCSeconds())}`
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
+    `T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}` +
+    `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
   )
 }
 
 // 前端展示的版本号与后端 -ldflags 注入的值同源，并使用与 scripts/version.sh 相同的日期时间格式：
 // 优先使用构建环境传入的 LACTSSL_LITE_VERSION；单独执行 npm run build 时没有该变量，
-// 则按构建时刻（BUILD_TIME，缺省取当前 UTC 时间）生成；格式无法解析时回退 dev。
+// 则按构建时刻（BUILD_TIME，缺省取当前本地时间）生成；格式无法解析时回退 dev。
 function resolveVersion(): string {
   const fromEnv = process.env.LACTSSL_LITE_VERSION?.trim().replace(/^v/, '')
   if (fromEnv) return fromEnv
-  return formatVersion(process.env.BUILD_TIME?.trim() || new Date().toISOString()) || 'dev'
+  return formatVersion(process.env.BUILD_TIME?.trim() || localBuildTime()) || 'dev'
 }
 
 // 生产环境由 Go 服务直接托管 dist，开发时把接口请求代理到后端。

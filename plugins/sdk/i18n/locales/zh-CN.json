@@ -272,6 +272,7 @@
   "meta.field.tencent_intl.label": "国际站",
   "meta.field.tls_version.label": "TLS 版本",
   "meta.field.token.label": "API Token",
+  "meta.field.token_id.label": "令牌 ID",
   "meta.field.totp_secret.help": "账号开启二次验证时填写 Base32 密钥",
   "meta.field.totp_secret.label": "TOTP 密钥",
   "meta.field.tristate.option.false": "关闭",

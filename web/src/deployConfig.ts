@@ -1,5 +1,5 @@
 import { state } from './store'
-import type { DeployAccount, FieldDef, ProviderDef } from './types'
+import type { DeployAccount, FieldCondition, FieldDef, ProviderDef } from './types'
 import { fieldVisible } from './utils'
 
 // 部署目标的元数据来自全局 meta，登录后由 App 加载。
@@ -61,21 +61,89 @@ function defaultDeployMode(type?: string): string {
   }
 }
 
-// deployObjectFieldKey 返回写入站点名称的部署字段。
-// 不同面板使用 sites / website / websites，最终以插件元数据为准。
-export function deployObjectFieldKey(type: string | undefined, config: Record<string, string> | undefined): string {
+// DeployObjectInfo 是前端解析后的部署对象语义，与后端 service.DeployObjectInfo 对齐。
+export interface DeployObjectInfo {
+  field: string
+  multiple: boolean
+  fallback: boolean
+  singleton: boolean
+  kind: string
+  ok: boolean
+}
+
+const emptyDeployObjectInfo = (): DeployObjectInfo => ({
+  field: '',
+  multiple: false,
+  fallback: false,
+  singleton: false,
+  kind: '',
+  ok: false
+})
+
+// resolveDeployObject 解析部署对象语义。
+// 优先使用插件 manifest 声明的 object_rules；旧插件没有声明时退回字段名启发式。
+// 前端不再按 provider ID 硬编码目标字段。
+export function resolveDeployObject(
+  type: string | undefined,
+  config: Record<string, string> | undefined
+): DeployObjectInfo {
   const def = deployTypeDef(type)
-  if (!def) return ''
+  if (!def) return emptyDeployObjectInfo()
   const fields = def.deploy_fields || []
+  const rules = def.object_rules || []
+  if (rules.length) {
+    for (const rule of rules) {
+      if (!deployConditionMatches(rule.show_if, fields, config)) continue
+      const kind = String(rule.kind || '').trim().toLowerCase()
+      if (rule.singleton) {
+        return { field: '', multiple: false, fallback: false, singleton: true, kind, ok: true }
+      }
+      const field = String(rule.field || '').trim()
+      if (!field) continue
+      const fieldDef = fields.find((item) => item.key === field)
+      if (!fieldDef || !fieldVisible(fieldDef, fields, config)) continue
+      return {
+        field,
+        multiple: !!rule.multiple || !!fieldDef.multiple,
+        fallback: !!rule.fallback,
+        singleton: false,
+        kind,
+        ok: true
+      }
+    }
+    return emptyDeployObjectInfo()
+  }
   const preferred = ['sites', 'website', 'websites']
   for (const key of preferred) {
     const field = fields.find((item) => item.key === key)
-    if (field && fieldVisible(field, fields, config)) return field.key
+    if (field && fieldVisible(field, fields, config)) {
+      return { field: field.key, multiple: !!field.multiple, fallback: false, singleton: false, kind: '', ok: true }
+    }
   }
   const fallback = fields.find(
     (field) => fieldVisible(field, fields, config) && /(^|_)(site|sites|website|websites|site_name|website_name|site_id|website_id)$/i.test(field.key)
   )
-  return fallback?.key || ''
+  if (!fallback) return emptyDeployObjectInfo()
+  return { field: fallback.key, multiple: !!fallback.multiple, fallback: false, singleton: false, kind: '', ok: true }
+}
+
+// deployConditionMatches 判断 object_rules.show_if 是否命中。
+// 条件字段缺省时使用同一组字段的默认值，与后端 Condition 判断一致。
+function deployConditionMatches(
+  condition: FieldCondition | undefined,
+  fields: FieldDef[],
+  config: Record<string, string> | undefined
+): boolean {
+  if (!condition) return true
+  const source = fields.find((item) => item.key === condition.key)
+  const value = config?.[condition.key] || source?.default || ''
+  if (condition.values?.length) return condition.values.includes(value)
+  return value === condition.value
+}
+
+// deployObjectFieldKey 返回写入部署对象的字段；单例或非对象目标返回空。
+export function deployObjectFieldKey(type: string | undefined, config: Record<string, string> | undefined): string {
+  return resolveDeployObject(type, config).field
 }
 
 // deployDomainMatchesSite 判断网站名称是否属于证书覆盖的域名。
@@ -105,7 +173,10 @@ export function siteFieldOf(account: DeployAccount | undefined, config: Record<s
 }
 
 export function isSiteDeployAccount(account: DeployAccount): boolean {
-  return !!siteFieldOf(account, normalizeDeployConfig(account.type, account.config))
+  const info = resolveDeployObject(account.type, normalizeDeployConfig(account.type, account.config))
+  if (!info.ok || info.singleton || !info.field) return false
+  // kind 缺省表示旧插件，只按站点字段启发式判断；明确声明时仅接受可映射的对象类型。
+  return !info.kind || ['site', 'domain', 'bucket'].includes(info.kind)
 }
 
 // 目标流程 Beta 的站点来源必须是部署插件声明了 plan-v1 能力、

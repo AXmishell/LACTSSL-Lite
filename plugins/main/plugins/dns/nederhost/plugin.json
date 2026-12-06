@@ -1,0 +1,13 @@
+{
+  "value": "nederhost",
+  "label_key": "meta.dns.nederhost.label",
+  "fields": [
+    {
+      "key": "nederhost_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

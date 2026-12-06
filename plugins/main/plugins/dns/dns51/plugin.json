@@ -1,0 +1,20 @@
+{
+  "value": "dns51",
+  "label_key": "meta.dns.dns51.label",
+  "fields": [
+    {
+      "key": "dns51_api_key",
+      "label": "API key",
+      "type": "password",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "dns51_api_secret",
+      "label": "API secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

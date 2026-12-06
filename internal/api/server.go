@@ -36,6 +36,7 @@ import (
 	"lactssl/internal/keyring"
 	"lactssl/internal/model"
 	"lactssl/internal/netutil"
+	"lactssl/internal/paneltls"
 	pluginapi "lactssl/internal/plugin"
 	"lactssl/internal/ratelimit"
 	"lactssl/internal/service"
@@ -95,6 +96,12 @@ type Server struct {
 	NotifyPluginMaxOutputKB   int
 	// Restart 由 main 注入，用于在恢复备份后触发优雅退出，让进程管理器拉起新进程。
 	Restart func()
+	// PanelTLS 管理面板自身 HTTPS 证书；由 main 在数据库就绪后注入。
+	PanelTLS *paneltls.Manager
+	// ConfigTLSCert 记录 config.yaml 中 server.tls.cert，非空时设置页不允许修改面板证书。
+	ConfigTLSCert string
+	// ReloadHTTP 由 main 注入，用于在面板 HTTPS 开关变化后原地重建监听器。
+	ReloadHTTP func()
 	// AccessLog 控制是否记录 HTTP 访问日志；Logger 由 main 注入进程 logger。
 	AccessLog bool
 	Logger    *slog.Logger
@@ -129,6 +136,10 @@ type Server struct {
 	// taskMu 串行化任务更新与批量启用/停用，避免“检查时任务 A、写入时任务 B”
 	// 的授权竞态。任务执行改用授权时快照，不依赖该锁。
 	taskMu sync.Mutex
+
+	// databaseVacuumMu 串行化数据库空间回收，避免多个请求同时执行 VACUUM
+	// 长时间占住唯一连接。
+	databaseVacuumMu sync.Mutex
 
 	// whitelistOnce / pluginWhitelists 保存三类插件条目启用白名单。
 	// 白名单读写已收口到 lactssl/internal/plugin（实现在
@@ -365,6 +376,7 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.PUT("/monitors/:id", s.updateMonitor)
 	g.DELETE("/monitors/:id", s.deleteMonitor)
 	g.POST("/monitors/:id/check", s.checkMonitor)
+	g.GET("/monitors/:id/detail", s.getMonitorDetail)
 	g.GET("/logs", s.listLogs)
 	g.GET("/logs/export", s.exportLogs)
 	g.DELETE("/logs", s.clearLogs)
@@ -373,9 +385,17 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.DELETE("/system-logs", s.clearSystemLogs)
 	g.GET("/settings", s.getSettings)
 	g.PUT("/settings", s.updateSettings)
+	// 面板自身的 HTTPS 证书与业务证书分开管理。
+	g.GET("/panel-tls", s.getPanelTLS)
+	g.PUT("/panel-tls/manual", s.updatePanelTLSManual)
+	g.POST("/panel-tls/acme/issue", s.issuePanelTLSACME)
+	g.PUT("/panel-tls/enabled", s.setPanelTLSEnabled)
 	g.GET("/settings/backup", s.backupInfo)
 	g.POST("/settings/backup/download", s.downloadBackup)
 	g.POST("/settings/backup/restore", s.restoreBackup)
+	// 数据优化：查看 SQLite 页统计并按需执行 VACUUM 回收空闲页。
+	g.GET("/database/stats", s.databaseStats)
+	g.POST("/database/vacuum", s.vacuumDatabase)
 	g.POST("/settings/test-mail", s.testMail)
 	g.POST("/settings/test-channel", s.testChannel)
 	g.POST("/settings/test-security-notify", s.testSecurityNotify)

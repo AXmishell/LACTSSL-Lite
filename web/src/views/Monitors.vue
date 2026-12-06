@@ -95,6 +95,7 @@
           </div>
 
           <div class="monitor-cell monitor-actions">
+            <el-button text type="primary" size="small" @click="openDetail(monitor)">{{ t('monitors.details') }}</el-button>
             <el-button text type="primary" size="small" :loading="checking === monitor.id" @click="check(monitor)">{{ t('monitors.checkNow') }}</el-button>
             <el-button text size="small" @click="openEdit(monitor)">{{ t('monitors.edit') }}</el-button>
             <el-button text type="danger" size="small" @click="remove(monitor)">{{ t('monitors.delete') }}</el-button>
@@ -114,6 +115,191 @@
         <span v-else class="muted">{{ t('common.totalItems', { count: monitors.length }) }}</span>
       </div>
     </div>
+
+    <!-- 证书详情 -->
+    <el-drawer
+      v-model="detailVisible"
+      :size="isNarrow ? '100%' : '760px'"
+      destroy-on-close
+      :title="detail?.monitor.name || t('monitors.detailTitle')"
+    >
+      <div v-loading="detailLoading" class="monitor-detail">
+        <template v-if="detail">
+          <div class="detail-top">
+            <div class="detail-head-main">
+              <div class="flex gap-10 wrap">
+                <el-tag :type="monitorState(detail.monitor.status).type" effect="light" round>
+                  {{ monitorState(detail.monitor.status).label }}
+                </el-tag>
+                <span class="tag-soft tag-gray mono">{{ detail.monitor.target }}</span>
+              </div>
+              <div class="detail-meta">
+                <span>
+                  <span class="muted">{{ t('monitors.checkedAt') }}:</span>
+                  {{ detail.monitor.last_check_at ? formatDate(detail.monitor.last_check_at) : t('monitors.notChecked') }}
+                </span>
+                <span v-if="detail.certificate && detail.connection.snapshot_at">
+                  <span class="muted">{{ t('monitors.lastSuccessAt') }}:</span>
+                  {{ formatDate(detail.connection.snapshot_at) }}
+                </span>
+              </div>
+            </div>
+            <div class="detail-head-actions">
+              <el-button :icon="Refresh" :loading="detailRefreshing" @click="detailCheck">{{ t('monitors.refresh') }}</el-button>
+              <el-button type="primary" :icon="Download" :disabled="!detail.fullchain_pem" @click="downloadCertificate">
+                {{ t('monitors.downloadCert') }}
+              </el-button>
+            </div>
+          </div>
+
+          <el-alert
+            v-if="detail.stale"
+            class="detail-alert"
+            type="warning"
+            :closable="false"
+            show-icon
+            :title="t('monitors.staleTitle')"
+            :description="t('monitors.staleHint', { time: formatDate(detail.connection.snapshot_at) })"
+          />
+
+          <template v-if="detail.certificate">
+            <h3 class="detail-section-title">{{ t('monitors.overview') }}</h3>
+            <el-descriptions :column="isNarrow ? 1 : 2" border size="small">
+              <el-descriptions-item :label="t('certs.subject', { subject: '' }).trim()">
+                <span class="break-all">{{ detail.certificate.subject }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item :label="t('certs.issuer')">
+                <span class="break-all">{{ detail.certificate.issuer }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item :label="t('certs.serial')">
+                <span class="mono break-all">{{ detail.certificate.serial || t('common.none') }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item :label="t('monitors.remainingDays')">
+                {{ t('certs.remainingDays', { days: detail.certificate.days_left }) }}
+              </el-descriptions-item>
+              <el-descriptions-item :label="t('certs.notBefore')">{{ formatDate(detail.certificate.not_before) }}</el-descriptions-item>
+              <el-descriptions-item :label="t('certs.notAfter')">{{ formatDate(detail.certificate.not_after) }}</el-descriptions-item>
+              <el-descriptions-item :label="t('monitors.signatureAlgorithm')">
+                <span class="break-all">{{ detail.certificate.signature_algorithm || t('common.none') }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item :label="t('monitors.publicKeyAlgorithm')">
+                <span class="break-all">
+                  {{ detail.certificate.public_key_algorithm || t('common.none') }}
+                  <template v-if="detail.certificate.key_bits"> · {{ detail.certificate.key_bits }}</template>
+                </span>
+              </el-descriptions-item>
+            </el-descriptions>
+
+            <div class="detail-section-head">
+              <h3 class="detail-section-title">{{ t('certs.includedDomains') }}</h3>
+              <el-button
+                text
+                size="small"
+                :icon="CopyDocument"
+                :disabled="!detail.certificate.dns_names?.length"
+                @click="copyDomains"
+              >
+                {{ t('monitors.copyDomains') }}
+              </el-button>
+            </div>
+            <div class="flex wrap gap-6">
+              <span v-if="detail.certificate.is_wildcard" class="tag-soft tag-amber">{{ t('monitors.wildcard') }}</span>
+              <span v-for="domain in detail.certificate.dns_names" :key="domain" class="tag-soft tag-gray">{{ domain }}</span>
+              <span v-if="!detail.certificate.dns_names?.length" class="muted">{{ t('common.none') }}</span>
+            </div>
+
+            <h3 class="detail-section-title">{{ t('monitors.score') }}</h3>
+            <div class="analysis-box">
+              <div class="score-ring" :style="{ background: scoreGradient }">
+                <span :style="{ color: levelInfo(detail.certificate.level).color }">{{ detail.certificate.score }}</span>
+              </div>
+              <div class="analysis-main">
+                <div class="flex gap-10 wrap">
+                  <span class="tag-soft" :class="levelInfo(detail.certificate.level).tag">{{ levelInfo(detail.certificate.level).label }}</span>
+                  <span class="muted">{{ t('certs.signatureInfo', { algorithm: detail.certificate.signature_algorithm }) }}</span>
+                  <span class="muted">{{ t('certs.validityInfo', { days: detail.certificate.validity_days }) }}</span>
+                </div>
+                <div v-if="detail.certificate.issues?.length" class="issue-list">
+                  <div v-for="issue in detail.certificate.issues" :key="issue" class="issue-item">
+                    <el-icon color="#d97706"><Warning /></el-icon>{{ issue }}
+                  </div>
+                </div>
+                <div v-else class="issue-item ok">
+                  <el-icon color="#10b981"><CircleCheck /></el-icon>{{ t('certs.noIssues') }}
+                </div>
+              </div>
+            </div>
+
+            <h3 class="detail-section-title">{{ t('certs.chainTab') }}</h3>
+            <div v-if="!detail.certificate.chain?.length" class="muted">{{ t('monitors.chainEmpty') }}</div>
+            <div v-for="(item, index) in detail.certificate.chain" :key="index" class="chain-item">
+              <div class="flex-between">
+                <strong>#{{ index + 1 }} {{ index === 0 ? t('certs.leaf') : item.is_ca ? t('certs.intermediate') : t('certs.chain') }}</strong>
+                <span class="tag-soft" :class="item.is_ca ? 'tag-blue' : 'tag-green'">{{ item.is_ca ? 'CA' : 'Leaf' }}</span>
+              </div>
+              <div class="muted mt-12 break-all">{{ t('certs.subject', { subject: item.subject }) }}</div>
+              <div class="muted break-all">{{ t('certs.chainIssuer', { issuer: item.issuer }) }}</div>
+              <div class="muted">{{ t('certs.validity', { from: formatDate(item.not_before, false), to: formatDate(item.not_after, false) }) }}</div>
+              <div class="muted break-all">{{ t('certs.algorithm', { signature: item.signature_algorithm, key: item.public_key }) }}</div>
+            </div>
+          </template>
+
+          <div v-else class="detail-empty">
+            <el-icon size="34" color="#94a3b8"><Document /></el-icon>
+            <h3>{{ t('monitors.noDetail') }}</h3>
+            <p class="muted">{{ t('monitors.noDetailHint') }}</p>
+            <el-button type="primary" :icon="Refresh" :loading="detailRefreshing" @click="detailCheck">
+              {{ t('monitors.checkNow') }}
+            </el-button>
+          </div>
+
+          <h3 class="detail-section-title">{{ t('monitors.connection') }}</h3>
+          <el-descriptions :column="isNarrow ? 1 : 2" border size="small">
+            <el-descriptions-item :label="t('monitors.tlsVersion')">{{ detail.connection.tls_version || t('common.none') }}</el-descriptions-item>
+            <el-descriptions-item :label="t('monitors.cipherSuite')">
+              <span class="break-all">{{ detail.connection.cipher_suite || t('common.none') }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('monitors.alpn')">{{ detail.connection.alpn || t('common.none') }}</el-descriptions-item>
+            <el-descriptions-item :label="t('monitors.remoteAddr')">
+              <span class="mono break-all">{{ detail.connection.remote_addr || t('common.none') }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('monitors.serverName')" :span="isNarrow ? 1 : 2">
+              <span class="break-all">{{ detail.connection.server_name || t('common.none') }}</span>
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <div class="trust-list">
+            <div class="trust-item">
+              <div class="trust-head">{{ t('monitors.hostnameOk') }}</div>
+              <div v-if="detail.trust.hostname_ok" class="trust-status trust-ok">
+                <el-icon><CircleCheck /></el-icon>{{ t('monitors.hostnameOk') }}
+              </div>
+              <div v-else class="trust-status trust-failed">
+                <el-icon><CircleClose /></el-icon>{{ t('monitors.hostnameFailed') }}
+              </div>
+              <div v-if="!detail.trust.hostname_ok && detail.trust.hostname_error" class="trust-error break-all">
+                {{ detail.trust.hostname_error }}
+              </div>
+            </div>
+            <div class="trust-item">
+              <div class="trust-head">{{ t('certs.chainTab') }}</div>
+              <div v-if="!detail.trust.chain_checked" class="trust-status trust-skip">
+                <el-icon><Warning /></el-icon>{{ t('monitors.chainUnchecked') }}
+              </div>
+              <div v-else-if="detail.trust.chain_ok" class="trust-status trust-ok">
+                <el-icon><CircleCheck /></el-icon>{{ t('monitors.chainOk') }}
+              </div>
+              <div v-else class="trust-status trust-failed">
+                <el-icon><CircleClose /></el-icon>{{ t('monitors.chainFailed') }}
+              </div>
+              <div v-if="detail.trust.chain_checked && !detail.trust.chain_ok && detail.trust.chain_error" class="trust-error break-all">
+                {{ detail.trust.chain_error }}
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </el-drawer>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? t('monitors.editTitle') : t('monitors.addTitle')" width="520px" destroy-on-close>
       <el-form :model="form" label-position="top">
@@ -146,19 +332,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Close, Delete, Plus, Refresh } from '@element-plus/icons-vue'
+import { CircleCheck, CircleClose, Close, CopyDocument, Delete, Document, Download, Plus, Refresh, Warning } from '@element-plus/icons-vue'
 import { api } from '../api'
 import { apiErrorMessage, daysLeft, formatDate, monitorState } from '../utils'
-import type { Monitor } from '../types'
+import type { Monitor, MonitorDetail } from '../types'
 
 interface MonitorForm {
   name: string
   target: string
   interval_hours: number
   enabled: boolean
+}
+
+interface LevelInfo {
+  label: string
+  color: string
+  tag: string
 }
 
 const { t } = useI18n()
@@ -171,6 +363,13 @@ const editingId = ref(0)
 const selectedIds = ref<number[]>([])
 const showBatchBar = computed(() => selectedIds.value.length > 0)
 const batchDeleting = ref(false)
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detailRefreshing = ref(false)
+const detail = ref<MonitorDetail | null>(null)
+const detailId = ref(0)
+const isNarrow = ref(false)
+let narrowQuery: MediaQueryList | null = null
 
 const form = ref<MonitorForm>({ name: '', target: '', interval_hours: 24, enabled: true })
 
@@ -193,6 +392,24 @@ function remainingColor(value?: string | null): string {
   if (left < 0) return '#ef4444'
   if (left <= 30) return '#f59e0b'
   return '#10b981'
+}
+
+const certificate = computed(() => detail.value?.certificate || null)
+
+const scoreGradient = computed(() => {
+  const score = certificate.value?.score || 0
+  const color = levelInfo(certificate.value?.level).color
+  return `conic-gradient(${color} 0 ${score}%, #e2e8f0 ${score}% 100%)`
+})
+
+function levelInfo(level?: string): LevelInfo {
+  const map: Record<string, LevelInfo> = {
+    excellent: { label: t('certs.levelExcellent'), color: '#10b981', tag: 'tag-green' },
+    good: { label: t('certs.levelGood'), color: '#2563eb', tag: 'tag-blue' },
+    warning: { label: t('certs.levelWarning'), color: '#f59e0b', tag: 'tag-amber' },
+    danger: { label: t('certs.levelDanger'), color: '#ef4444', tag: 'tag-red' }
+  }
+  return (level && map[level]) || map.good
 }
 
 async function load(): Promise<void> {
@@ -263,6 +480,91 @@ async function check(monitor: Monitor): Promise<void> {
     ElMessage.error(apiErrorMessage(error))
     checking.value = 0
   }
+}
+
+async function openDetail(monitor: Monitor): Promise<void> {
+  dialogVisible.value = false
+  detailId.value = monitor.id
+  detail.value = null
+  detailVisible.value = true
+  await loadDetail(monitor.id)
+}
+
+async function loadDetail(id: number, closeOnError = true): Promise<void> {
+  detailLoading.value = true
+  try {
+    detail.value = await api.get<MonitorDetail>(`/monitors/${id}/detail`)
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+    if (closeOnError) detailVisible.value = false
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+async function detailCheck(): Promise<void> {
+  const id = detailId.value
+  if (!id || detailRefreshing.value) return
+  detailRefreshing.value = true
+  try {
+    await api.post(`/monitors/${id}/check`)
+    ElMessage.success(t('monitors.checking'))
+    window.setTimeout(() => {
+      void refreshDetail(id)
+    }, 2500)
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+    detailRefreshing.value = false
+  }
+}
+
+async function refreshDetail(id: number): Promise<void> {
+  try {
+    if (detailVisible.value && detailId.value === id) {
+      await loadDetail(id, false)
+    }
+    await load()
+  } finally {
+    detailRefreshing.value = false
+  }
+}
+
+function safeFileName(value: string): string {
+  const cleaned = value.replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '')
+  return cleaned || 'certificate'
+}
+
+function downloadCertificate(): void {
+  const pem = detail.value?.fullchain_pem
+  if (!pem) {
+    ElMessage.warning(t('monitors.noDetail'))
+    return
+  }
+  const name = detail.value?.monitor.name || detail.value?.monitor.target || 'certificate'
+  const blob = new Blob([pem], { type: 'application/x-pem-file' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${safeFileName(name)}.pem`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+async function copyDomains(): Promise<void> {
+  const names = certificate.value?.dns_names || []
+  if (!names.length) return
+  try {
+    await navigator.clipboard.writeText(names.join('\n'))
+    ElMessage.success(t('monitors.copied'))
+  } catch {
+    ElMessage.error(t('monitors.copyFailed'))
+  }
+}
+
+function applyNarrow(event: MediaQueryList | MediaQueryListEvent): void {
+  isNarrow.value = event.matches
 }
 
 async function remove(monitor: Monitor): Promise<void> {
@@ -337,7 +639,17 @@ async function batchDelete(): Promise<void> {
   await load()
 }
 
-onMounted(load)
+onMounted(() => {
+  narrowQuery = window.matchMedia('(max-width: 768px)')
+  applyNarrow(narrowQuery)
+  narrowQuery.addEventListener('change', applyNarrow)
+  void load()
+})
+
+onBeforeUnmount(() => {
+  narrowQuery?.removeEventListener('change', applyNarrow)
+  narrowQuery = null
+})
 </script>
 
 <style scoped>
@@ -402,7 +714,7 @@ onMounted(load)
 .monitor-list-head,
 .monitor-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.5fr) 120px minmax(0, 1.2fr) 150px 232px;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.5fr) 120px minmax(0, 1.2fr) 150px 280px;
   align-items: center;
   gap: 16px;
 }
@@ -523,6 +835,144 @@ onMounted(load)
   color: #94a3b8;
   margin-top: 6px;
 }
+.monitor-detail {
+  min-height: 120px;
+}
+.detail-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 8px;
+  flex-wrap: wrap;
+}
+.detail-head-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12.5px;
+  color: #475569;
+}
+.detail-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.detail-alert {
+  margin-bottom: 18px;
+}
+.detail-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 10px;
+}
+.detail-section-head .detail-section-title {
+  margin: 0;
+}
+.detail-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 22px 0 10px;
+}
+.analysis-box {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  padding: 20px;
+  border: 1px solid #e6eaf2;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fbfdff, #f5f9ff);
+}
+.analysis-main {
+  flex: 1;
+  min-width: 0;
+}
+.issue-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.issue-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #b45309;
+  background: #fffbeb;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.issue-item.ok {
+  color: #047857;
+  background: #ecfdf5;
+  margin-top: 12px;
+}
+.trust-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.trust-item {
+  border: 1px solid var(--kp-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fcfdff;
+}
+.trust-head {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+.trust-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.trust-ok {
+  color: #047857;
+}
+.trust-failed {
+  color: #dc2626;
+}
+.trust-skip {
+  color: #64748b;
+}
+.trust-error {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #dc2626;
+}
+.detail-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 36px 16px;
+  margin-top: 8px;
+  border: 1px dashed #e2e8f0;
+  border-radius: 16px;
+}
+.detail-empty h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+.detail-empty p {
+  margin: 0 0 14px;
+}
 
 @media (max-width: 1100px) {
   .monitor-list-head {
@@ -561,6 +1011,26 @@ onMounted(load)
   /* 表格占满一屏剩余高度，列表在卡片内部滚动。 */
   .monitor-page > .page-head {
     flex: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .detail-top {
+    flex-direction: column;
+  }
+  .detail-head-actions {
+    width: 100%;
+  }
+  .detail-head-actions :deep(.el-button) {
+    flex: 1;
+  }
+  .analysis-box {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .trust-list {
+    grid-template-columns: 1fr;
   }
 }
 </style>

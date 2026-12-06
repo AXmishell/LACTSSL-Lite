@@ -46,15 +46,12 @@ func (s *Server) matchDeployAccountObjects(c *gin.Context) {
 		return
 	}
 	deployConfig := service.FilterDeployConfig(def, service.MergeDeployConfig(def, item.Config, body.Config))
-	if service.DeployObjectIsSingleton(def, deployConfig) {
+	object, resolved := service.ResolveDeployObject(def, deployConfig)
+	if !resolved || object.Singleton || object.Field == "" {
 		ok(c, gin.H{"field": "", "multiple": false, "values": []string{}})
 		return
 	}
-	fieldKey, multiple, _, found := service.DeployObjectFieldInfo(def, deployConfig)
-	if !found {
-		ok(c, gin.H{"field": "", "multiple": false, "values": []string{}})
-		return
-	}
+	fieldKey, multiple := object.Field, object.Multiple
 
 	plan, err := s.Manager.PlanDeployObjects(c.Request.Context(), item, deployConfig, string(locale(c)))
 	if err != nil {
@@ -69,8 +66,9 @@ func (s *Server) matchDeployAccountObjects(c *gin.Context) {
 			return
 		}
 		plan.Objects = objects
-	} else if plan.Multiple {
-		multiple = true
+	} else {
+		object = service.MergeDeployObjectPlan(def, object, plan.Field, plan.Multiple)
+		fieldKey, multiple = object.Field, object.Multiple
 	}
 
 	values := service.DeployObjectValues(service.MatchDeployObjects(plan.Objects, nil, domains))

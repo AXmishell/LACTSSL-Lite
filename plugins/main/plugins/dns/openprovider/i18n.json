@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.openprovider.label": "Openprovider"
+  },
+  "ja-JP": {
+    "meta.dns.openprovider.label": "Openprovider"
+  },
+  "ru-RU": {
+    "meta.dns.openprovider.label": "Openprovider"
+  },
+  "zh-CN": {
+    "meta.dns.openprovider.label": "Openprovider"
+  },
+  "zh-TW": {
+    "meta.dns.openprovider.label": "Openprovider"
+  }
+}

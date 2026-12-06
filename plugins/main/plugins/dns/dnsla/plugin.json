@@ -1,0 +1,19 @@
+{
+  "value": "dnsla",
+  "label_key": "meta.dns.dnsla.label",
+  "fields": [
+    {
+      "key": "dnsla_api_id",
+      "label": "API ID",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "dnsla_api_secret",
+      "label": "API secret",
+      "type": "password",
+      "required": true,
+      "secret": true
+    }
+  ]
+}

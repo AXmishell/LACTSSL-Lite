@@ -1,6 +1,19 @@
 {
   "dns": [
     {
+      "value": "abion",
+      "label_key": "meta.dns.abion.label",
+      "fields": [
+        {
+          "key": "abion_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "acmedns",
       "label_key": "meta.dns.acmedns.label",
       "desc_key": "meta.dns.acmedns.desc",
@@ -303,67 +316,6 @@
       ]
     },
     {
-      "value": "azure",
-      "label_key": "meta.dns.azure.label",
-      "desc_key": "meta.dns.azure.desc",
-      "fields": [
-        {
-          "key": "azure_zone_name",
-          "label_key": "meta.field.zone_name.label",
-          "type": "text",
-          "env": "AZURE_ZONE_NAME"
-        },
-        {
-          "key": "azure_metadata_endpoint",
-          "label": "Metadata Endpoint",
-          "type": "text",
-          "env": "AZURE_METADATA_ENDPOINT"
-        },
-        {
-          "key": "azure_environment",
-          "label": "Environment",
-          "type": "text",
-          "env": "AZURE_ENVIRONMENT"
-        },
-        {
-          "key": "azure_subscription_id",
-          "label": "Subscription ID",
-          "type": "text",
-          "env": "AZURE_SUBSCRIPTION_ID"
-        },
-        {
-          "key": "azure_resource_group",
-          "label": "Resource Group",
-          "type": "text",
-          "env": "AZURE_RESOURCE_GROUP"
-        },
-        {
-          "key": "azure_client_secret",
-          "label": "Client Secret",
-          "type": "password",
-          "env": "AZURE_CLIENT_SECRET"
-        },
-        {
-          "key": "azure_client_id",
-          "label": "Client ID",
-          "type": "text",
-          "env": "AZURE_CLIENT_ID"
-        },
-        {
-          "key": "azure_tenant_id",
-          "label": "Tenant ID",
-          "type": "text",
-          "env": "AZURE_TENANT_ID"
-        },
-        {
-          "key": "azure_private_zone",
-          "label": "Private Zone",
-          "type": "text",
-          "env": "AZURE_PRIVATE_ZONE"
-        }
-      ]
-    },
-    {
       "value": "azuredns",
       "label_key": "meta.dns.azuredns.label",
       "desc_key": "meta.dns.azuredns.desc",
@@ -630,27 +582,6 @@
       ]
     },
     {
-      "value": "brandit",
-      "label_key": "meta.dns.brandit.label",
-      "desc_key": "meta.dns.brandit.desc",
-      "fields": [
-        {
-          "key": "brandit_api_key",
-          "label": "Key",
-          "type": "password",
-          "required": true,
-          "env": "BRANDIT_API_KEY"
-        },
-        {
-          "key": "brandit_api_username",
-          "label_key": "meta.field.username.label",
-          "type": "text",
-          "required": true,
-          "env": "BRANDIT_API_USERNAME"
-        }
-      ]
-    },
-    {
       "value": "bunny",
       "label_key": "meta.dns.bunny.label",
       "desc_key": "meta.dns.bunny.desc",
@@ -790,6 +721,29 @@
       ]
     },
     {
+      "value": "cloudpress",
+      "label_key": "meta.dns.cloudpress.label",
+      "fields": [
+        {
+          "key": "cloudpress_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "cloudpress_base_url",
+          "label": "API URL",
+          "type": "text"
+        },
+        {
+          "key": "cloudpress_paccount_id",
+          "label": "Account ID",
+          "type": "text"
+        }
+      ]
+    },
+    {
       "value": "cloudru",
       "label_key": "meta.dns.cloudru.label",
       "desc_key": "meta.dns.cloudru.desc",
@@ -818,25 +772,6 @@
       ]
     },
     {
-      "value": "cloudxns",
-      "label_key": "meta.dns.cloudxns.label",
-      "desc_key": "meta.dns.cloudxns.desc",
-      "fields": [
-        {
-          "key": "cloudxns_api_key",
-          "label_key": "meta.field.api_key.label.godaddy",
-          "type": "password",
-          "env": "CLOUDXNS_API_KEY"
-        },
-        {
-          "key": "cloudxns_secret_key",
-          "label_key": "meta.field.secret_key.label",
-          "type": "password",
-          "env": "CLOUDXNS_SECRET_KEY"
-        }
-      ]
-    },
-    {
       "value": "com35",
       "label_key": "meta.dns.com35.label",
       "desc_key": "meta.dns.com35.desc",
@@ -854,6 +789,19 @@
           "type": "password",
           "required": true,
           "env": "COM35_PASSWORD"
+        }
+      ]
+    },
+    {
+      "value": "connbyte",
+      "label_key": "meta.dns.connbyte.label",
+      "fields": [
+        {
+          "key": "connbyte_token",
+          "label": "Token",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -993,6 +941,25 @@
       ]
     },
     {
+      "value": "curanet",
+      "label_key": "meta.dns.curanet.label",
+      "fields": [
+        {
+          "key": "curanet_client_id",
+          "label": "Client ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "curanet_client_secret",
+          "label": "Client secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "czechia",
       "label_key": "meta.dns.czechia.label",
       "desc_key": "meta.dns.czechia.desc",
@@ -1003,6 +970,25 @@
           "type": "password",
           "required": true,
           "env": "CZECHIA_TOKEN"
+        }
+      ]
+    },
+    {
+      "value": "dandomain",
+      "label_key": "meta.dns.dandomain.label",
+      "fields": [
+        {
+          "key": "dandomain_client_id",
+          "label": "Client ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "dandomain_client_secret",
+          "label": "Client secret",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -1147,6 +1133,25 @@
       ]
     },
     {
+      "value": "dinahosting",
+      "label_key": "meta.dns.dinahosting.label",
+      "fields": [
+        {
+          "key": "dinahosting_username",
+          "label": "Username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "dinahosting_password",
+          "label": "Password",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "directadmin",
       "label_key": "meta.dns.directadmin.label",
       "desc_key": "meta.dns.directadmin.desc",
@@ -1174,6 +1179,39 @@
           "label_key": "meta.field.password.label",
           "type": "password",
           "env": "DIRECTADMIN_PASSWORD"
+        }
+      ]
+    },
+    {
+      "value": "dns51",
+      "label_key": "meta.dns.dns51.label",
+      "fields": [
+        {
+          "key": "dns51_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "dns51_api_secret",
+          "label": "API secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
+      "value": "dnscale",
+      "label_key": "meta.dns.dnscale.label",
+      "fields": [
+        {
+          "key": "dnscale_api_token",
+          "label": "API token",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -1229,6 +1267,25 @@
       ]
     },
     {
+      "value": "dnsla",
+      "label_key": "meta.dns.dnsla.label",
+      "fields": [
+        {
+          "key": "dnsla_api_id",
+          "label": "API ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "dnsla_api_secret",
+          "label": "API secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "dnsmadeeasy",
       "label_key": "meta.dns.dnsmadeeasy.label",
       "desc_key": "meta.dns.dnsmadeeasy.desc",
@@ -1268,17 +1325,55 @@
       ]
     },
     {
+      "value": "dnsmint",
+      "label_key": "meta.dns.dnsmint.label",
+      "fields": [
+        {
+          "key": "dnsmint_api_key",
+          "label": "API key with the dns01:write scope",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "dnspod",
       "label_key": "meta.dns.dnspod.label",
       "desc_key": "meta.dns.dnspod.desc",
       "fields": [
         {
-          "key": "api_key",
-          "label_key": "meta.field.api_key.label.dnspod",
+          "key": "api_id",
+          "label_key": "meta.field.token_id.label",
+          "type": "text",
+          "required": true,
+          "placeholder": "123456"
+        },
+        {
+          "key": "api_token",
+          "label_key": "meta.field.token.label",
           "type": "password",
           "required": true,
-          "placeholder_key": "meta.field.api_key.placeholder.dnspod",
-          "env": "DNSPOD_API_KEY"
+          "placeholder": "abcdefg..."
+        }
+      ]
+    },
+    {
+      "value": "dnsservices",
+      "label_key": "meta.dns.dnsservices.label",
+      "fields": [
+        {
+          "key": "dnsservices_username",
+          "label": "Username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "dnsservices_password",
+          "label": "Password",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -1370,6 +1465,26 @@
           "type": "password",
           "required": true,
           "env": "DYN_PASSWORD"
+        }
+      ]
+    },
+    {
+      "value": "dynadot",
+      "label_key": "meta.dns.dynadot.label",
+      "fields": [
+        {
+          "key": "dynadot_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "dynadot_api_secret",
+          "label": "API secret",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -1612,6 +1727,31 @@
       ]
     },
     {
+      "value": "euserv",
+      "label_key": "meta.dns.euserv.label",
+      "fields": [
+        {
+          "key": "euserv_email",
+          "label": "The customer email address. You can also use the customer id instead.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "euserv_password",
+          "label": "The customer account password.",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "euserv_order_id",
+          "label": "The order ID of the API contract that you want to use for this login session.",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
       "value": "excedo",
       "label_key": "meta.dns.excedo.label",
       "desc_key": "meta.dns.excedo.desc",
@@ -1629,25 +1769,6 @@
           "type": "password",
           "required": true,
           "env": "EXCEDO_API_KEY"
-        }
-      ]
-    },
-    {
-      "value": "exec",
-      "label_key": "meta.dns.exec.label",
-      "desc_key": "meta.dns.exec.desc",
-      "fields": [
-        {
-          "key": "exec_mode",
-          "label": "Mode",
-          "type": "text",
-          "env": "EXEC_MODE"
-        },
-        {
-          "key": "exec_path",
-          "label": "Path",
-          "type": "text",
-          "env": "EXEC_PATH"
         }
       ]
     },
@@ -1704,6 +1825,32 @@
           "label": "Server",
           "type": "text",
           "env": "F5XC_SERVER"
+        }
+      ]
+    },
+    {
+      "value": "feno",
+      "label_key": "meta.dns.feno.label",
+      "fields": [
+        {
+          "key": "feno_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
+      "value": "fornex",
+      "label_key": "meta.dns.fornex.label",
+      "fields": [
+        {
+          "key": "fornex_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -1804,6 +1951,26 @@
       ]
     },
     {
+      "value": "gehirn",
+      "label_key": "meta.dns.gehirn.label",
+      "fields": [
+        {
+          "key": "gehirn_token_id",
+          "label": "Token ID",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "gehirn_token_secret",
+          "label": "Token secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "gigahostno",
       "label_key": "meta.dns.gigahostno.label",
       "desc_key": "meta.dns.gigahostno.desc",
@@ -1850,6 +2017,25 @@
       ]
     },
     {
+      "value": "gname",
+      "label_key": "meta.dns.gname.label",
+      "fields": [
+        {
+          "key": "gname_app_id",
+          "label": "App ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "gname_app_key",
+          "label": "App key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "godaddy",
       "label_key": "meta.dns.godaddy.label",
       "desc_key": "meta.dns.godaddy.desc",
@@ -1871,16 +2057,15 @@
       ]
     },
     {
-      "value": "googledomains",
-      "label_key": "meta.dns.googledomains.label",
-      "desc_key": "meta.dns.googledomains.desc",
+      "value": "godaddyv3",
+      "label_key": "meta.dns.godaddyv3.label",
       "fields": [
         {
-          "key": "google_domains_access_token",
-          "label": "Google Domains Access Token",
+          "key": "godaddyv3_personal_access_token",
+          "label": "Personal Access Token (PAT)",
           "type": "password",
           "required": true,
-          "env": "GOOGLE_DOMAINS_ACCESS_TOKEN"
+          "secret": true
         }
       ]
     },
@@ -1984,6 +2169,19 @@
           "type": "password",
           "required": true,
           "env": "HOSTTECH_API_KEY"
+        }
+      ]
+    },
+    {
+      "value": "hostup",
+      "label_key": "meta.dns.hostup.label",
+      "fields": [
+        {
+          "key": "hostup_api_key",
+          "label": "API token (required scopes: read:dns, write:dns, read:domains)",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -2124,34 +2322,6 @@
           "type": "password",
           "required": true,
           "env": "SOFTLAYER_API_KEY"
-        }
-      ]
-    },
-    {
-      "value": "iij",
-      "label_key": "meta.dns.iij.label",
-      "desc_key": "meta.dns.iij.desc",
-      "fields": [
-        {
-          "key": "iij_api_access_key",
-          "label": "API Access Key",
-          "type": "password",
-          "required": true,
-          "env": "IIJ_API_ACCESS_KEY"
-        },
-        {
-          "key": "iij_api_secret_key",
-          "label": "API Secret Key",
-          "type": "password",
-          "required": true,
-          "env": "IIJ_API_SECRET_KEY"
-        },
-        {
-          "key": "iij_do_service_code",
-          "label": "Do Service Code",
-          "type": "text",
-          "required": true,
-          "env": "IIJ_DO_SERVICE_CODE"
         }
       ]
     },
@@ -2401,27 +2571,6 @@
       ]
     },
     {
-      "value": "iwantmyname",
-      "label_key": "meta.dns.iwantmyname.label",
-      "desc_key": "meta.dns.iwantmyname.desc",
-      "fields": [
-        {
-          "key": "iwantmyname_username",
-          "label_key": "meta.field.username.label",
-          "type": "text",
-          "required": true,
-          "env": "IWANTMYNAME_USERNAME"
-        },
-        {
-          "key": "iwantmyname_password",
-          "label_key": "meta.field.password.label",
-          "type": "password",
-          "required": true,
-          "env": "IWANTMYNAME_PASSWORD"
-        }
-      ]
-    },
-    {
       "value": "jdcloud",
       "label_key": "meta.dns.jdcloud.label",
       "desc_key": "meta.dns.jdcloud.desc",
@@ -2479,6 +2628,19 @@
           "label_key": "meta.field.password.label",
           "type": "password",
           "env": "JOKER_PASSWORD"
+        }
+      ]
+    },
+    {
+      "value": "katapult",
+      "label_key": "meta.dns.katapult.label",
+      "fields": [
+        {
+          "key": "katapult_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -2828,6 +2990,26 @@
       ]
     },
     {
+      "value": "myra",
+      "label_key": "meta.dns.myra.label",
+      "fields": [
+        {
+          "key": "myra_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "myra_api_secret",
+          "label": "API secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "mythicbeasts",
       "label_key": "meta.dns.mythicbeasts.label",
       "desc_key": "meta.dns.mythicbeasts.desc",
@@ -2984,6 +3166,19 @@
       ]
     },
     {
+      "value": "nederhost",
+      "label_key": "meta.dns.nederhost.label",
+      "fields": [
+        {
+          "key": "nederhost_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "neodigit",
       "label_key": "meta.dns.neodigit.label",
       "desc_key": "meta.dns.neodigit.desc",
@@ -3026,6 +3221,19 @@
       ]
     },
     {
+      "value": "netcupv1",
+      "label_key": "meta.dns.netcupv1.label",
+      "fields": [
+        {
+          "key": "netcupv1_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "netlify",
       "label_key": "meta.dns.netlify.label",
       "desc_key": "meta.dns.netlify.desc",
@@ -3050,6 +3258,44 @@
           "type": "password",
           "required": true,
           "env": "NETNOD_TOKEN"
+        }
+      ]
+    },
+    {
+      "value": "nexdns",
+      "label_key": "meta.dns.nexdns.label",
+      "fields": [
+        {
+          "key": "nexdns_api_token",
+          "label": "API token",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
+      "value": "ngenix",
+      "label_key": "meta.dns.ngenix.label",
+      "fields": [
+        {
+          "key": "ngenix_username",
+          "label": "Username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "ngenix_token",
+          "label": "API token",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "ngenix_customer_id",
+          "label": "Customer ID",
+          "type": "text",
+          "required": true
         }
       ]
     },
@@ -3185,6 +3431,24 @@
       ]
     },
     {
+      "value": "nordname",
+      "label_key": "meta.dns.nordname.label",
+      "fields": [
+        {
+          "key": "nordname_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "nordname_customer_uuid",
+          "label": "UUID of the customer to access.",
+          "type": "text"
+        }
+      ]
+    },
+    {
       "value": "ns1",
       "label_key": "meta.dns.ns1.label",
       "desc_key": "meta.dns.ns1.desc",
@@ -3213,6 +3477,19 @@
       ]
     },
     {
+      "value": "omglol",
+      "label_key": "meta.dns.omglol.label",
+      "fields": [
+        {
+          "key": "omglol_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "onecloudru",
       "label_key": "meta.dns.onecloudru.label",
       "desc_key": "meta.dns.onecloudru.desc",
@@ -3237,6 +3514,38 @@
           "type": "password",
           "required": true,
           "env": "ONLINENET_API_TOKEN"
+        }
+      ]
+    },
+    {
+      "value": "openprovider",
+      "label_key": "meta.dns.openprovider.label",
+      "fields": [
+        {
+          "key": "openprovider_username",
+          "label": "The user's name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "openprovider_password",
+          "label": "The user's password",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
+      "value": "opusdns",
+      "label_key": "meta.dns.opusdns.label",
+      "fields": [
+        {
+          "key": "opusdns_api_key",
+          "label": "API key (format: opk_...)",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -3461,6 +3770,25 @@
       ]
     },
     {
+      "value": "pointdns",
+      "label_key": "meta.dns.pointdns.label",
+      "fields": [
+        {
+          "key": "pointdns_username",
+          "label": "Username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "pointdns_password",
+          "label": "Password",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "porkbun",
       "label_key": "meta.dns.porkbun.label",
       "desc_key": "meta.dns.porkbun.desc",
@@ -3482,6 +3810,37 @@
       ]
     },
     {
+      "value": "poweradmin",
+      "label_key": "meta.dns.poweradmin.label",
+      "fields": [
+        {
+          "key": "poweradmin_base_url",
+          "label": "Base URL",
+          "type": "text"
+        },
+        {
+          "key": "poweradmin_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
+      "value": "primedns",
+      "label_key": "meta.dns.primedns.label",
+      "fields": [
+        {
+          "key": "primedns_api_key",
+          "label": "API key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "rackspace",
       "label_key": "meta.dns.rackspace.label",
       "desc_key": "meta.dns.rackspace.desc",
@@ -3499,6 +3858,25 @@
           "type": "password",
           "required": true,
           "env": "RACKSPACE_API_KEY"
+        }
+      ]
+    },
+    {
+      "value": "rage4",
+      "label_key": "meta.dns.rage4.label",
+      "fields": [
+        {
+          "key": "rage4_username",
+          "label": "Username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "rage4_password",
+          "label": "Password",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -3572,68 +3950,6 @@
           "label": "TLS Key",
           "type": "password",
           "env": "REGRU_TLS_KEY"
-        }
-      ]
-    },
-    {
-      "value": "rfc2136",
-      "label_key": "meta.dns.rfc2136.label",
-      "desc_key": "meta.dns.rfc2136.desc",
-      "fields": [
-        {
-          "key": "nameserver",
-          "label_key": "meta.field.nameserver.label",
-          "type": "text",
-          "required": true,
-          "placeholder_key": "meta.field.nameserver.placeholder",
-          "help_key": "meta.field.nameserver.help",
-          "env": "DNSUPDATE_NAMESERVER"
-        },
-        {
-          "key": "tsig_key",
-          "label_key": "meta.field.tsig_key.label",
-          "type": "text",
-          "help_key": "meta.field.tsig_key.help",
-          "env": "DNSUPDATE_TSIG_KEY"
-        },
-        {
-          "key": "tsig_secret",
-          "label_key": "meta.field.tsig_secret.label",
-          "type": "password",
-          "env": "DNSUPDATE_TSIG_SECRET"
-        },
-        {
-          "key": "tsig_algorithm",
-          "label_key": "meta.field.tsig_algorithm.label",
-          "type": "text",
-          "placeholder_key": "meta.field.tsig_algorithm.placeholder",
-          "help_key": "meta.field.tsig_algorithm.help",
-          "env": "DNSUPDATE_TSIG_ALGORITHM"
-        },
-        {
-          "key": "zones",
-          "label_key": "meta.field.zones.label",
-          "type": "text",
-          "help_key": "meta.field.zones.help",
-          "env": "DNSUPDATE_ZONES"
-        },
-        {
-          "key": "allow_legacy_md5",
-          "label_key": "meta.field.allow_legacy_md5.label",
-          "type": "select",
-          "help_key": "meta.field.allow_legacy_md5.help",
-          "default": "false",
-          "env": "DNSUPDATE_ALLOW_LEGACY_MD5",
-          "options": [
-            {
-              "label_key": "meta.field.boolean.false",
-              "value": "false"
-            },
-            {
-              "label_key": "meta.field.boolean.true",
-              "value": "true"
-            }
-          ]
         }
       ]
     },
@@ -3771,6 +4087,25 @@
       ]
     },
     {
+      "value": "scannet",
+      "label_key": "meta.dns.scannet.label",
+      "fields": [
+        {
+          "key": "scannet_client_id",
+          "label": "Client ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "scannet_client_secret",
+          "label": "Client secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "selectel",
       "label_key": "meta.dns.selectel.label",
       "desc_key": "meta.dns.selectel.desc",
@@ -3869,6 +4204,25 @@
           "type": "text",
           "required": true,
           "env": "SELFHOSTDE_RECORDS_MAPPING"
+        }
+      ]
+    },
+    {
+      "value": "selfhostdev2",
+      "label_key": "meta.dns.selfhostdev2.label",
+      "fields": [
+        {
+          "key": "selfhostdev2_api_keys",
+          "label": "API keys mapping with domains (ex: example.com:xx.yy,example.org:ww.zz).",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "selfhostdev2_records_mapping",
+          "label": "Record IDs mapping with domains (ex: example.com:123:456,example.org:789,foo.example.com:147).",
+          "type": "text",
+          "required": true
         }
       ]
     },
@@ -4042,6 +4396,26 @@
       ]
     },
     {
+      "value": "tele3",
+      "label_key": "meta.dns.tele3.label",
+      "fields": [
+        {
+          "key": "tele3_key",
+          "label": "Key",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "tele3_secret",
+          "label": "Secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "tencentcloud",
       "label_key": "meta.dns.tencentcloud.label",
       "desc_key": "meta.dns.tencentcloud.desc",
@@ -4207,6 +4581,25 @@
           "type": "password",
           "required": true,
           "env": "VARIOMEDIA_API_TOKEN"
+        }
+      ]
+    },
+    {
+      "value": "veesp",
+      "label_key": "meta.dns.veesp.label",
+      "fields": [
+        {
+          "key": "veesp_username",
+          "label": "Username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "veesp_password",
+          "label": "Password",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -4456,6 +4849,44 @@
       ]
     },
     {
+      "value": "wannafind",
+      "label_key": "meta.dns.wannafind.label",
+      "fields": [
+        {
+          "key": "wannafind_client_id",
+          "label": "Client ID",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "wannafind_client_secret",
+          "label": "Client secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
+      "value": "webglobe",
+      "label_key": "meta.dns.webglobe.label",
+      "fields": [
+        {
+          "key": "webglobe_login",
+          "label": "Username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "webglobe_api_key",
+          "label": "API token",
+          "type": "password",
+          "required": true,
+          "secret": true
+        }
+      ]
+    },
+    {
       "value": "webnames",
       "label_key": "meta.dns.webnames.label",
       "desc_key": "meta.dns.webnames.desc",
@@ -4554,6 +4985,25 @@
       ]
     },
     {
+      "value": "xinnet",
+      "label_key": "meta.dns.xinnet.label",
+      "fields": [
+        {
+          "key": "xinnet_secret",
+          "label": "Application secret",
+          "type": "password",
+          "required": true,
+          "secret": true
+        },
+        {
+          "key": "xinnet_agent_id",
+          "label": "Agent ID",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
       "value": "yandex",
       "label_key": "meta.dns.yandex.label",
       "desc_key": "meta.dns.yandex.desc",
@@ -4606,6 +5056,19 @@
           "type": "text",
           "required": true,
           "env": "YANDEX_CLOUD_FOLDER_ID"
+        }
+      ]
+    },
+    {
+      "value": "zilore",
+      "label_key": "meta.dns.zilore.label",
+      "fields": [
+        {
+          "key": "zilore_access_key",
+          "label": "Access key",
+          "type": "password",
+          "required": true,
+          "secret": true
         }
       ]
     },
@@ -4773,6 +5236,24 @@
             "value": "panel"
           }
         }
+      ],
+      "object_rules": [
+        {
+          "field": "website",
+          "kind": "site",
+          "show_if": {
+            "key": "target",
+            "value": "site"
+          }
+        },
+        {
+          "singleton": true,
+          "kind": "panel",
+          "show_if": {
+            "key": "target",
+            "value": "panel"
+          }
+        }
       ]
     },
     {
@@ -4847,6 +5328,12 @@
             }
           ]
         }
+      ],
+      "object_rules": [
+        {
+          "singleton": true,
+          "kind": "panel"
+        }
       ]
     },
     {
@@ -4909,6 +5396,12 @@
           "label_key": "meta.field.website.label",
           "type": "text",
           "help_key": "meta.field.website.help"
+        }
+      ],
+      "object_rules": [
+        {
+          "field": "website",
+          "kind": "site"
         }
       ]
     },
@@ -4995,6 +5488,26 @@
             "value": "site"
           }
         }
+      ],
+      "object_rules": [
+        {
+          "field": "websites",
+          "multiple": true,
+          "fallback": true,
+          "kind": "site",
+          "show_if": {
+            "key": "target",
+            "value": "site"
+          }
+        },
+        {
+          "singleton": true,
+          "kind": "panel",
+          "show_if": {
+            "key": "target",
+            "value": "panel"
+          }
+        }
       ]
     },
     {
@@ -5040,6 +5553,12 @@
               "value": "true"
             }
           ]
+        }
+      ],
+      "object_rules": [
+        {
+          "singleton": true,
+          "kind": "panel"
         }
       ]
     },
@@ -5468,6 +5987,35 @@
           "options_source": "baota_sites",
           "multiple": true
         }
+      ],
+      "object_rules": [
+        {
+          "field": "sites",
+          "multiple": true,
+          "fallback": true,
+          "kind": "site",
+          "show_if": {
+            "key": "target",
+            "value": "site"
+          }
+        },
+        {
+          "field": "sites",
+          "multiple": true,
+          "kind": "site",
+          "show_if": {
+            "key": "target",
+            "value": "docker"
+          }
+        },
+        {
+          "singleton": true,
+          "kind": "panel",
+          "show_if": {
+            "key": "target",
+            "value": "panel"
+          }
+        }
       ]
     },
     {
@@ -5518,6 +6066,13 @@
           "options_source": "baota_sites",
           "multiple": true
         }
+      ],
+      "object_rules": [
+        {
+          "field": "sites",
+          "multiple": true,
+          "kind": "site"
+        }
       ]
     },
     {
@@ -5556,6 +6111,12 @@
               "value": "true"
             }
           ]
+        }
+      ],
+      "object_rules": [
+        {
+          "singleton": true,
+          "kind": "panel"
         }
       ]
     },
@@ -5603,6 +6164,14 @@
           "label_key": "meta.field.sites.label",
           "type": "text",
           "help_key": "meta.field.sites.help"
+        }
+      ],
+      "object_rules": [
+        {
+          "field": "sites",
+          "multiple": true,
+          "fallback": true,
+          "kind": "site"
         }
       ]
     },
@@ -6248,13 +6817,23 @@
           "key": "domains",
           "label_key": "meta.field.qiniu_domains.label",
           "type": "text",
-          "help_key": "meta.field.qiniu_domains.help"
+          "help_key": "meta.field.qiniu_domains.help",
+          "options_source": "qiniu_domains",
+          "multiple": true
         },
         {
           "key": "cert_name",
           "label_key": "meta.field.cert_name.label",
           "type": "text",
           "help_key": "meta.field.cert_name.help"
+        }
+      ],
+      "object_rules": [
+        {
+          "field": "domains",
+          "multiple": true,
+          "fallback": true,
+          "kind": "domain"
         }
       ]
     },
@@ -6282,13 +6861,23 @@
           "key": "domains",
           "label_key": "meta.field.domains.label",
           "type": "text",
-          "help_key": "meta.field.domains.help"
+          "help_key": "meta.field.domains.help",
+          "options_source": "qiniu_domains",
+          "multiple": true
         },
         {
           "key": "cert_name",
           "label_key": "meta.field.cert_name.label",
           "type": "text",
           "help_key": "meta.field.cert_name.help"
+        }
+      ],
+      "object_rules": [
+        {
+          "field": "domains",
+          "multiple": true,
+          "fallback": true,
+          "kind": "domain"
         }
       ]
     },
@@ -6316,13 +6905,23 @@
           "key": "domains",
           "label_key": "meta.field.kodo_domains.label",
           "type": "text",
-          "help_key": "meta.field.kodo_domains.help"
+          "help_key": "meta.field.kodo_domains.help",
+          "options_source": "qiniu_domains",
+          "multiple": true
         },
         {
           "key": "cert_name",
           "label_key": "meta.field.cert_name.label",
           "type": "text",
           "help_key": "meta.field.cert_name.help"
+        }
+      ],
+      "object_rules": [
+        {
+          "field": "domains",
+          "multiple": true,
+          "fallback": true,
+          "kind": "domain"
         }
       ]
     },
@@ -6418,6 +7017,24 @@
             "value": "waf"
           }
         }
+      ],
+      "object_rules": [
+        {
+          "singleton": true,
+          "kind": "panel",
+          "show_if": {
+            "key": "target",
+            "value": "panel"
+          }
+        },
+        {
+          "singleton": true,
+          "kind": "panel",
+          "show_if": {
+            "key": "target",
+            "value": "portal"
+          }
+        }
       ]
     },
     {
@@ -6457,6 +7074,12 @@
             }
           ]
         }
+      ],
+      "object_rules": [
+        {
+          "singleton": true,
+          "kind": "panel"
+        }
       ]
     },
     {
@@ -6495,6 +7118,12 @@
               "value": "true"
             }
           ]
+        }
+      ],
+      "object_rules": [
+        {
+          "singleton": true,
+          "kind": "panel"
         }
       ]
     },

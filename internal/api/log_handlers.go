@@ -34,7 +34,8 @@ func (s *Server) listLogs(c *gin.Context) {
 	if page < 1 {
 		page = 1
 	}
-	if size < 1 || size > 200 {
+	// 每页条数不设上限，由前端自行控制；这里只兜底非法值。
+	if size < 1 {
 		size = 50
 	}
 	filter, err := parseLogFilter(c)

@@ -15,6 +15,7 @@ import (
 	hostcommon "lactssl/internal/plugin/internal/host/common"
 	"lactssl/internal/plugin/internal/runtime/discovery"
 	pluginexec "lactssl/internal/plugin/internal/runtime/exec"
+	contract "lactssl/pluginsdk/contract"
 )
 
 const (
@@ -119,6 +120,8 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 					timeout:        cfg.Timeout,
 					maxOutputKB:    cfg.MaxOutputKB,
 					sandboxProfile: cfg.SandboxProfile,
+					permissions:    hostcommon.PermissionStrings(item.Manifest.Permissions),
+					contractV2:     contract.IsV2(item.Manifest.Schema),
 				},
 			})
 			result.Channels++
@@ -259,6 +262,11 @@ func inspectScript(path string, cfg DiscoverConfig) (Manifest, error) {
 	if err := json.Unmarshal([]byte(stdout), &manifest); err != nil {
 		return Manifest{}, fmt.Errorf("解析 Lua manifest 失败: %v", err)
 	}
+	if contract.IsV2(manifest.Schema) {
+		if err := manifest.NormalizeV2(); err != nil {
+			return Manifest{}, fmt.Errorf("校验 Lua manifest 失败: %w", err)
+		}
+	}
 	return manifest, nil
 }
 
@@ -274,7 +282,12 @@ func InspectScript(path string, cfg DiscoverConfig) (Manifest, string, error) {
 }
 
 func validateManifest(manifest Manifest) error {
-	if manifest.Protocol != protocolVersion {
+	if contract.IsV2(manifest.Schema) {
+		// v2 清单以契约为准：类别、能力接口、权限和元数据由 contract 校验。
+		if err := manifest.ToContract().ValidateForKind(contract.KindNotify); err != nil {
+			return err
+		}
+	} else if manifest.Protocol != protocolVersion {
 		return fmt.Errorf("不支持的插件协议 %q，需要 %q", manifest.Protocol, protocolVersion)
 	}
 	if len(manifest.Channels) == 0 {
@@ -356,6 +369,10 @@ type scriptSettings struct {
 	timeout        time.Duration
 	maxOutputKB    int
 	sandboxProfile string
+	// permissions 是 v2 清单声明的权限，运行时按此注册宿主能力。
+	permissions []string
+	// contractV2 表示脚本使用 v2 能力契约，需要向运行时传递契约与权限。
+	contractV2 bool
 }
 
 type luaNotifier struct {
@@ -440,6 +457,12 @@ func (n *luaNotifier) Notify(cfg map[string]any, msg Message) error {
 			"LACTSSL_LITE_NOTIFY_PLUGIN_PROTOCOL=" + protocolVersion,
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(n.settings.timeout.Milliseconds(), 10),
 		},
+	}
+	if n.settings.contractV2 {
+		options.Env = append(options.Env,
+			"LACTSSL_LITE_PLUGIN_CONTRACT="+contract.Schema,
+			"LACTSSL_LITE_PLUGIN_PERMISSIONS="+strings.Join(n.settings.permissions, ","),
+		)
 	}
 	var stdout, stderr string
 	stdout, stderr, err = hostcommon.RunLua(context.Background(), n.script, "send", body, options)

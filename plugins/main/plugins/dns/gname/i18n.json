@@ -1,0 +1,17 @@
+{
+  "en-US": {
+    "meta.dns.gname.label": "Gname"
+  },
+  "ja-JP": {
+    "meta.dns.gname.label": "Gname"
+  },
+  "ru-RU": {
+    "meta.dns.gname.label": "Gname"
+  },
+  "zh-CN": {
+    "meta.dns.gname.label": "Gname"
+  },
+  "zh-TW": {
+    "meta.dns.gname.label": "Gname"
+  }
+}

@@ -48,11 +48,12 @@ var pluginFileNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127
 
 // uploadedPlugin 汇总上传插件脚本的清单信息，用于接口响应与操作日志。
 type uploadedPlugin struct {
-	name    string
-	version string
-	digest  string
-	items   []string
-	aliases []string
+	pluginID string
+	name     string
+	version  string
+	digest   string
+	items    []string
+	aliases  []string
 }
 
 // dropPluginInstallationsForFile 删除与插件脚本文件名匹配的仓库安装记录。
@@ -183,6 +184,8 @@ type pluginFileView struct {
 }
 
 // pluginFiles 列出指定类型的插件目录中的 Lua 脚本文件。
+// 新布局每个插件一个目录（<root>/<id>/<id>.lua），同时兼容旧的扁平脚本；
+// 每个插件只返回一行，File 始终是 Lua 文件名，前端分组逻辑保持不变。
 // 安装记录与发现结果用于标注来源和提供的条目；
 // 即使 manifest 无法解析，文件仍会列出，方便管理员删除损坏的脚本。
 func (s *Server) pluginFiles(kind string) []pluginFileView {
@@ -210,18 +213,19 @@ func (s *Server) pluginFiles(kind string) []pluginFileView {
 			metas[meta.Filename] = meta
 		}
 	}
-	for _, entry := range entries {
-		name := entry.Name()
-		// 点文件是上传/安装过程产生的临时文件；只列出 .lua 脚本；
-		// 符号链接等非普通文件不接受删除，避免误删插件目录之外的文件。
-		if strings.HasPrefix(name, ".") || !entry.Type().IsRegular() || !strings.EqualFold(filepath.Ext(name), ".lua") {
-			continue
+	// 兼容迁移过渡期同时存在扁平文件与同名目录的情况，按 Lua 文件名去重。
+	seen := make(map[string]bool, len(entries))
+	add := func(name, path string, info os.FileInfo) {
+		key := normalizePluginFile(name)
+		if name == "" || seen[key] {
+			return
 		}
-		info, err := entry.Info()
-		if err != nil {
-			continue
+		seen[key] = true
+		items := []string(nil)
+		version := ""
+		if info != nil {
+			items, version = s.pluginFileItems(kind, path)
 		}
-		items, version := s.pluginFileItems(kind, filepath.Join(dir, name))
 		meta, hasMeta := metas[name]
 		if len(items) == 0 && hasMeta {
 			for _, item := range meta.Entries {
@@ -237,14 +241,16 @@ func (s *Server) pluginFiles(kind string) []pluginFileView {
 			displayName = meta.Name
 		}
 		item := pluginFileView{
-			Kind:     kind,
-			File:     name,
-			Name:     displayName,
-			Size:     info.Size(),
-			Modified: info.ModTime().UTC().Format(time.RFC3339),
-			Items:    items,
-			Version:  version,
-			Enabled:  !disabled[normalizePluginFile(name)],
+			Kind:    kind,
+			File:    name,
+			Name:    displayName,
+			Items:   items,
+			Version: version,
+			Enabled: !disabled[normalizePluginFile(name)],
+		}
+		if info != nil {
+			item.Size = info.Size()
+			item.Modified = info.ModTime().UTC().Format(time.RFC3339)
 		}
 		if record, found := records[name]; found {
 			// 上传安装记录与仓库安装共用 plugin_installations；上传来源在
@@ -263,6 +269,30 @@ func (s *Server) pluginFiles(kind string) []pluginFileView {
 			item.Source = "manual"
 		}
 		out = append(out, item)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		// 点文件是上传/安装过程产生的临时文件；符号链接等非普通文件不列出。
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		if entry.IsDir() {
+			// 插件目录只认其中的 Lua 脚本，plugin.json/i18n.json/icon 等忽略。
+			luaName, info, err := findPluginLuaInDir(filepath.Join(dir, name))
+			if err != nil {
+				continue
+			}
+			add(luaName, filepath.Join(dir, name, luaName), info)
+			continue
+		}
+		if !entry.Type().IsRegular() || !strings.EqualFold(filepath.Ext(name), ".lua") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		add(name, filepath.Join(dir, name), info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].File < out[j].File })
 	return out
@@ -413,23 +443,6 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 	}
 	overwrite := strings.EqualFold(strings.TrimSpace(c.Request.FormValue("overwrite")), "true")
 
-	dest := filepath.Join(dir, name)
-	exists := false
-	if info, statErr := os.Lstat(dest); statErr == nil {
-		exists = true
-		if !overwrite {
-			failKey(c, http.StatusConflict, "api.error.plugin_exists")
-			return
-		}
-		if !info.Mode().IsRegular() {
-			// 目标不是普通文件（目录、符号链接等），拒绝覆盖以免写出插件目录。
-			failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
-			return
-		}
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		failErr(c, http.StatusInternalServerError, statErr)
-		return
-	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return
@@ -494,8 +507,97 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 			"error", service.SanitizeErrorText(err.Error()))
 		return
 	}
-	// 上传同样在落盘前检查 ID/别名冲突；覆盖同名文件时排除目标自身。
-	if conflict := s.detectPluginConflicts(kind, info.items, info.aliases, false, name, info.name, name); conflict != nil {
+
+	// 运行时目录按插件 ID 组织：优先 manifest 顶层 ID，其次首个条目 ID，
+	// 最后退回上传文件名。Lua 文件名仍是数据库中的稳定身份。
+	pluginID := strings.TrimSpace(info.pluginID)
+	if pluginID == "" && len(info.items) > 0 {
+		pluginID = strings.TrimSpace(info.items[0])
+	}
+	if pluginID == "" {
+		pluginID = pluginLuaDirID(name)
+	}
+	pluginID = filepath.Base(strings.ReplaceAll(pluginID, "\\", "/"))
+	if pluginID == "" || pluginID == "." || pluginID == ".." || !pluginFileNamePattern.MatchString(pluginID) {
+		failKey(c, http.StatusBadRequest, "api.error.plugin_name_invalid")
+		return
+	}
+	info.pluginID = pluginID
+
+	root := filepath.Clean(dir)
+	targetDir := filepath.Join(root, pluginID)
+	if targetDir == root || filepath.Dir(targetDir) != root {
+		failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
+		return
+	}
+	target := filepath.Join(targetDir, name)
+	legacy := filepath.Join(root, name)
+
+	// 目标插件目录已存在时必须是目录，并记录其中现有的 Lua 脚本。
+	targetDirExisted := false
+	existingLua := ""
+	if stat, statErr := os.Lstat(targetDir); statErr == nil {
+		targetDirExisted = true
+		if !stat.IsDir() {
+			failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
+			return
+		}
+		if luaName, _, findErr := findPluginLuaInDir(targetDir); findErr == nil {
+			existingLua = luaName
+		} else if !errors.Is(findErr, os.ErrNotExist) {
+			failErr(c, http.StatusInternalServerError, findErr)
+			return
+		}
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		failErr(c, http.StatusInternalServerError, statErr)
+		return
+	}
+
+	// 目标文件、目录内已有脚本以及旧的扁平文件都可能需要覆盖。
+	targetExists := false
+	if stat, statErr := os.Lstat(target); statErr == nil {
+		if !stat.Mode().IsRegular() {
+			failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
+			return
+		}
+		targetExists = true
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		failErr(c, http.StatusInternalServerError, statErr)
+		return
+	}
+	legacyExists := false
+	if stat, statErr := os.Lstat(legacy); statErr == nil {
+		if !stat.Mode().IsRegular() {
+			failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
+			return
+		}
+		legacyExists = true
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		failErr(c, http.StatusInternalServerError, statErr)
+		return
+	}
+	// 同一插件目录里若已有不同名的 Lua 脚本，覆盖上传时用新脚本替换它，
+	// 保证目录内始终只有一个脚本。
+	replaceExisting := existingLua != "" && existingLua != name
+	// Lua 文件名是运行时身份；其他插件目录已有同名脚本时不能再写入，
+	// 否则摘要缓存与文件级启停会互相覆盖。
+	if other := pluginDirWithLua(root, name, targetDir); other != "" {
+		failKey(c, http.StatusConflict, "api.error.plugin_exists")
+		return
+	}
+	exists := targetExists || legacyExists || replaceExisting
+	if exists && !overwrite {
+		failKey(c, http.StatusConflict, "api.error.plugin_exists")
+		return
+	}
+
+	// 上传同样在落盘前检查 ID/别名冲突；排除即将写入或替换的目标文件，
+	// 避免同一插件的目录脚本或旧扁平文件被误判为冲突。
+	ignored := []string{name}
+	if replaceExisting {
+		ignored = append(ignored, existingLua)
+	}
+	if conflict := s.detectPluginConflicts(kind, info.items, info.aliases, false, pluginID, info.name, ignored...); conflict != nil {
 		failPluginConflict(c, conflict)
 		return
 	}
@@ -503,43 +605,84 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	if err := os.MkdirAll(targetDir, 0o700); err != nil {
+		failErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	if !targetDirExisted {
+		// 失败回滚时清掉本次新建的空目录；成功写入后目录非空，删除会自然失败。
+		defer func() { _ = os.Remove(targetDir) }()
+	}
 
 	// 覆盖时先把旧文件改名备份，rename 失败则恢复，避免上传失败导致插件丢失。
-	backup := ""
-	if exists {
-		backup = filepath.Join(dir, fmt.Sprintf(".replaced-%d-%s", time.Now().UnixNano(), name))
-		if err := os.Rename(dest, backup); err != nil {
+	type pluginBackup struct {
+		original string
+		backup   string
+	}
+	backups := make([]pluginBackup, 0, 3)
+	backupFile := func(path string) bool {
+		if strings.TrimSpace(path) == "" {
+			return true
+		}
+		backup := filepath.Join(filepath.Dir(path), fmt.Sprintf(".replaced-%d-%s", time.Now().UnixNano(), filepath.Base(path)))
+		if err := os.Rename(path, backup); err != nil {
 			failErr(c, http.StatusInternalServerError, err)
+			return false
+		}
+		backups = append(backups, pluginBackup{original: path, backup: backup})
+		return true
+	}
+	restoreBackups := func() {
+		for i := len(backups) - 1; i >= 0; i-- {
+			_ = os.Rename(backups[i].backup, backups[i].original)
+		}
+	}
+	discardBackups := func() {
+		for _, item := range backups {
+			_ = os.Remove(item.backup)
+		}
+	}
+	if targetExists {
+		if !backupFile(target) {
+			restoreBackups()
 			return
 		}
-		defer func() {
-			if backup != "" {
-				_ = os.Remove(backup)
-			}
-		}()
 	}
-	if err := os.Rename(tmpName, dest); err != nil {
-		if backup != "" {
-			_ = os.Rename(backup, dest)
-			backup = ""
+	if replaceExisting {
+		if !backupFile(filepath.Join(targetDir, existingLua)) {
+			restoreBackups()
+			return
+		}
+	}
+	if legacyExists {
+		if !backupFile(legacy) {
+			restoreBackups()
+			return
+		}
+	}
+	if err := os.Rename(tmpName, target); err != nil {
+		restoreBackups()
+		if !targetDirExisted {
+			_ = os.Remove(targetDir)
 		}
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
 	removeTemp = false
-	if backup != "" {
-		_ = os.Remove(backup)
-		backup = ""
-	}
+	discardBackups()
+
 	// 覆盖同名仓库插件脚本时，旧安装记录会让发现阶段按旧摘要拒绝新文件；
 	// 上传成功后该文件改由 plugin_file_meta 与新的上传记录锚定，因此移除旧记录。
 	s.dropPluginInstallationsForFile(kind, name)
+	if replaceExisting {
+		s.dropPluginInstallationsForFile(kind, existingLua)
+	}
 	// 记录安装来源与摘要，让 plugin_installations 反映真实的上传安装，
 	// 发现阶段也能据此拒绝落盘后被替换的文件。
 	if s.Store != nil {
 		if err := s.Store.UpsertPluginInstallation(model.PluginInstallation{
 			Kind:     kind,
-			ID:       name,
+			ID:       pluginID,
 			Version:  info.version,
 			Filename: name,
 			SHA256:   info.digest,
@@ -551,6 +694,18 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 	// 先缓存完整清单，再重扫；即使随后发现失败，插件页仍能展示条目并执行清理。
 	s.upsertPluginFileMeta(kind, name, info.name, info.version, info.digest, info.items)
 	s.prunePluginEnabledWhitelist(kind)
+	// 目录内脚本改名后沿用原文件的启停状态，并清理旧文件名的缓存。
+	if replaceExisting {
+		wasDisabled := s.fileDisabledSet(kind)[normalizePluginFile(existingLua)]
+		s.dropPluginFileMeta(kind, existingLua)
+		if wasDisabled {
+			_ = s.updatePluginFileEnabled(kind, name, false)
+		} else if err := s.updatePluginFileEnabled(kind, name, true); err != nil {
+			s.Store.AddLogKey("settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
+				"kind": kind, "file": name, "error": err.Error(),
+			})
+		}
+	}
 	// 新上传的插件脚本与仓库下载一致，默认停用文件级加载；覆盖已有文件保留原状态。
 	if !exists {
 		s.disablePluginItemsForNewFile(kind, name, info.items)
@@ -579,21 +734,23 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 		scanKey = "log.settings.notify_plugin_uploaded"
 	}
 	s.Store.AddLogKey("settings", 0, "warning", scanKey, map[string]any{
-		"kind":    kind,
-		"file":    name,
-		"name":    info.name,
-		"version": info.version,
-		"items":   len(info.items),
+		"kind":      kind,
+		"plugin_id": info.pluginID,
+		"file":      name,
+		"name":      info.name,
+		"version":   info.version,
+		"items":     len(info.items),
 	})
 	ok(c, gin.H{
-		"kind":    kind,
-		"file":    name,
-		"name":    info.name,
-		"version": info.version,
-		"sha256":  info.digest,
-		"items":   info.items,
-		"errors":  scanErrors,
-		"message": i18n.T(locale(c), "api.ok.plugin_uploaded", map[string]any{"file": name}),
+		"kind":      kind,
+		"plugin_id": info.pluginID,
+		"file":      name,
+		"name":      info.name,
+		"version":   info.version,
+		"sha256":    info.digest,
+		"items":     info.items,
+		"errors":    scanErrors,
+		"message":   i18n.T(locale(c), "api.ok.plugin_uploaded", map[string]any{"file": name}),
 	})
 }
 
@@ -610,7 +767,7 @@ func (s *Server) inspectUploadedPlugin(kind, path string) (uploadedPlugin, error
 		if err != nil {
 			return uploadedPlugin{}, err
 		}
-		info := uploadedPlugin{name: manifest.Name, version: manifest.Version, digest: digest}
+		info := uploadedPlugin{pluginID: manifest.ID, name: manifest.Name, version: manifest.Version, digest: digest}
 		for _, provider := range manifest.Providers {
 			info.items = append(info.items, provider.ID)
 			info.aliases = append(info.aliases, provider.Aliases...)
@@ -627,7 +784,7 @@ func (s *Server) inspectUploadedPlugin(kind, path string) (uploadedPlugin, error
 		if err != nil {
 			return uploadedPlugin{}, err
 		}
-		info := uploadedPlugin{name: manifest.Name, version: manifest.Version, digest: digest}
+		info := uploadedPlugin{pluginID: manifest.ID, name: manifest.Name, version: manifest.Version, digest: digest}
 		for _, deployer := range manifest.Deployers {
 			info.items = append(info.items, deployer.ID)
 			info.aliases = append(info.aliases, deployer.Aliases...)
@@ -644,7 +801,7 @@ func (s *Server) inspectUploadedPlugin(kind, path string) (uploadedPlugin, error
 		if err != nil {
 			return uploadedPlugin{}, err
 		}
-		info := uploadedPlugin{name: manifest.Name, version: manifest.Version, digest: digest}
+		info := uploadedPlugin{pluginID: manifest.ID, name: manifest.Name, version: manifest.Version, digest: digest}
 		for _, channel := range manifest.Channels {
 			info.items = append(info.items, channel.ID)
 			info.aliases = append(info.aliases, channel.Aliases...)
@@ -675,7 +832,7 @@ func (s *Server) deletePluginFile(c *gin.Context) {
 		return
 	}
 	name := strings.TrimSpace(c.Param("file"))
-	path, err := pluginapi.SafePluginPath(dir, name)
+	path, err := resolvePluginLuaPath(dir, name)
 	if err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.plugin_name_invalid")
 		return
@@ -698,10 +855,30 @@ func (s *Server) deletePluginFile(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
 		return
 	}
+	// 落盘文件名才是数据库中的稳定键，参数大小写或别名也能正确清理。
+	name = filepath.Base(path)
 
 	// 删除前先记录该文件提供的条目，删除后无法再从发现结果中获取。
 	items, _ := s.pluginFileItems(kind, path)
-	if err := os.Remove(path); err != nil {
+	// 新布局下脚本位于 <root>/<id>/ 中，删除整个插件目录（含元数据/图标）；
+	// 旧的扁平脚本只删除文件本身。目录必须是插件根目录的直接子目录。
+	removeDir := ""
+	root := filepath.Clean(dir)
+	parent := filepath.Dir(filepath.Clean(path))
+	if parent != root {
+		rel, relErr := filepath.Rel(root, parent)
+		if relErr != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || strings.Contains(rel, string(filepath.Separator)) {
+			failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
+			return
+		}
+		removeDir = parent
+	}
+	if removeDir != "" {
+		err = os.RemoveAll(removeDir)
+	} else {
+		err = os.Remove(path)
+	}
+	if err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}

@@ -1,0 +1,90 @@
+{
+  "$id": "https://lactssl.dev/schema/plugin-v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "entry": {
+      "maxLength": 256,
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$",
+      "type": "string"
+    },
+    "interfaces": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "methods": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^[0-9]+(\\.[0-9]+){0,2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "type": "array"
+    },
+    "kind": {
+      "enum": [
+        "dns",
+        "deploy",
+        "notify"
+      ]
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "name": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "permissions": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "runtime": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "schema": {
+      "const": "lactssl.plugin/v2"
+    },
+    "version": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "id",
+    "version",
+    "runtime",
+    "interfaces",
+    "metadata"
+  ],
+  "title": "LACTSSL-Lite plugin manifest v2",
+  "type": "object"
+}
