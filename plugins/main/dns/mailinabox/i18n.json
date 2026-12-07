@@ -1,0 +1,37 @@
+{
+  "en-US": {
+    "meta.dns.mailinabox.desc": "Manage DNS records through the Mail-in-a-Box API.",
+    "meta.dns.mailinabox.label": "Mail-in-a-Box",
+    "meta.field.base_url.label": "API upstream URL",
+    "meta.field.email.label": "Account email",
+    "meta.field.password.label": "Login password"
+  },
+  "ja-JP": {
+    "meta.dns.mailinabox.desc": "Mail-in-a-Box API を使用して DNS レコードを管理します。",
+    "meta.dns.mailinabox.label": "Mail-in-a-Box",
+    "meta.field.base_url.label": "API 上流 URL",
+    "meta.field.email.label": "アカウントのメールアドレス",
+    "meta.field.password.label": "ログインパスワード"
+  },
+  "ru-RU": {
+    "meta.dns.mailinabox.desc": "Управление записями DNS через API Mail-in-a-Box.",
+    "meta.dns.mailinabox.label": "Mail-in-a-Box",
+    "meta.field.base_url.label": "URL вышестоящего API",
+    "meta.field.email.label": "Эл. почта аккаунта",
+    "meta.field.password.label": "Пароль для входа"
+  },
+  "zh-CN": {
+    "meta.dns.mailinabox.desc": "通过 Mail-in-a-Box 接口管理 DNS 记录。",
+    "meta.dns.mailinabox.label": "Mail-in-a-Box",
+    "meta.field.base_url.label": "API 上游地址",
+    "meta.field.email.label": "账户邮箱",
+    "meta.field.password.label": "登录密码"
+  },
+  "zh-TW": {
+    "meta.dns.mailinabox.desc": "透過 Mail-in-a-Box API 管理 DNS 記錄。",
+    "meta.dns.mailinabox.label": "Mail-in-a-Box",
+    "meta.field.base_url.label": "API 上游位址",
+    "meta.field.email.label": "帳號電子郵件",
+    "meta.field.password.label": "登入密碼"
+  }
+}

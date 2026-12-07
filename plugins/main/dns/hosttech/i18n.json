@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.hosttech.desc": "Manage DNS records through the Hosttech API.",
+    "meta.dns.hosttech.label": "Hosttech",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.hosttech.desc": "Hosttech API を使用して DNS レコードを管理します。",
+    "meta.dns.hosttech.label": "Hosttech",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.hosttech.desc": "Управление записями DNS через API Hosttech.",
+    "meta.dns.hosttech.label": "Hosttech",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.hosttech.desc": "通过 Hosttech 接口管理 DNS 记录。",
+    "meta.dns.hosttech.label": "Hosttech",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.hosttech.desc": "透過 Hosttech API 管理 DNS 記錄。",
+    "meta.dns.hosttech.label": "Hosttech",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

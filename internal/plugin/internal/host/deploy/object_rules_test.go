@@ -4,14 +4,21 @@ import (
 	"encoding/json"
 	"testing"
 
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 func objectRuleManifest() Manifest {
 	return Manifest{
-		Protocol: protocolVersion,
-		Name:     "Rules",
-		Version:  "1.0.0",
+		Schema:  contract.Schema,
+		Kind:    string(contract.KindDeploy),
+		ID:      "rules",
+		Name:    "Rules",
+		Version: "1.0.0",
+		Runtime: contract.RuntimeLua,
+		Interfaces: []contract.InterfaceRef{
+			{Name: contract.InterfaceDeployer, Version: "1", Methods: []string{"deploy"}},
+		},
+		Metadata: json.RawMessage(`{"deployers":[{"id":"rules"}]}`),
 		Deployers: []ManifestDeployer{
 			{
 				ID:   "rules",

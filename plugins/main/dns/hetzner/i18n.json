@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.hetzner.desc": "Hetzner DNS",
+    "meta.dns.hetzner.label": "Hetzner",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.hetzner.desc": "Hetzner DNS",
+    "meta.dns.hetzner.label": "Hetzner",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.hetzner.desc": "Hetzner DNS",
+    "meta.dns.hetzner.label": "Hetzner",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.hetzner.desc": "Hetzner DNS",
+    "meta.dns.hetzner.label": "Hetzner",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.hetzner.desc": "Hetzner DNS",
+    "meta.dns.hetzner.label": "Hetzner",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.httpnet.desc": "Manage DNS records through the http.net API.",
+    "meta.dns.httpnet.label": "http.net",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.zone_name.label": "Zone name"
+  },
+  "ja-JP": {
+    "meta.dns.httpnet.desc": "http.net API を使用して DNS レコードを管理します。",
+    "meta.dns.httpnet.label": "http.net",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.zone_name.label": "ゾーン名"
+  },
+  "ru-RU": {
+    "meta.dns.httpnet.desc": "Управление записями DNS через API http.net.",
+    "meta.dns.httpnet.label": "http.net",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.zone_name.label": "Имя зоны"
+  },
+  "zh-CN": {
+    "meta.dns.httpnet.desc": "通过 http.net 接口管理 DNS 记录。",
+    "meta.dns.httpnet.label": "http.net",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.zone_name.label": "Zone 名称"
+  },
+  "zh-TW": {
+    "meta.dns.httpnet.desc": "透過 http.net API 管理 DNS 記錄。",
+    "meta.dns.httpnet.label": "http.net",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.zone_name.label": "區域名稱"
+  }
+}

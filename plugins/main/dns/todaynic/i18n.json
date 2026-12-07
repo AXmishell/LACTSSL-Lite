@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.todaynic.desc": "Manage DNS records through the TodayNIC API.",
+    "meta.dns.todaynic.label": "TodayNIC",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.todaynic.desc": "TodayNIC API を使用して DNS レコードを管理します。",
+    "meta.dns.todaynic.label": "TodayNIC",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.todaynic.desc": "Управление DNS-записями через API TodayNIC.",
+    "meta.dns.todaynic.label": "TodayNIC",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.todaynic.desc": "通过 TodayNIC 接口管理 DNS 记录。",
+    "meta.dns.todaynic.label": "TodayNIC",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.todaynic.desc": "透過 TodayNIC API 管理 DNS 記錄。",
+    "meta.dns.todaynic.label": "TodayNIC",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

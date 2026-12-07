@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.com35.desc": "Manage DNS records through the 35.com API.",
+    "meta.dns.com35.label": "35.com",
+    "meta.field.password.label": "Login password",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.dns.com35.desc": "35.com API を使用して DNS レコードを管理します。",
+    "meta.dns.com35.label": "35.com",
+    "meta.field.password.label": "ログインパスワード",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.dns.com35.desc": "Управление записями DNS через API 35.com.",
+    "meta.dns.com35.label": "35.com",
+    "meta.field.password.label": "Пароль для входа",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.dns.com35.desc": "通过 35.com 接口管理 DNS 记录。",
+    "meta.dns.com35.label": "35.com",
+    "meta.field.password.label": "登录密码",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.dns.com35.desc": "透過 35.com 介面管理 DNS 記錄。",
+    "meta.dns.com35.label": "35.com",
+    "meta.field.password.label": "登入密碼",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "en-US": {
+    "meta.deploy.huawei_cdn.desc": "Update HTTPS certificates on Huawei Cloud CDN domains",
+    "meta.deploy.huawei_cdn.label": "Huawei Cloud CDN",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.cert_name.help": "Optional; defaults to the primary domain plus a timestamp",
+    "meta.field.cert_name.label": "Certificate name",
+    "meta.field.domains.help": "Comma-separated; leave empty to deploy to all domains in the certificate",
+    "meta.field.domains.label": "CDN domains",
+    "meta.field.enterprise_project_id.help": "Required for Huawei Cloud sub-accounts; all means all projects",
+    "meta.field.enterprise_project_id.label": "Enterprise project ID",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "ja-JP": {
+    "meta.deploy.huawei_cdn.desc": "Huawei Cloud CDN ドメインの HTTPS 証明書を更新します",
+    "meta.deploy.huawei_cdn.label": "Huawei Cloud CDN",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.cert_name.help": "任意。既定ではメインドメインとタイムスタンプを使用します",
+    "meta.field.cert_name.label": "証明書名",
+    "meta.field.domains.help": "カンマ区切り。空欄の場合は証明書に含まれるすべてのドメインに配備します",
+    "meta.field.domains.label": "CDN ドメイン",
+    "meta.field.enterprise_project_id.help": "華為雲のサブアカウントでは必須です。all はすべてのプロジェクトを意味します",
+    "meta.field.enterprise_project_id.label": "エンタープライズプロジェクト ID",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "ru-RU": {
+    "meta.deploy.huawei_cdn.desc": "Обновляет HTTPS-сертификаты доменов Huawei Cloud CDN.",
+    "meta.deploy.huawei_cdn.label": "Huawei Cloud CDN",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.cert_name.help": "Необязательно; по умолчанию используется основной домен и отметка времени",
+    "meta.field.cert_name.label": "Имя сертификата",
+    "meta.field.domains.help": "Через запятую; оставьте пустым для развёртывания на все домены сертификата",
+    "meta.field.domains.label": "Домены CDN",
+    "meta.field.enterprise_project_id.help": "Обязательно для субаккаунтов Huawei Cloud; all означает все проекты",
+    "meta.field.enterprise_project_id.label": "ID корпоративного проекта",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "zh-CN": {
+    "meta.deploy.huawei_cdn.desc": "更新华为云 CDN 域名 HTTPS 证书",
+    "meta.deploy.huawei_cdn.label": "华为云 CDN",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.cert_name.help": "可选，默认使用主域名 + 时间戳",
+    "meta.field.cert_name.label": "证书名称",
+    "meta.field.domains.help": "多个用逗号分隔；留空则部署到证书包含的全部域名",
+    "meta.field.domains.label": "CDN 域名",
+    "meta.field.enterprise_project_id.help": "华为云子账号必填，all 表示所有项目",
+    "meta.field.enterprise_project_id.label": "企业项目 ID",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "zh-TW": {
+    "meta.deploy.huawei_cdn.desc": "更新華為雲 CDN 網域 HTTPS 憑證",
+    "meta.deploy.huawei_cdn.label": "華為雲 CDN",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.cert_name.help": "選填，預設使用主網域加時間戳記",
+    "meta.field.cert_name.label": "憑證名稱",
+    "meta.field.domains.help": "多個以逗號分隔；留空則部署到憑證包含的全部網域",
+    "meta.field.domains.label": "CDN 網域",
+    "meta.field.enterprise_project_id.help": "華為雲子帳號必填，all 表示所有專案",
+    "meta.field.enterprise_project_id.label": "企業專案 ID",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  }
+}

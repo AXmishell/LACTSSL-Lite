@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.ipv64.desc": "Manage DNS records through the IPv64 API.",
+    "meta.dns.ipv64.label": "IPv64",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.ipv64.desc": "IPv64 API を使用して DNS レコードを管理します。",
+    "meta.dns.ipv64.label": "IPv64",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.ipv64.desc": "Управление записями DNS через API IPv64.",
+    "meta.dns.ipv64.label": "IPv64",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.ipv64.desc": "通过 IPv64 接口管理 DNS 记录。",
+    "meta.dns.ipv64.label": "IPv64",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.ipv64.desc": "透過 IPv64 API 管理 DNS 記錄。",
+    "meta.dns.ipv64.label": "IPv64",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

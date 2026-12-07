@@ -1,0 +1,52 @@
+{
+  "en-US": {
+    "meta.dns.dnsmadeeasy.desc": "DNS Made Easy using an API Key / Secret, with optional Sandbox mode",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret",
+    "meta.field.boolean.false": "Off",
+    "meta.field.boolean.true": "On",
+    "meta.field.sandbox.help": "Enable when using the DNS Made Easy test environment",
+    "meta.field.sandbox.label": "Sandbox"
+  },
+  "ja-JP": {
+    "meta.dns.dnsmadeeasy.desc": "API キー / シークレットを使用し、任意で Sandbox モードを利用できる DNS Made Easy",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret",
+    "meta.field.boolean.false": "オフ",
+    "meta.field.boolean.true": "オン",
+    "meta.field.sandbox.help": "DNS Made Easy のテスト環境を使用する場合に有効にします",
+    "meta.field.sandbox.label": "Sandbox"
+  },
+  "ru-RU": {
+    "meta.dns.dnsmadeeasy.desc": "DNS Made Easy с использованием API-ключа / секрета и необязательного режима Sandbox",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret",
+    "meta.field.boolean.false": "Выкл.",
+    "meta.field.boolean.true": "Вкл.",
+    "meta.field.sandbox.help": "Включите при использовании тестовой среды DNS Made Easy",
+    "meta.field.sandbox.label": "Sandbox"
+  },
+  "zh-CN": {
+    "meta.dns.dnsmadeeasy.desc": "DNS Made Easy，使用 API Key / Secret，可切换 Sandbox",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret",
+    "meta.field.boolean.false": "关闭",
+    "meta.field.boolean.true": "开启",
+    "meta.field.sandbox.help": "使用 DNS Made Easy 测试环境时开启",
+    "meta.field.sandbox.label": "Sandbox"
+  },
+  "zh-TW": {
+    "meta.dns.dnsmadeeasy.desc": "使用 API 金鑰 / 密鑰，可選用 Sandbox 模式的 DNS Made Easy",
+    "meta.dns.dnsmadeeasy.label": "DNS Made Easy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret",
+    "meta.field.boolean.false": "關閉",
+    "meta.field.boolean.true": "開啟",
+    "meta.field.sandbox.help": "使用 DNS Made Easy 測試環境時開啟",
+    "meta.field.sandbox.label": "Sandbox"
+  }
+}

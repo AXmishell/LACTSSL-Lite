@@ -109,7 +109,7 @@ func (m *Manager) DeployContextWithSM2Fallback(ctx context.Context, cert *model.
 }
 
 // deployerSupportsSM2 判断当前部署实现能否接收零信 SM2 双证书包。
-// 内置 local/ssh 由主程序直接写入 SM2 文件；插件目标必须声明 sm2-deploy-v1。
+// 内置 local/ssh 由主程序直接写入 SM2 文件；插件目标必须声明 sm2 部署接口。
 // 宝塔只有站点对象支持双证书，面板自身与 Docker 站点按不支持处理。
 func deployerSupportsSM2(deployer pluginapi.Deployer, accountType string, cfg map[string]string) bool {
 	if deployer != nil && deployer.Source() == pluginapi.SourceBuiltin {
@@ -124,9 +124,9 @@ func deployerSupportsSM2(deployer pluginapi.Deployer, accountType string, cfg ma
 	if provider, ok := deployer.(interface {
 		Info() pluginapi.DeployExternalDeployer
 	}); ok {
-		supported = hasDeployCapability(provider.Info().Capabilities, pluginapi.DeployFeatureSM2)
+		supported = hasDeployInterface(provider.Info().Interfaces, pluginapi.InterfaceSM2Deploy)
 	} else if foundDef {
-		supported = hasDeployCapability(def.Capabilities, pluginapi.DeployFeatureSM2)
+		supported = hasDeployInterface(def.Interfaces, pluginapi.InterfaceSM2Deploy)
 	}
 	if !supported {
 		return false

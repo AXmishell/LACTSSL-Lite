@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.bluecat.desc": "Manage DNS records through the Bluecat Address Manager API.",
+    "meta.dns.bluecat.label": "Bluecat Address Manager",
+    "meta.field.password.label": "Login password"
+  },
+  "ja-JP": {
+    "meta.dns.bluecat.desc": "Bluecat Address Manager API を使用して DNS レコードを管理します。",
+    "meta.dns.bluecat.label": "Bluecat Address Manager",
+    "meta.field.password.label": "ログインパスワード"
+  },
+  "ru-RU": {
+    "meta.dns.bluecat.desc": "Управление записями DNS через API Bluecat Address Manager.",
+    "meta.dns.bluecat.label": "Bluecat Address Manager",
+    "meta.field.password.label": "Пароль для входа"
+  },
+  "zh-CN": {
+    "meta.dns.bluecat.desc": "通过 Bluecat Address Manager 接口管理 DNS 记录。",
+    "meta.dns.bluecat.label": "Bluecat Address Manager",
+    "meta.field.password.label": "登录密码"
+  },
+  "zh-TW": {
+    "meta.dns.bluecat.desc": "透過 Bluecat Address Manager 介面管理 DNS 記錄。",
+    "meta.dns.bluecat.label": "Bluecat Address Manager",
+    "meta.field.password.label": "登入密碼"
+  }
+}

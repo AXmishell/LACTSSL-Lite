@@ -1,0 +1,47 @@
+{
+  "en-US": {
+    "meta.dns.alidns.desc": "Manage Cloud DNS with a RAM sub-account AccessKey",
+    "meta.dns.alidns.label": "Alibaba Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "Region",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "ja-JP": {
+    "meta.dns.alidns.desc": "RAM サブアカウントの AccessKey でクラウド DNS を管理します",
+    "meta.dns.alidns.label": "Alibaba Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "リージョン",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "ru-RU": {
+    "meta.dns.alidns.desc": "Управление облачным DNS с помощью AccessKey субаккаунта RAM",
+    "meta.dns.alidns.label": "Alibaba Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "Регион",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "zh-CN": {
+    "meta.dns.alidns.desc": "通过 RAM 子账号 AccessKey 操作云解析",
+    "meta.dns.alidns.label": "阿里云 DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "区域",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "zh-TW": {
+    "meta.dns.alidns.desc": "透過 RAM 子帳號 AccessKey 操作雲解析",
+    "meta.dns.alidns.label": "Alibaba Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "區域",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  }
+}

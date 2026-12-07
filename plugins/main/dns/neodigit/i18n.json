@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.neodigit.desc": "Manage DNS records through the Neodigit DNS API.",
+    "meta.dns.neodigit.label": "Neodigit DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.neodigit.desc": "Neodigit DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.neodigit.label": "Neodigit DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.neodigit.desc": "Управление DNS-записями через DNS API Neodigit.",
+    "meta.dns.neodigit.label": "Neodigit DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.neodigit.desc": "通过 Neodigit DNS 接口管理 DNS 记录。",
+    "meta.dns.neodigit.label": "Neodigit DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.neodigit.desc": "透過 Neodigit DNS API 管理 DNS 記錄。",
+    "meta.dns.neodigit.label": "Neodigit DNS",
+    "meta.field.token.label": "API Token"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.netcup.desc": "Manage DNS records through the Netcup DNS API.",
+    "meta.dns.netcup.label": "Netcup DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.netcup.desc": "Netcup DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.netcup.label": "Netcup DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.netcup.desc": "Управление DNS-записями через DNS API Netcup.",
+    "meta.dns.netcup.label": "Netcup DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.netcup.desc": "通过 Netcup DNS 接口管理 DNS 记录。",
+    "meta.dns.netcup.label": "Netcup DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.netcup.desc": "透過 Netcup DNS API 管理 DNS 記錄。",
+    "meta.dns.netcup.label": "Netcup DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

@@ -6,19 +6,6 @@ import (
 	pluginproto "lactssl/internal/plugin/internal/proto"
 )
 
-// FeatureMergedDeployers 告知插件脚本只输出合并后的规范部署目标。
-// 旧版主程序不会传入该特性，插件脚本会继续输出旧 ID，保证前后端版本错配时可用。
-const FeatureMergedDeployers = pluginproto.FeatureMergedDeployers
-
-// FeatureDynamicOptions 告知插件脚本宿主支持 options 子命令与动态选项元数据。
-const FeatureDynamicOptions = pluginproto.FeatureDynamicOptions
-
-// FeatureChallengeWrite 告知插件脚本宿主支持 HTTP-01 验证文件写入能力。
-const FeatureChallengeWrite = pluginproto.FeatureChallengeWrite
-
-// FeatureSM2Deploy 表示部署目标支持零信 SM2 双证书包的自动部署。
-const FeatureSM2Deploy = pluginproto.FeatureSM2Deploy
-
 // Manifest 是 Lua 插件脚本通过 `manifest` 子命令输出的协议描述。
 type Manifest = pluginproto.DeployManifest
 

@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.iijdpf.desc": "Manage DNS records through the IIJ DNS Platform Service API.",
+    "meta.dns.iijdpf.label": "IIJ DNS Platform Service",
+    "meta.field.api_token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.iijdpf.desc": "IIJ DNS Platform Service API を使用して DNS レコードを管理します。",
+    "meta.dns.iijdpf.label": "IIJ DNS Platform Service",
+    "meta.field.api_token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.iijdpf.desc": "Управление записями DNS через API IIJ DNS Platform Service.",
+    "meta.dns.iijdpf.label": "IIJ DNS Platform Service",
+    "meta.field.api_token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.iijdpf.desc": "通过 IIJ DNS Platform Service 接口管理 DNS 记录。",
+    "meta.dns.iijdpf.label": "IIJ DNS Platform Service",
+    "meta.field.api_token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.iijdpf.desc": "透過 IIJ DNS Platform Service API 管理 DNS 記錄。",
+    "meta.dns.iijdpf.label": "IIJ DNS Platform Service",
+    "meta.field.api_token.label": "API Token"
+  }
+}

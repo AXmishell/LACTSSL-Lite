@@ -18,18 +18,6 @@ var officialPluginLogPrefix = map[string]string{
 	"deploy": "同步官方部署脚本失败",
 }
 
-// migrateOfficialPlugins 把旧版平铺的 <kind>/<id>.lua 迁移为
-// <kind>/<id>/<id>.lua。Lua 文件名保持不变，因此数据库键与停用设置无需迁移。
-// 迁移失败只记录日志，不阻断服务启动；旧布局仍可被扫描器兼容。
-func migrateOfficialPlugins(kind, dir string) {
-	if strings.TrimSpace(dir) == "" {
-		return
-	}
-	if err := plugin.MigrateFlatPlugins(dir); err != nil {
-		log.Printf("迁移旧版 %s 插件目录布局失败: %v", kind, err)
-	}
-}
-
 // syncOfficialPlugins 把内嵌官方脚本同步到插件目录，并清理同名官方文件的
 // 安装记录与摘要缓存，使脚本内容变化后能重新走统一的外部插件扫描流程。
 // install 失败时仅记录日志，不阻断服务启动。

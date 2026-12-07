@@ -427,6 +427,7 @@
   "service.deploy.panel_url_required": "Необходимо указать URL панели",
   "service.url_invalid": "Недопустимый URL. Разрешены только http:// или https:// без встроенных учётных данных: {url}",
   "service.url_blocked": "Целевой адрес запрещён (облачные метаданные, link-local или зарезервированная сеть): {url}",
+  "service.url_https_required": "Публичные адреса должны использовать https: {url}",
   "service.proxy_invalid": "Недопустимый URL прокси. Используйте http, https, socks5 или socks5h, например http://127.0.0.1:7890: {proxy}",
   "service.deploy.webhook_https_required": "Вебхуки передают закрытые ключи сертификатов, поэтому публичные адреса должны использовать https",
   "service.deploy.baota_secret_required": "Необходимо указать секрет API панели BaoTa",
@@ -911,6 +912,7 @@
   "task.target_flow.sm2_nginx_required": "Для работы двойных сертификатов SM2 требуется поддержка модуля национальной криптографии в Nginx и настройка ssl_sign_certificate / ssl_enc_certificate",
   "task.target_flow.sm2_fallback_ecc_only": "Некоторые цели развёртывания не поддерживают двойные сертификаты SM2; развёрнут только основной сертификат ECC/RSA",
   "task.error.flow_mode_unsupported": "Неподдерживаемый режим потока: {mode}",
+  "task.error.target_flow_selection_invalid": "Неподдерживаемый режим выбора цели: {mode}",
   "task.error.target_flow_source_required": "Целевому потоку требуется хотя бы один источник цели",
   "task.error.target_flow_source_too_many": "Слишком много источников цели; максимум — {max}",
   "task.error.target_flow_source_duplicate": "Одни и те же учётные данные цели нельзя добавить дважды",
@@ -1069,5 +1071,11 @@
   "service.sm2.key_parse_failed": "Не удалось разобрать закрытый ключ SM2: {error}",
   "service.sm2.download_failed": "Не удалось загрузить сертификат SM2 Zotrus: {error}",
   "service.sm2.deployment_unsupported": "Автоматическое развёртывание двойных сертификатов SM2 пока не поддерживается; скачайте пакет и настройте вручную",
-  "task.error.sm2_ca_required": "Тип ключа SM2 требует публичного CA Zotrus; смените CA или тип ключа"
+  "task.error.sm2_ca_required": "Тип ключа SM2 требует публичного CA Zotrus; смените CA или тип ключа",
+  "api.error.panel_tls_unavailable": "HTTPS панели не инициализирован",
+  "api.error.panel_tls_config_file": "В config.yaml задан server.tls; удалите эту настройку, прежде чем управлять сертификатом панели на странице настроек",
+  "api.error.panel_tls_cert_required": "Укажите и цепочку сертификатов, и закрытый ключ",
+  "api.error.panel_tls_cert_invalid": "Недействительный сертификат или закрытый ключ: {error}",
+  "api.error.panel_tls_acme_invalid": "Некорректные параметры запроса сертификата панели: {error}",
+  "api.error.panel_tls_busy": "Запрос сертификата панели уже выполняется; повторите попытку позже"
 }

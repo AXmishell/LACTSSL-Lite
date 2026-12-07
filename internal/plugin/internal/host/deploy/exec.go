@@ -18,7 +18,7 @@ import (
 	pluginproto "lactssl/internal/plugin/internal/proto"
 	"lactssl/internal/plugin/internal/runtime/discovery"
 	pluginexec "lactssl/internal/plugin/internal/runtime/exec"
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 const (
@@ -57,18 +57,18 @@ var (
 
 // ExternalDeployer 是由 Lua 插件脚本提供的部署目标元数据。
 type ExternalDeployer struct {
-	ID              string               `json:"id"`
-	Name            string               `json:"name,omitempty"`
-	NameI18n        map[string]string    `json:"name_i18n,omitempty"`
-	Description     string               `json:"description,omitempty"`
-	DescriptionI18n map[string]string    `json:"description_i18n,omitempty"`
-	Aliases         []string             `json:"aliases,omitempty"`
-	Fields          []ManifestField      `json:"fields,omitempty"`
-	DeployFields    []ManifestField      `json:"deploy_fields,omitempty"`
-	Capabilities    []string             `json:"capabilities,omitempty"`
-	ObjectRules     []ManifestObjectRule `json:"object_rules,omitempty"`
-	Script          string               `json:"script"`
-	Version         string               `json:"version,omitempty"`
+	ID              string                  `json:"id"`
+	Name            string                  `json:"name,omitempty"`
+	NameI18n        map[string]string       `json:"name_i18n,omitempty"`
+	Description     string                  `json:"description,omitempty"`
+	DescriptionI18n map[string]string       `json:"description_i18n,omitempty"`
+	Aliases         []string                `json:"aliases,omitempty"`
+	Fields          []ManifestField         `json:"fields,omitempty"`
+	DeployFields    []ManifestField         `json:"deploy_fields,omitempty"`
+	Interfaces      []contract.InterfaceRef `json:"interfaces,omitempty"`
+	ObjectRules     []ManifestObjectRule    `json:"object_rules,omitempty"`
+	Script          string                  `json:"script"`
+	Version         string                  `json:"version,omitempty"`
 	// Enabled 表示该部署目标已在管理界面启用并注册到运行时。
 	Enabled bool `json:"enabled"`
 	// FileEnabled 表示该目标所属的插件脚本未被管理员停用。
@@ -128,18 +128,36 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 	scripts := make(map[string]bool)
 	for _, item := range candidates {
 		accepted := 0
-		for _, deployer := range item.Manifest.Deployers {
-			if cfg.isReserved(deployer) {
+		// 官方插件的 i18n.json 与其 manifest 引用同一批 key，整个脚本只需
+		// 读取一次，供其中全部部署目标共用。
+		catalog := hostcommon.ProviderCatalog(item.Path)
+		for deployerIndex := range item.Manifest.Deployers {
+			deployer := &item.Manifest.Deployers[deployerIndex]
+			if cfg.isReserved(*deployer) {
 				result.Skipped = append(result.Skipped, deployer.ID)
 				continue
 			}
+			// 官方插件的名称/说明随插件目录分发，直接读取 plugin.json 与
+			// i18n.json；插件 manifest 已提供多语言覆盖时不覆盖。
+			if deployer.NameI18n == nil || deployer.DescriptionI18n == nil {
+				nameI18n, descI18n := hostcommon.ProviderI18n(item.Path, deployer.ID)
+				if deployer.NameI18n == nil {
+					deployer.NameI18n = nameI18n
+				}
+				if deployer.DescriptionI18n == nil {
+					deployer.DescriptionI18n = descI18n
+				}
+			}
+			applyCatalogI18n(catalog, deployer.Fields)
+			applyCatalogI18n(catalog, deployer.DeployFields)
 			// 文件级开关是唯一的启停入口：脚本被扫描到即表示管理员已启用该文件，
 			// 其提供的全部条目都会注册到运行时，不再保留按条目单独停用的状态。
 			plugins = append(plugins, &luaDeployer{
-				script:   item.Path,
-				digest:   item.Digest,
-				deployer: deployer,
-				version:  item.Manifest.Version,
+				script:     item.Path,
+				digest:     item.Digest,
+				deployer:   *deployer,
+				version:    item.Manifest.Version,
+				interfaces: item.Manifest.Interfaces,
 				settings: scriptSettings{
 					memoryLimitMB:  cfg.MemoryLimitMB,
 					timeout:        cfg.Timeout,
@@ -160,7 +178,7 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 				Aliases:         deployer.Aliases,
 				Fields:          deployer.Fields,
 				DeployFields:    deployer.DeployFields,
-				Capabilities:    deployer.Capabilities,
+				Interfaces:      item.Manifest.Interfaces,
 				ObjectRules:     deployer.ObjectRules,
 				Script:          item.Path,
 				Version:         item.Manifest.Version,
@@ -301,13 +319,12 @@ func InspectScript(path string, cfg DiscoverConfig) (Manifest, string, error) {
 }
 
 func validateManifest(manifest Manifest) error {
-	if contract.IsV2(manifest.Schema) {
-		// v2 清单以契约为准：类别、能力接口、权限和元数据由 contract 校验。
-		if err := manifest.ToContract().ValidateForKind(contract.KindDeploy); err != nil {
-			return err
-		}
-	} else if manifest.Protocol != protocolVersion {
-		return fmt.Errorf("不支持的插件协议 %q，需要 %q", manifest.Protocol, protocolVersion)
+	// v2 是唯一受支持的清单格式：类别、能力接口、权限和元数据由 contract 校验。
+	if !contract.IsV2(manifest.Schema) {
+		return fmt.Errorf("不支持的插件契约 %q，需要 %q", manifest.Schema, contract.Schema)
+	}
+	if err := manifest.ToContract().ValidateForKind(contract.KindDeploy); err != nil {
+		return err
 	}
 	if len(manifest.Deployers) == 0 {
 		return fmt.Errorf("manifest 未声明任何部署目标")
@@ -611,11 +628,12 @@ type scriptSettings struct {
 }
 
 type luaDeployer struct {
-	script   string
-	digest   string
-	deployer ManifestDeployer
-	version  string
-	settings scriptSettings
+	script     string
+	digest     string
+	deployer   ManifestDeployer
+	version    string
+	interfaces []contract.InterfaceRef
+	settings   scriptSettings
 }
 
 // run 执行 Lua 插件脚本 action。
@@ -627,7 +645,6 @@ func (d *luaDeployer) run(ctx context.Context, action string, stdin []byte, time
 		Sandbox:       pluginexec.SandboxOptions{Profile: d.settings.sandboxProfile},
 		Env: []string{
 			"LACTSSL_LITE_DEPLOY_PLUGIN_PROTOCOL=" + protocolVersion,
-			"LACTSSL_LITE_DEPLOY_PLUGIN_FEATURES=" + FeatureMergedDeployers + "," + FeatureDynamicOptions + "," + pluginproto.FeatureVerify + "," + pluginproto.FeaturePlan + "," + pluginproto.FeatureChallengeWrite,
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 		},
 	}
@@ -655,7 +672,7 @@ func (d *luaDeployer) Info() ExternalDeployer {
 		Aliases:         d.deployer.Aliases,
 		Fields:          d.deployer.Fields,
 		DeployFields:    d.deployer.DeployFields,
-		Capabilities:    d.deployer.Capabilities,
+		Interfaces:      d.interfaces,
 		ObjectRules:     d.deployer.ObjectRules,
 		Script:          d.script,
 		Version:         d.version,
@@ -697,8 +714,8 @@ func (d *luaDeployer) Deploy(ctx context.Context, req Request) error {
 	if err := d.verifyDigest(); err != nil {
 		return err
 	}
-	if req.Certificate.SM2 != nil && !hasSM2DeployCapability(d.deployer.Capabilities) {
-		return fmt.Errorf("部署插件 %s 未声明 %s 能力，不能自动部署 SM2 双证书", d.ID(), pluginproto.FeatureSM2Deploy)
+	if req.Certificate.SM2 != nil && !declaresInterface(d.interfaces, contract.InterfaceSM2Deploy) {
+		return fmt.Errorf("部署插件 %s 未声明 %s 能力接口，不能自动部署 SM2 双证书", d.ID(), contract.InterfaceSM2Deploy)
 	}
 
 	body, err := json.Marshal(scriptRequest{
@@ -755,9 +772,10 @@ type scriptVerifyRequest struct {
 	Locale   string            `json:"locale,omitempty"`
 }
 
-func hasVerifyCapability(values []string) bool {
-	for _, value := range values {
-		if strings.EqualFold(strings.TrimSpace(value), pluginproto.FeatureVerify) {
+// declaresInterface 判断清单是否声明了指定能力接口。
+func declaresInterface(interfaces []contract.InterfaceRef, name string) bool {
+	for _, ref := range interfaces {
+		if ref.Name == name {
 			return true
 		}
 	}
@@ -765,9 +783,9 @@ func hasVerifyCapability(values []string) bool {
 }
 
 // Verify 调用外部插件脚本的 verify 子命令执行只读探测。
-// 未声明 verify-v1 的旧插件脚本直接返回 ErrVerifyUnsupported，不执行子进程。
+// 未声明 verify.read 能力接口的插件直接返回 ErrVerifyUnsupported，不执行子进程。
 func (d *luaDeployer) Verify(ctx context.Context, req Request) (pluginproto.VerifyResponse, error) {
-	if !hasVerifyCapability(d.deployer.Capabilities) {
+	if !declaresInterface(d.interfaces, contract.InterfaceVerifyRead) {
 		return pluginproto.VerifyResponse{}, ErrVerifyUnsupported
 	}
 	if err := d.verifyDigest(); err != nil {
@@ -816,15 +834,6 @@ func (d *luaDeployer) Verify(ctx context.Context, req Request) (pluginproto.Veri
 	return result, nil
 }
 
-func hasPlanCapability(values []string) bool {
-	for _, value := range values {
-		if strings.EqualFold(strings.TrimSpace(value), pluginproto.FeaturePlan) {
-			return true
-		}
-	}
-	return false
-}
-
 type scriptPlanRequest struct {
 	Action   string            `json:"action"`
 	Protocol string            `json:"protocol"`
@@ -835,9 +844,9 @@ type scriptPlanRequest struct {
 }
 
 // Plan 通过 plan 子命令读取目标系统中可部署的对象清单。
-// 未声明 plan-v1 的旧插件脚本直接返回 ErrPlanUnsupported，不执行子进程。
+// 未声明 planner 能力接口的插件直接返回 ErrPlanUnsupported，不执行子进程。
 func (d *luaDeployer) Plan(ctx context.Context, req PlanRequest) (PlanResult, error) {
-	if !hasPlanCapability(d.deployer.Capabilities) {
+	if !declaresInterface(d.interfaces, contract.InterfacePlanner) {
 		return PlanResult{}, ErrPlanUnsupported
 	}
 	if err := d.verifyDigest(); err != nil {
@@ -1008,29 +1017,11 @@ func validateChallengeToken(token, tokenPath string) error {
 	return nil
 }
 
-func hasChallengeCapability(values []string) bool {
-	for _, value := range values {
-		if strings.EqualFold(strings.TrimSpace(value), pluginproto.FeatureChallengeWrite) {
-			return true
-		}
-	}
-	return false
-}
-
-func hasSM2DeployCapability(values []string) bool {
-	for _, value := range values {
-		if strings.EqualFold(strings.TrimSpace(value), pluginproto.FeatureSM2Deploy) {
-			return true
-		}
-	}
-	return false
-}
-
 // Challenge 通过 challenge 子命令写入或清理 HTTP-01 验证文件。
-// 未声明 challenge-write-v1 的旧插件脚本直接返回 ErrChallengeUnsupported，
+// 未声明 challenger 能力接口的插件直接返回 ErrChallengeUnsupported，
 // 不执行子进程。
 func (d *luaDeployer) Challenge(ctx context.Context, req ChallengeRequest) (ChallengeResult, error) {
-	if !hasChallengeCapability(d.deployer.Capabilities) {
+	if !declaresInterface(d.interfaces, contract.InterfaceChallenger) {
 		return ChallengeResult{}, ErrChallengeUnsupported
 	}
 
@@ -1267,7 +1258,6 @@ func runScript(path, action string, stdin []byte, timeout time.Duration, cfg Dis
 		Sandbox:       pluginexec.SandboxOptions{Profile: cfg.SandboxProfile},
 		Env: []string{
 			"LACTSSL_LITE_DEPLOY_PLUGIN_PROTOCOL=" + protocolVersion,
-			"LACTSSL_LITE_DEPLOY_PLUGIN_FEATURES=" + FeatureMergedDeployers + "," + FeatureDynamicOptions + "," + pluginproto.FeatureVerify + "," + pluginproto.FeaturePlan + "," + pluginproto.FeatureChallengeWrite,
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 		},
 	})
@@ -1286,4 +1276,32 @@ func cloneConfig(cfg map[string]string) map[string]string {
 		return nil
 	}
 	return discovery.CloneMap(cfg)
+}
+
+// applyCatalogI18n 用插件目录 i18n.json 的文案填充字段与选项的多语言覆盖表。
+// 官方插件只在 manifest 中声明 label_key/placeholder_key/help_key，实际文案
+// 随插件包分发；manifest 已显式提供的 *I18n 表优先，不被覆盖。
+func applyCatalogI18n(catalog map[string]map[string]string, fields []ManifestField) {
+	if len(catalog) == 0 {
+		return
+	}
+	for index := range fields {
+		field := &fields[index]
+		label, placeholder, help := hostcommon.FieldTexts(catalog, field.LabelKey, field.PlaceholderKey, field.HelpKey)
+		if field.LabelI18n == nil {
+			field.LabelI18n = label
+		}
+		if field.PlaceholderI18n == nil {
+			field.PlaceholderI18n = placeholder
+		}
+		if field.HelpI18n == nil {
+			field.HelpI18n = help
+		}
+		for optionIndex := range field.Options {
+			option := &field.Options[optionIndex]
+			if option.LabelI18n == nil {
+				option.LabelI18n = hostcommon.OptionLabel(catalog, option.LabelKey)
+			}
+		}
+	}
 }

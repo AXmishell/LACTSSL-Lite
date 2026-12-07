@@ -76,15 +76,12 @@ func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, e
 	// 官方插件已改为 Lua 脚本：启动时把内嵌脚本同步到插件目录，再走统一
 	// 的外部插件扫描流程。脚本内容变化时清理旧摘要缓存，避免被安装记录锚定。
 	if cfg.NotifyPlugins.Enabled {
-		migrateOfficialPlugins("notify", cfg.NotifyPlugins.Dir)
 		syncOfficialPlugins(st, "notify", cfg.NotifyPlugins.Dir, plugin.InstallNotify)
 	}
 	if cfg.Plugins.Enabled {
-		migrateOfficialPlugins("dns", cfg.Plugins.Dir)
 		syncOfficialPlugins(st, "dns", cfg.Plugins.Dir, plugin.InstallDNS)
 	}
 	if cfg.DeployPlugins.Enabled {
-		migrateOfficialPlugins("deploy", cfg.DeployPlugins.Dir)
 		syncOfficialPlugins(st, "deploy", cfg.DeployPlugins.Dir, plugin.InstallDeploy)
 	}
 	// 恢复上次进程退出时尚未完成的安全提醒投递，避免队列一直等到下一条

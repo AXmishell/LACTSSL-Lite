@@ -1,0 +1,42 @@
+{
+  "en-US": {
+    "meta.dns.tencentcloud.desc": "Use Tencent Cloud SecretId / SecretKey",
+    "meta.dns.tencentcloud.label": "Tencent Cloud DNSPod API",
+    "meta.field.region.label": "Region",
+    "meta.field.region.placeholder": "ap-guangzhou",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ja-JP": {
+    "meta.dns.tencentcloud.desc": "Tencent Cloud の SecretId / SecretKey を使用します。",
+    "meta.dns.tencentcloud.label": "Tencent Cloud DNSPod API",
+    "meta.field.region.label": "リージョン",
+    "meta.field.region.placeholder": "ap-guangzhou",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ru-RU": {
+    "meta.dns.tencentcloud.desc": "Использование SecretId / SecretKey Tencent Cloud.",
+    "meta.dns.tencentcloud.label": "Tencent Cloud DNSPod API",
+    "meta.field.region.label": "Регион",
+    "meta.field.region.placeholder": "ap-guangzhou",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-CN": {
+    "meta.dns.tencentcloud.desc": "使用腾讯云 SecretId / SecretKey",
+    "meta.dns.tencentcloud.label": "腾讯云 DNSPod API",
+    "meta.field.region.label": "区域",
+    "meta.field.region.placeholder": "ap-guangzhou",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-TW": {
+    "meta.dns.tencentcloud.desc": "使用騰訊雲 SecretId / SecretKey",
+    "meta.dns.tencentcloud.label": "騰訊雲 DNSPod API",
+    "meta.field.region.label": "區域",
+    "meta.field.region.placeholder": "ap-guangzhou",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  }
+}

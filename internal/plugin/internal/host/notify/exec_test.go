@@ -10,7 +10,7 @@ import (
 
 	hostcommon "lactssl/internal/plugin/internal/host/common"
 	luaplugin "lactssl/internal/plugin/internal/runtime/lua"
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 // TestMain 让测试二进制同时充当 Lua runner。
@@ -63,19 +63,14 @@ func TestNormalizeV2ManifestRejectsUnknownPermission(t *testing.T) {
 	}
 }
 
-func TestValidateV1ManifestKeepsProtocolCheck(t *testing.T) {
+func TestValidateNonV2ManifestRejected(t *testing.T) {
 	manifest := Manifest{
-		Protocol: protocolVersion,
 		Name:     "Telegram",
 		Version:  "1.0.0",
 		Channels: []ManifestChannel{{ID: "telegram", Name: "Telegram"}},
 	}
-	if err := validateManifest(manifest); err != nil {
-		t.Fatalf("validateManifest() error = %v", err)
-	}
-	manifest.Protocol = "v3"
 	if err := validateManifest(manifest); err == nil {
-		t.Fatal("validateManifest() accepted unsupported v1 protocol")
+		t.Fatal("validateManifest() accepted non-v2 manifest")
 	}
 }
 
@@ -102,7 +97,11 @@ end
 return plugin
 `
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "permcheck.lua"), []byte(script), 0o600); err != nil {
+	scriptDir := filepath.Join(dir, "permcheck")
+	if err := os.MkdirAll(scriptDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(scriptDir, "permcheck.lua"), []byte(script), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	UnregisterSource(SourceLua)

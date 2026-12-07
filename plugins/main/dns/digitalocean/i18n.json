@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.digitalocean.desc": "DigitalOcean DNS",
+    "meta.dns.digitalocean.label": "DigitalOcean",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.digitalocean.desc": "DigitalOcean DNS",
+    "meta.dns.digitalocean.label": "DigitalOcean",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.digitalocean.desc": "DigitalOcean DNS",
+    "meta.dns.digitalocean.label": "DigitalOcean",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.digitalocean.desc": "DigitalOcean DNS",
+    "meta.dns.digitalocean.label": "DigitalOcean",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.digitalocean.desc": "DigitalOcean DNS",
+    "meta.dns.digitalocean.label": "DigitalOcean",
+    "meta.field.token.label": "API Token"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.websupport.desc": "Manage DNS records through the Websupport API.",
+    "meta.dns.websupport.label": "Websupport",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "ja-JP": {
+    "meta.dns.websupport.desc": "Websupport API を使用して DNS レコードを管理します。",
+    "meta.dns.websupport.label": "Websupport",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "ru-RU": {
+    "meta.dns.websupport.desc": "Управление DNS-записями через API Websupport.",
+    "meta.dns.websupport.label": "Websupport",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "zh-CN": {
+    "meta.dns.websupport.desc": "通过 Websupport 接口管理 DNS 记录。",
+    "meta.dns.websupport.label": "Websupport",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "zh-TW": {
+    "meta.dns.websupport.desc": "透過 Websupport API 管理 DNS 記錄。",
+    "meta.dns.websupport.label": "Websupport",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  }
+}

@@ -161,7 +161,7 @@ func NormalizeVerifyDomain(input string) string {
 }
 
 // VerifyDNSAccount 验证 DNS 凭据：优先让插件在单个进程内写入随机 TXT
-// 并立即删除；旧版插件未声明 verify-write-v1 时回退到 present/cleanup。
+// 并立即删除；插件未声明 verify.write 能力接口时回退到 present/cleanup。
 // lockKey 用于按账户串行化，避免两次写测试同时操作同一 zone。
 func (m *Manager) VerifyDNSAccount(ctx context.Context, loc i18n.Locale, lockKey, provider string, cfg map[string]string, domain, mode string) (result VerifyResult) {
 	if ctx == nil {

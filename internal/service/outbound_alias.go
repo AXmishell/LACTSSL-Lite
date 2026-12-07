@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"time"
 
-	"lactssl/pluginsdk/outbound"
+	"lactssl/internal/plugin/sdk/outbound"
 )
 
-// 以下函数保留在 service 包中，作为 pluginsdk/outbound 的薄包装，
+// 以下函数保留在 service 包中，作为 internal/plugin/sdk/outbound 的薄包装，
 // 避免通知、监控与接口层直接依赖具体实现。
 
 // ValidateOutboundURL 校验用户配置的出站 HTTP(S) 地址。

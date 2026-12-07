@@ -184,10 +184,9 @@ type pluginFileView struct {
 }
 
 // pluginFiles 列出指定类型的插件目录中的 Lua 脚本文件。
-// 新布局每个插件一个目录（<root>/<id>/<id>.lua），同时兼容旧的扁平脚本；
-// 每个插件只返回一行，File 始终是 Lua 文件名，前端分组逻辑保持不变。
-// 安装记录与发现结果用于标注来源和提供的条目；
-// 即使 manifest 无法解析，文件仍会列出，方便管理员删除损坏的脚本。
+// 每个插件一个目录（<root>/<id>/<id>.lua），每个插件只返回一行，File 始终
+// 是 Lua 文件名，前端分组逻辑保持不变。安装记录与发现结果用于标注来源和
+// 提供的条目；即使 manifest 无法解析，文件仍会列出，方便管理员删除损坏的脚本。
 func (s *Server) pluginFiles(kind string) []pluginFileView {
 	dir, enabled := s.pluginKindDir(kind)
 	if !enabled || strings.TrimSpace(dir) == "" {
@@ -213,7 +212,7 @@ func (s *Server) pluginFiles(kind string) []pluginFileView {
 			metas[meta.Filename] = meta
 		}
 	}
-	// 兼容迁移过渡期同时存在扁平文件与同名目录的情况，按 Lua 文件名去重。
+	// 不同目录可能出现同名 Lua 文件，按文件名去重。
 	seen := make(map[string]bool, len(entries))
 	add := func(name, path string, info os.FileInfo) {
 		key := normalizePluginFile(name)
@@ -283,16 +282,7 @@ func (s *Server) pluginFiles(kind string) []pluginFileView {
 				continue
 			}
 			add(luaName, filepath.Join(dir, name, luaName), info)
-			continue
 		}
-		if !entry.Type().IsRegular() || !strings.EqualFold(filepath.Ext(name), ".lua") {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		add(name, filepath.Join(dir, name), info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].File < out[j].File })
 	return out
@@ -531,7 +521,6 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 		return
 	}
 	target := filepath.Join(targetDir, name)
-	legacy := filepath.Join(root, name)
 
 	// 目标插件目录已存在时必须是目录，并记录其中现有的 Lua 脚本。
 	targetDirExisted := false
@@ -553,7 +542,7 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 		return
 	}
 
-	// 目标文件、目录内已有脚本以及旧的扁平文件都可能需要覆盖。
+	// 目标文件与目录内已有脚本都可能需要覆盖。
 	targetExists := false
 	if stat, statErr := os.Lstat(target); statErr == nil {
 		if !stat.Mode().IsRegular() {
@@ -561,17 +550,6 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 			return
 		}
 		targetExists = true
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		failErr(c, http.StatusInternalServerError, statErr)
-		return
-	}
-	legacyExists := false
-	if stat, statErr := os.Lstat(legacy); statErr == nil {
-		if !stat.Mode().IsRegular() {
-			failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
-			return
-		}
-		legacyExists = true
 	} else if !errors.Is(statErr, os.ErrNotExist) {
 		failErr(c, http.StatusInternalServerError, statErr)
 		return
@@ -585,14 +563,14 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 		failKey(c, http.StatusConflict, "api.error.plugin_exists")
 		return
 	}
-	exists := targetExists || legacyExists || replaceExisting
+	exists := targetExists || replaceExisting
 	if exists && !overwrite {
 		failKey(c, http.StatusConflict, "api.error.plugin_exists")
 		return
 	}
 
 	// 上传同样在落盘前检查 ID/别名冲突；排除即将写入或替换的目标文件，
-	// 避免同一插件的目录脚本或旧扁平文件被误判为冲突。
+	// 避免同一插件的目录脚本被误判为冲突。
 	ignored := []string{name}
 	if replaceExisting {
 		ignored = append(ignored, existingLua)
@@ -650,12 +628,6 @@ func (s *Server) uploadPlugin(c *gin.Context) {
 	}
 	if replaceExisting {
 		if !backupFile(filepath.Join(targetDir, existingLua)) {
-			restoreBackups()
-			return
-		}
-	}
-	if legacyExists {
-		if !backupFile(legacy) {
 			restoreBackups()
 			return
 		}
@@ -860,25 +832,16 @@ func (s *Server) deletePluginFile(c *gin.Context) {
 
 	// 删除前先记录该文件提供的条目，删除后无法再从发现结果中获取。
 	items, _ := s.pluginFileItems(kind, path)
-	// 新布局下脚本位于 <root>/<id>/ 中，删除整个插件目录（含元数据/图标）；
-	// 旧的扁平脚本只删除文件本身。目录必须是插件根目录的直接子目录。
-	removeDir := ""
+	// 脚本位于 <root>/<id>/ 中，删除整个插件目录（含元数据/图标）。
+	// 目录必须是插件根目录的直接子目录。
 	root := filepath.Clean(dir)
 	parent := filepath.Dir(filepath.Clean(path))
-	if parent != root {
-		rel, relErr := filepath.Rel(root, parent)
-		if relErr != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || strings.Contains(rel, string(filepath.Separator)) {
-			failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
-			return
-		}
-		removeDir = parent
+	rel, relErr := filepath.Rel(root, parent)
+	if relErr != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || strings.Contains(rel, string(filepath.Separator)) {
+		failKey(c, http.StatusBadRequest, "api.error.plugin_path_invalid")
+		return
 	}
-	if removeDir != "" {
-		err = os.RemoveAll(removeDir)
-	} else {
-		err = os.Remove(path)
-	}
-	if err != nil {
+	if err := os.RemoveAll(parent); err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}

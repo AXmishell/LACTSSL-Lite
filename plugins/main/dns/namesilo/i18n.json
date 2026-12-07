@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.namesilo.desc": "NameSilo DNS using the account API Key",
+    "meta.dns.namesilo.label": "NameSilo",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.namesilo.desc": "アカウントの API キーを使用して NameSilo DNS を利用します。",
+    "meta.dns.namesilo.label": "NameSilo",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.namesilo.desc": "NameSilo DNS с использованием API-ключа аккаунта.",
+    "meta.dns.namesilo.label": "NameSilo",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.namesilo.desc": "NameSilo DNS，使用账户 API Key",
+    "meta.dns.namesilo.label": "NameSilo",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.namesilo.desc": "NameSilo DNS，使用帳號 API 金鑰。",
+    "meta.dns.namesilo.label": "NameSilo",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

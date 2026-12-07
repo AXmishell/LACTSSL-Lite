@@ -1,0 +1,37 @@
+{
+  "en-US": {
+    "meta.dns.cpanel.desc": "Manage DNS records through the CPanel API.",
+    "meta.dns.cpanel.label": "CPanel",
+    "meta.field.base_url.label": "API upstream URL",
+    "meta.field.token.label": "API Token",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.dns.cpanel.desc": "CPanel API を使用して DNS レコードを管理します。",
+    "meta.dns.cpanel.label": "CPanel",
+    "meta.field.base_url.label": "API 上流 URL",
+    "meta.field.token.label": "API Token",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.dns.cpanel.desc": "Управление DNS-записями через API CPanel.",
+    "meta.dns.cpanel.label": "CPanel",
+    "meta.field.base_url.label": "URL вышестоящего API",
+    "meta.field.token.label": "API Token",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.dns.cpanel.desc": "通过 CPanel 接口管理 DNS 记录。",
+    "meta.dns.cpanel.label": "CPanel",
+    "meta.field.base_url.label": "API 上游地址",
+    "meta.field.token.label": "API Token",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.dns.cpanel.desc": "透過 CPanel API 管理 DNS 記錄。",
+    "meta.dns.cpanel.label": "CPanel",
+    "meta.field.base_url.label": "API 上游位址",
+    "meta.field.token.label": "API Token",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

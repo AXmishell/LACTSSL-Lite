@@ -59,7 +59,7 @@ WINDOWS_BIN  := $(DIST_DIR)/lactssl-windows-$(WINDOWS_ARCH).exe
 
 .DEFAULT_GOAL := help
 
-.PHONY: all help build web assets linux windows docker test test-sdk plugin-gen plugin-check vet fmt fmt-check tidy clean distclean version
+.PHONY: all help build web assets linux windows docker test test-sdk vet fmt fmt-check tidy clean distclean version
 
 all: build
 
@@ -71,9 +71,7 @@ help:
 	@echo "  make windows      构建 Windows 二进制（默认交叉工具链，amd64）"
 	@echo "  make docker       构建 Docker 镜像"
 	@echo "  make test         运行主模块测试"
-	@echo "  make test-sdk     运行 plugins/sdk 测试"
-	@echo "  make plugin-gen   重新生成插件目录、i18n 聚合与 plugins.json"
-	@echo "  make plugin-check 校验插件目录元数据与 i18n 一致性"
+	@echo "  make test-sdk     运行插件 SDK 测试"
 	@echo "  make vet          运行 go vet"
 	@echo "  make fmt          格式化 Go 代码"
 	@echo "  make fmt-check    检查 Go 代码格式"
@@ -156,27 +154,16 @@ test:
 	CGO_ENABLED=1 go test ./...
 
 test-sdk:
-	cd plugins/sdk && CGO_ENABLED=1 go test ./...
-
-# 插件源码生成：catalog/data.json、i18n/locales 与 plugins.json。
-plugin-gen:
-	go run ./plugins/tools/plugin/cataloggen
-	go run ./plugins/tools/plugin/i18ngen
-	go run ./plugins/tools/plugin/pluginctl manifest
-
-# 插件一致性检查：目录/ID/清单、生成结果与 i18n。
-plugin-check:
-	go run ./plugins/tools/plugin/metadatacheck
-	go run ./plugins/tools/plugin/i18ncheck
+	cd internal/plugin/sdk && CGO_ENABLED=1 go test ./...
 
 vet:
 	CGO_ENABLED=1 go vet ./...
 
 fmt:
-	gofmt -w cmd internal plugins/sdk plugins/tools
+	gofmt -w cmd internal
 
 fmt-check:
-	@out=$$(gofmt -l cmd internal plugins/sdk plugins/tools); \
+	@out=$$(gofmt -l cmd internal); \
 	if [ -n "$$out" ]; then \
 		echo "以下文件需要 gofmt:" >&2; \
 		echo "$$out" >&2; \
@@ -185,7 +172,6 @@ fmt-check:
 
 tidy:
 	go mod tidy
-	cd plugins/sdk && go mod tidy
 
 clean:
 	rm -rf $(DIST_DIR) $(WEBUI_DIR) $(I18N_DIR) $(WEB_DIR)/dist

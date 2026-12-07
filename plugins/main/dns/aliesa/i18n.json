@@ -1,0 +1,47 @@
+{
+  "en-US": {
+    "meta.dns.aliesa.desc": "Manage DNS records through Alibaba Cloud Edge Security Acceleration (ESA) AccessKey",
+    "meta.dns.aliesa.label": "Alibaba Cloud ESA",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "Region",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "ja-JP": {
+    "meta.dns.aliesa.desc": "Alibaba Cloud Edge Security Acceleration (ESA) の AccessKey を使用して DNS レコードを管理します",
+    "meta.dns.aliesa.label": "Alibaba Cloud ESA",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "リージョン",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "ru-RU": {
+    "meta.dns.aliesa.desc": "Управление записями DNS с помощью AccessKey Alibaba Cloud Edge Security Acceleration (ESA)",
+    "meta.dns.aliesa.label": "Alibaba Cloud ESA",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "Регион",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "zh-CN": {
+    "meta.dns.aliesa.desc": "通过阿里云边缘安全加速 ESA 的 AccessKey 管理 DNS 记录",
+    "meta.dns.aliesa.label": "阿里云 ESA",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "区域",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  },
+  "zh-TW": {
+    "meta.dns.aliesa.desc": "透過阿里雲邊緣安全加速 ESA 的 AccessKey 管理 DNS 記錄",
+    "meta.dns.aliesa.label": "Alibaba Cloud ESA",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "區域",
+    "meta.field.region_id.placeholder": "cn-hangzhou"
+  }
+}

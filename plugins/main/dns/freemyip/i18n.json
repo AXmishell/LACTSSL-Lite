@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.freemyip.desc": "FreeMyIP dynamic DNS using the account token",
+    "meta.dns.freemyip.label": "FreeMyIP",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.freemyip.desc": "アカウントトークンを使用する FreeMyIP ダイナミック DNS",
+    "meta.dns.freemyip.label": "FreeMyIP",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.freemyip.desc": "Динамический DNS FreeMyIP с использованием токена аккаунта",
+    "meta.dns.freemyip.label": "FreeMyIP",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.freemyip.desc": "FreeMyIP 动态 DNS，使用账户 Token",
+    "meta.dns.freemyip.label": "FreeMyIP",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.freemyip.desc": "使用帳號權杖的 FreeMyIP 動態 DNS",
+    "meta.dns.freemyip.label": "FreeMyIP",
+    "meta.field.token.label": "API Token"
+  }
+}

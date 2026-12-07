@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.ionoscloud.desc": "Manage DNS records through the IONOS Cloud API.",
+    "meta.dns.ionoscloud.label": "IONOS Cloud",
+    "meta.field.api_token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.ionoscloud.desc": "IONOS Cloud API を使用して DNS レコードを管理します。",
+    "meta.dns.ionoscloud.label": "IONOS Cloud",
+    "meta.field.api_token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.ionoscloud.desc": "Управление записями DNS через API IONOS Cloud.",
+    "meta.dns.ionoscloud.label": "IONOS Cloud",
+    "meta.field.api_token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.ionoscloud.desc": "通过 IONOS Cloud 接口管理 DNS 记录。",
+    "meta.dns.ionoscloud.label": "IONOS Cloud",
+    "meta.field.api_token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.ionoscloud.desc": "透過 IONOS Cloud API 管理 DNS 記錄。",
+    "meta.dns.ionoscloud.label": "IONOS Cloud",
+    "meta.field.api_token.label": "API Token"
+  }
+}

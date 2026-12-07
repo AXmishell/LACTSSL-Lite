@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.arvancloud.desc": "Manage DNS records through the ArvanCloud DNS API.",
+    "meta.dns.arvancloud.label": "ArvanCloud DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.arvancloud.desc": "ArvanCloud DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.arvancloud.label": "ArvanCloud DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.arvancloud.desc": "Управление записями DNS через API ArvanCloud DNS.",
+    "meta.dns.arvancloud.label": "ArvanCloud DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.arvancloud.desc": "通过 ArvanCloud DNS 接口管理 DNS 记录。",
+    "meta.dns.arvancloud.label": "ArvanCloud DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.arvancloud.desc": "透過 ArvanCloud DNS 介面管理 DNS 記錄。",
+    "meta.dns.arvancloud.label": "ArvanCloud DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

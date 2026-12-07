@@ -17,7 +17,7 @@ import (
 
 	glua "github.com/yuin/gopher-lua"
 
-	"lactssl/pluginsdk/outbound"
+	"lactssl/internal/plugin/sdk/outbound"
 )
 
 func (r *runtime) httpModule(L *glua.LState) *glua.LTable {

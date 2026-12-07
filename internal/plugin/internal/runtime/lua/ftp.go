@@ -14,7 +14,7 @@ import (
 	"github.com/jlaffaye/ftp"
 	glua "github.com/yuin/gopher-lua"
 
-	"lactssl/pluginsdk/outbound"
+	"lactssl/internal/plugin/sdk/outbound"
 )
 
 type ftpUpload struct {

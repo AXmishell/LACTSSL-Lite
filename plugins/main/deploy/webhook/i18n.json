@@ -1,0 +1,57 @@
+{
+  "en-US": {
+    "meta.deploy.webhook.desc": "Push the certificate as JSON to a URL",
+    "meta.deploy.webhook.label": "Webhook",
+    "meta.field.auth_header.help": "Optional, e.g. Bearer xxxxxx",
+    "meta.field.auth_header.label": "Authorization",
+    "meta.field.skip_verify.label": "Skip TLS verification",
+    "meta.field.skip_verify.option.false": "No",
+    "meta.field.skip_verify.option.true": "Yes",
+    "meta.field.url.label": "Callback URL",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "ja-JP": {
+    "meta.deploy.webhook.desc": "証明書を JSON として指定した URL に送信します",
+    "meta.deploy.webhook.label": "Webhook",
+    "meta.field.auth_header.help": "任意（例: Bearer xxxxxx）",
+    "meta.field.auth_header.label": "Authorization",
+    "meta.field.skip_verify.label": "TLS 検証をスキップ",
+    "meta.field.skip_verify.option.false": "いいえ",
+    "meta.field.skip_verify.option.true": "はい",
+    "meta.field.url.label": "コールバック URL",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "ru-RU": {
+    "meta.deploy.webhook.desc": "Отправьте сертификат в формате JSON на указанный URL",
+    "meta.deploy.webhook.label": "Webhook",
+    "meta.field.auth_header.help": "Необязательно, например Bearer xxxxxx",
+    "meta.field.auth_header.label": "Authorization",
+    "meta.field.skip_verify.label": "Пропустить проверку TLS",
+    "meta.field.skip_verify.option.false": "Нет",
+    "meta.field.skip_verify.option.true": "Да",
+    "meta.field.url.label": "URL обратного вызова",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "zh-CN": {
+    "meta.deploy.webhook.desc": "将证书内容以 JSON 推送到指定接口",
+    "meta.deploy.webhook.label": "Webhook",
+    "meta.field.auth_header.help": "可选，例如 Bearer xxxxxx",
+    "meta.field.auth_header.label": "Authorization",
+    "meta.field.skip_verify.label": "跳过 TLS 校验",
+    "meta.field.skip_verify.option.false": "否",
+    "meta.field.skip_verify.option.true": "是",
+    "meta.field.url.label": "回调地址",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "zh-TW": {
+    "meta.deploy.webhook.desc": "將憑證以 JSON 推送到指定網址",
+    "meta.deploy.webhook.label": "Webhook",
+    "meta.field.auth_header.help": "選填，例如 Bearer xxxxxx",
+    "meta.field.auth_header.label": "Authorization",
+    "meta.field.skip_verify.label": "略過 TLS 驗證",
+    "meta.field.skip_verify.option.false": "否",
+    "meta.field.skip_verify.option.true": "是",
+    "meta.field.url.label": "回呼網址",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.zoneedit.desc": "Manage DNS records through the ZoneEdit API.",
+    "meta.dns.zoneedit.label": "ZoneEdit",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.dns.zoneedit.desc": "ZoneEdit API を使用して DNS レコードを管理します。",
+    "meta.dns.zoneedit.label": "ZoneEdit",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.dns.zoneedit.desc": "Управление DNS-записями через API ZoneEdit.",
+    "meta.dns.zoneedit.label": "ZoneEdit",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.dns.zoneedit.desc": "通过 ZoneEdit 接口管理 DNS 记录。",
+    "meta.dns.zoneedit.label": "ZoneEdit",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.dns.zoneedit.desc": "透過 ZoneEdit API 管理 DNS 記錄。",
+    "meta.dns.zoneedit.label": "ZoneEdit",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

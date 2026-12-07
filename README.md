@@ -55,7 +55,6 @@ scripts\build-windows.cmd
 使用带时区偏移的 RFC3339 格式（如 `2026-12-04T10:10:44+08:00`），省略时取当前本地时间。
 
 
-
 ## 首次初始化
 
 1. 访问 `/install`，创建管理员邮箱与密码。
@@ -113,16 +112,14 @@ internal/logging/    日志采集、轮转与输出
 internal/model/      数据模型
 internal/netutil/    客户端 IP 解析与 PROXY protocol
 internal/paneltls/   面板 HTTPS 证书、热加载与自动续期
-internal/plugin/     插件运行时、沙箱
+internal/plugin/     插件运行时、沙箱、协议与开发 SDK
 internal/ratelimit/  限流
 internal/service/    业务逻辑（ACME、DNS 路由、部署、监控、通知）
 internal/store/      数据访问
 internal/truststore/ 系统信任库读写
 internal/util/       通用工具
 internal/webui/      前端产物嵌入
-plugins/main/        内置 Lua 插件：plugins/<kind>/<id>/ 下的脚本、元数据、i18n 与图标
-plugins/sdk/         插件协议与开发 SDK
-plugins/tools/       插件构建、索引、校验与迁移工具
+plugins/             内置 Lua 插件包（脚本位于 plugins/main/<kind>/<id>/）
 scripts/             Windows 构建脚本与版本工具
 docker/              Release 镜像与入口脚本
 web/                 Vue 前端

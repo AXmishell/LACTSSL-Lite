@@ -24,7 +24,7 @@ import (
 	"lactssl/internal/acme/main"
 	"lactssl/internal/acme/main/api"
 	"lactssl/internal/certcrypto"
-	"lactssl/pluginsdk/outbound"
+	"lactssl/internal/plugin/sdk/outbound"
 )
 
 const (

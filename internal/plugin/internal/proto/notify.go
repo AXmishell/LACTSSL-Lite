@@ -1,6 +1,6 @@
 package pluginproto
 
-import protocol "lactssl/pluginsdk/protocol"
+import protocol "lactssl/internal/plugin/sdk/protocol"
 
 type (
 	NotifyManifest = protocol.NotifyManifest

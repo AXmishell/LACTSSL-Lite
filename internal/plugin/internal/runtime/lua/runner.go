@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 // Main 是 `lactssl __lua_run <script> <action>` 的入口。

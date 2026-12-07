@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.ibmcloud.desc": "Manage DNS records through the IBM Cloud (SoftLayer) API.",
+    "meta.dns.ibmcloud.label": "IBM Cloud (SoftLayer)",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.dns.ibmcloud.desc": "IBM Cloud (SoftLayer) API を使用して DNS レコードを管理します。",
+    "meta.dns.ibmcloud.label": "IBM Cloud (SoftLayer)",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.dns.ibmcloud.desc": "Управление записями DNS через API IBM Cloud (SoftLayer).",
+    "meta.dns.ibmcloud.label": "IBM Cloud (SoftLayer)",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.dns.ibmcloud.desc": "通过 IBM Cloud (SoftLayer) 接口管理 DNS 记录。",
+    "meta.dns.ibmcloud.label": "IBM Cloud (SoftLayer)",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.dns.ibmcloud.desc": "透過 IBM Cloud (SoftLayer) API 管理 DNS 記錄。",
+    "meta.dns.ibmcloud.label": "IBM Cloud (SoftLayer)",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

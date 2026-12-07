@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "ja-JP": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "ru-RU": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "zh-CN": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "zh-TW": {
+    "meta.dns.godaddy.desc": "GoDaddy DNS",
+    "meta.dns.godaddy.label": "GoDaddy",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  }
+}

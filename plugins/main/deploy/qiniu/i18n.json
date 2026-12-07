@@ -1,0 +1,72 @@
+{
+  "en-US": {
+    "meta.deploy.qiniu.desc": "Upload the certificate and bind Qiniu Cloud CDN accelerated domains or Kodo custom origin domains according to the selected domain type",
+    "meta.deploy.qiniu.label": "Qiniu Cloud",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "Optional; defaults to the primary domain plus a timestamp",
+    "meta.field.cert_name.label": "Certificate name",
+    "meta.field.qiniu_domain_type.help": "CDN accelerated domains use the domain HTTPS configuration API; Kodo origin domains use the certificate bind API",
+    "meta.field.qiniu_domain_type.label": "Domain type",
+    "meta.field.qiniu_domain_type.option.cdn": "CDN accelerated domain",
+    "meta.field.qiniu_domain_type.option.kodo": "Kodo origin domain",
+    "meta.field.qiniu_domains.help": "CDN accelerated domains or Kodo custom origin domains, comma-separated; leave empty to use every domain in the certificate",
+    "meta.field.qiniu_domains.label": "Domains",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ja-JP": {
+    "meta.deploy.qiniu.desc": "証明書をアップロードし、選択したドメイン種別に応じて Qiniu Cloud CDN のアクセラレーションドメインまたは Kodo のカスタムオリジンドメインにバインドします",
+    "meta.deploy.qiniu.label": "Qiniu Cloud",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "任意。既定ではメインドメインとタイムスタンプを使用します",
+    "meta.field.cert_name.label": "証明書名",
+    "meta.field.qiniu_domain_type.help": "CDN アクセラレーションドメインはドメイン HTTPS 設定 API を、Kodo オリジンドメインは証明書バインド API を使用します",
+    "meta.field.qiniu_domain_type.label": "ドメイン種別",
+    "meta.field.qiniu_domain_type.option.cdn": "CDN アクセラレーションドメイン",
+    "meta.field.qiniu_domain_type.option.kodo": "Kodo オリジンドメイン",
+    "meta.field.qiniu_domains.help": "CDN アクセラレーションドメインまたは Kodo カスタムオリジンドメインをカンマ区切りで入力します。空欄の場合は証明書に含まれるすべてのドメインを使用します",
+    "meta.field.qiniu_domains.label": "ドメイン",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ru-RU": {
+    "meta.deploy.qiniu.desc": "Загружает сертификат и привязывает его к ускоренным доменам Qiniu Cloud CDN или пользовательским доменам источника Kodo в зависимости от выбранного типа домена.",
+    "meta.deploy.qiniu.label": "Qiniu Cloud",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "Необязательно; по умолчанию используется основной домен и отметка времени",
+    "meta.field.cert_name.label": "Имя сертификата",
+    "meta.field.qiniu_domain_type.help": "Для ускоренных доменов CDN используется API настройки HTTPS домена, для доменов-источников Kodo — API привязки сертификата",
+    "meta.field.qiniu_domain_type.label": "Тип домена",
+    "meta.field.qiniu_domain_type.option.cdn": "Ускоренный домен CDN",
+    "meta.field.qiniu_domain_type.option.kodo": "Домен-источник Kodo",
+    "meta.field.qiniu_domains.help": "Ускоренные домены CDN или пользовательские домены-источники Kodo через запятую; если оставить пустым, используются все домены из сертификата",
+    "meta.field.qiniu_domains.label": "Домены",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-CN": {
+    "meta.deploy.qiniu.desc": "上传证书并按所选域名类型绑定七牛云 CDN 加速域名或 Kodo 自定义源站域名",
+    "meta.deploy.qiniu.label": "七牛云",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "可选，默认使用主域名 + 时间戳",
+    "meta.field.cert_name.label": "证书名称",
+    "meta.field.qiniu_domain_type.help": "CDN 加速域名使用域名 HTTPS 配置接口，Kodo 源站域名使用证书绑定接口",
+    "meta.field.qiniu_domain_type.label": "域名类型",
+    "meta.field.qiniu_domain_type.option.cdn": "CDN 加速域名",
+    "meta.field.qiniu_domain_type.option.kodo": "Kodo 源站域名",
+    "meta.field.qiniu_domains.help": "填写 CDN 加速域名或 Kodo 自定义源站域名，多个用逗号分隔；留空则使用证书包含的全部域名",
+    "meta.field.qiniu_domains.label": "域名",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-TW": {
+    "meta.deploy.qiniu.desc": "上傳憑證並依所選網域類型綁定七牛雲 CDN 加速網域或 Kodo 自訂源站網域",
+    "meta.deploy.qiniu.label": "七牛雲",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "選填，預設使用主網域加時間戳記",
+    "meta.field.cert_name.label": "憑證名稱",
+    "meta.field.qiniu_domain_type.help": "CDN 加速網域使用網域 HTTPS 設定介面，Kodo 源站網域使用憑證綁定介面",
+    "meta.field.qiniu_domain_type.label": "網域類型",
+    "meta.field.qiniu_domain_type.option.cdn": "CDN 加速網域",
+    "meta.field.qiniu_domain_type.option.kodo": "Kodo 源站網域",
+    "meta.field.qiniu_domains.help": "填寫 CDN 加速網域或 Kodo 自訂源站網域，多個請以逗號分隔；留空則使用憑證包含的所有網域",
+    "meta.field.qiniu_domains.label": "網域",
+    "meta.field.secret_key.label": "SecretKey"
+  }
+}

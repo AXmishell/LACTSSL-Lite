@@ -8,14 +8,13 @@ import (
 	"bytes"
 	"fmt"
 	"io/fs"
-	"log"
 	"os"
 	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	pluginbundle "lactssl/plugins/main"
+	pluginbundle "lactssl/plugins"
 )
 
 // InstallNotify 把官方通知插件同步到 dir，返回安装的 Lua 文件名。
@@ -306,30 +305,16 @@ func MigratedDeployIDs() map[string]bool {
 	}
 }
 
-// installKind 选择内嵌插件的新目录布局；为兼容尚未切换的源码树保留旧平铺布局。
+// installKind 把内嵌的 main/<kind>/<id>/ 目录安装到 dir。
 func installKind(kind, dir string) ([]string, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, fmt.Errorf("插件目录为空")
 	}
-	root, ok := embeddedKindRoot(kind)
-	if !ok {
+	root := path.Join("main", kind)
+	if info, err := fs.Stat(pluginbundle.Scripts, root); err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("未找到官方 %s 插件的内嵌目录", kind)
 	}
-	if root == path.Join("plugins", kind) {
-		return installPluginDirs(pluginbundle.Scripts, root, dir)
-	}
-	// 兼容旧的 scripts/<kind>/*.lua 内嵌布局，启动迁移会再把它们整理成目录。
-	return installFlatScripts(pluginbundle.Scripts, root, dir)
-}
-
-// embeddedKindRoot 返回某一类官方插件的内嵌根目录，优先使用新布局。
-func embeddedKindRoot(kind string) (string, bool) {
-	for _, root := range []string{path.Join("plugins", kind), path.Join("scripts", kind)} {
-		if info, err := fs.Stat(pluginbundle.Scripts, root); err == nil && info.IsDir() {
-			return root, true
-		}
-	}
-	return "", false
+	return installPluginDirs(pluginbundle.Scripts, root, dir)
 }
 
 // installPluginDirs 遍历内嵌的 <kind>/<id>/ 目录，把 Lua 脚本与可选元数据
@@ -404,30 +389,6 @@ func installPluginDir(source fs.FS, root, id, dir string) (string, bool, error) 
 	return luaNames[0], true, nil
 }
 
-// installFlatScripts 兼容旧的 scripts/<kind>/*.lua 内嵌布局。
-func installFlatScripts(source fs.FS, root, dir string) ([]string, error) {
-	entries, err := fs.ReadDir(source, root)
-	if err != nil {
-		return nil, err
-	}
-	if err := ensureDir(dir); err != nil {
-		return nil, err
-	}
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".lua") {
-			continue
-		}
-		name := entry.Name()
-		if err := installFile(source, path.Join(root, name), dir, name); err != nil {
-			return names, err
-		}
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names, nil
-}
-
 // ensureDir 创建插件目录并收紧权限；MkdirAll 不会修改已存在目录的模式。
 func ensureDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -447,115 +408,6 @@ func installFile(source fs.FS, srcPath, destDir, name string) error {
 		return nil
 	}
 	return writeAtomic(dest, data)
-}
-
-// MigrateFlatPlugins 把旧版平铺的 <dir>/<id>.lua 迁移到 <dir>/<id>/<id>.lua。
-//
-// 迁移只改变文件位置，不改变 Lua 文件名，因此已有数据库安装记录、文件级
-// 启停设置和摘要缓存仍按原文件名生效。目录已存在时：内容相同则删除旧文件；
-// 已有同名脚本或无法安全合并时记录日志并跳过，绝不覆盖用户文件。
-func MigrateFlatPlugins(dir string) error {
-	dir = strings.TrimSpace(dir)
-	if dir == "" {
-		return nil
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return fmt.Errorf("读取插件目录失败: %w", err)
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if strings.HasPrefix(name, ".") || !strings.EqualFold(filepath.Ext(name), ".lua") {
-			continue
-		}
-		if entry.IsDir() {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return fmt.Errorf("读取插件文件 %s 失败: %w", name, err)
-		}
-		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-			log.Printf("跳过旧版插件迁移 %s: 不是普通文件", name)
-			continue
-		}
-		id := strings.TrimSuffix(name, filepath.Ext(name))
-		if id == "" {
-			log.Printf("跳过旧版插件迁移 %s: 无法从文件名解析插件 ID", name)
-			continue
-		}
-		source := filepath.Join(dir, name)
-		targetDir := filepath.Join(dir, id)
-		target := filepath.Join(targetDir, name)
-		if err := migrateFlatFile(source, targetDir, target); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func migrateFlatFile(source, targetDir, target string) error {
-	info, err := os.Lstat(targetDir)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return fmt.Errorf("检查插件目录 %s 失败: %w", targetDir, err)
-		}
-		if err := ensureDir(targetDir); err != nil {
-			return fmt.Errorf("创建插件目录 %s 失败: %w", targetDir, err)
-		}
-		return moveFile(source, target)
-	}
-	if !info.IsDir() {
-		log.Printf("跳过旧版插件迁移 %s: 目标路径 %s 不是目录", filepath.Base(source), targetDir)
-		return nil
-	}
-	if targetInfo, err := os.Lstat(target); err == nil {
-		if targetInfo.Mode().IsRegular() && sameFile(source, target) {
-			if err := os.Remove(source); err != nil {
-				return fmt.Errorf("清理已迁移的旧版插件 %s 失败: %w", filepath.Base(source), err)
-			}
-			return nil
-		}
-		log.Printf("跳过旧版插件迁移 %s: 目标 %s 已存在且内容不同", filepath.Base(source), target)
-		return nil
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("检查插件文件 %s 失败: %w", target, err)
-	}
-	// 目录已存在但没有同名脚本：只要目录内还没有任何 Lua 文件，就可以安全
-	// 把旧文件放进去；否则会形成同一插件目录多个脚本的歧义布局。
-	entries, err := os.ReadDir(targetDir)
-	if err != nil {
-		return fmt.Errorf("读取插件目录 %s 失败: %w", targetDir, err)
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.EqualFold(filepath.Ext(entry.Name()), ".lua") {
-			log.Printf("跳过旧版插件迁移 %s: 目录 %s 已包含 Lua 脚本", filepath.Base(source), targetDir)
-			return nil
-		}
-	}
-	return moveFile(source, target)
-}
-
-func moveFile(source, target string) error {
-	if err := os.Rename(source, target); err != nil {
-		return fmt.Errorf("迁移旧版插件 %s 失败: %w", filepath.Base(source), err)
-	}
-	return nil
-}
-
-func sameFile(left, right string) bool {
-	leftData, err := os.ReadFile(left)
-	if err != nil {
-		return false
-	}
-	rightData, err := os.ReadFile(right)
-	if err != nil {
-		return false
-	}
-	return bytes.Equal(leftData, rightData)
 }
 
 func writeAtomic(dest string, data []byte) error {

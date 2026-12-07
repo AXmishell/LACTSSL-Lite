@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.gandi.desc": "Gandi LiveDNS",
+    "meta.dns.gandi.label": "Gandi",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.gandi.desc": "Gandi LiveDNS",
+    "meta.dns.gandi.label": "Gandi",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.gandi.desc": "Gandi LiveDNS",
+    "meta.dns.gandi.label": "Gandi",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.gandi.desc": "Gandi LiveDNS",
+    "meta.dns.gandi.label": "Gandi",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.gandi.desc": "Gandi LiveDNS",
+    "meta.dns.gandi.label": "Gandi",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

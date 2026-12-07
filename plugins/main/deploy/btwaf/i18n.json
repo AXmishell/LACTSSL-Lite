@@ -1,0 +1,67 @@
+{
+  "en-US": {
+    "meta.deploy.btwaf.desc": "Deploy a site certificate through the Baota WAF API",
+    "meta.deploy.btwaf.label": "Baota WAF",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.btwaf_api_key.help": "Baota WAF API key",
+    "meta.field.btwaf_sites.help": "Baota WAF site names, separated by commas",
+    "meta.field.btwaf_sites.label": "Site names",
+    "meta.field.skip_verify.label": "Skip TLS verification",
+    "meta.field.skip_verify.option.false": "No",
+    "meta.field.skip_verify.option.true": "Yes",
+    "meta.field.url.label": "Callback URL",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "ja-JP": {
+    "meta.deploy.btwaf.desc": "Baota WAF API を使用してサイトに証明書をデプロイします",
+    "meta.deploy.btwaf.label": "Baota WAF",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.btwaf_api_key.help": "宝塔 WAF の API キー",
+    "meta.field.btwaf_sites.help": "宝塔 WAF のサイト名をカンマ区切りで指定します",
+    "meta.field.btwaf_sites.label": "サイト名",
+    "meta.field.skip_verify.label": "TLS 検証をスキップ",
+    "meta.field.skip_verify.option.false": "いいえ",
+    "meta.field.skip_verify.option.true": "はい",
+    "meta.field.url.label": "コールバック URL",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "ru-RU": {
+    "meta.deploy.btwaf.desc": "Развёртывает сертификат сайта через API Baota WAF.",
+    "meta.deploy.btwaf.label": "Baota WAF",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.btwaf_api_key.help": "Ключ API Baota WAF",
+    "meta.field.btwaf_sites.help": "Имена сайтов Baota WAF через запятую",
+    "meta.field.btwaf_sites.label": "Имена сайтов",
+    "meta.field.skip_verify.label": "Пропустить проверку TLS",
+    "meta.field.skip_verify.option.false": "Нет",
+    "meta.field.skip_verify.option.true": "Да",
+    "meta.field.url.label": "URL обратного вызова",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "zh-CN": {
+    "meta.deploy.btwaf.desc": "通过宝塔 WAF API 为站点部署证书",
+    "meta.deploy.btwaf.label": "宝塔 WAF",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.btwaf_api_key.help": "宝塔 WAF 接口密钥",
+    "meta.field.btwaf_sites.help": "宝塔 WAF 站点名称，多个用逗号分隔",
+    "meta.field.btwaf_sites.label": "站点名称",
+    "meta.field.skip_verify.label": "跳过 TLS 校验",
+    "meta.field.skip_verify.option.false": "否",
+    "meta.field.skip_verify.option.true": "是",
+    "meta.field.url.label": "回调地址",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  },
+  "zh-TW": {
+    "meta.deploy.btwaf.desc": "透過寶塔 WAF API 為站點部署憑證",
+    "meta.deploy.btwaf.label": "寶塔 WAF",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.btwaf_api_key.help": "寶塔 WAF 介面金鑰",
+    "meta.field.btwaf_sites.help": "寶塔 WAF 站點名稱，多個以逗號分隔",
+    "meta.field.btwaf_sites.label": "站點名稱",
+    "meta.field.skip_verify.label": "略過 TLS 驗證",
+    "meta.field.skip_verify.option.false": "否",
+    "meta.field.skip_verify.option.true": "是",
+    "meta.field.url.label": "回呼網址",
+    "meta.field.url.placeholder": "https://example.com/hooks/cert"
+  }
+}

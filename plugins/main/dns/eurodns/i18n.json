@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.eurodns.desc": "Manage DNS records through the EuroDNS API.",
+    "meta.dns.eurodns.label": "EuroDNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.eurodns.desc": "EuroDNS API を使用して DNS レコードを管理します。",
+    "meta.dns.eurodns.label": "EuroDNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.eurodns.desc": "Управление DNS-записями через API EuroDNS.",
+    "meta.dns.eurodns.label": "EuroDNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.eurodns.desc": "通过 EuroDNS 接口管理 DNS 记录。",
+    "meta.dns.eurodns.label": "EuroDNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.eurodns.desc": "透過 EuroDNS API 管理 DNS 記錄。",
+    "meta.dns.eurodns.label": "EuroDNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

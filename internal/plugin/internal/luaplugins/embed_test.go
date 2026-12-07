@@ -8,54 +8,6 @@ import (
 	"testing/fstest"
 )
 
-func TestMigrateFlatPluginsMovesLegacyScripts(t *testing.T) {
-	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "alpha.lua"), "alpha")
-	writeTestFile(t, filepath.Join(dir, "same.lua"), "same")
-	writeTestFile(t, filepath.Join(dir, "same", "same.lua"), "same")
-	writeTestFile(t, filepath.Join(dir, "conflict.lua"), "flat")
-	writeTestFile(t, filepath.Join(dir, "conflict", "conflict.lua"), "directory")
-	writeTestFile(t, filepath.Join(dir, "other.lua"), "other")
-	writeTestFile(t, filepath.Join(dir, "other", "existing.lua"), "existing")
-	writeTestFile(t, filepath.Join(dir, "empty-dir.lua"), "empty-dir")
-	if err := os.Mkdir(filepath.Join(dir, "empty-dir"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	writeTestFile(t, filepath.Join(dir, ".hidden.lua"), "hidden")
-
-	if err := MigrateFlatPlugins(dir); err != nil {
-		t.Fatalf("MigrateFlatPlugins() error = %v", err)
-	}
-
-	assertTestFile(t, filepath.Join(dir, "alpha", "alpha.lua"), "alpha")
-	assertMissing(t, filepath.Join(dir, "alpha.lua"))
-	// 目录内已有相同内容：旧文件被清理，只保留一份。
-	assertTestFile(t, filepath.Join(dir, "same", "same.lua"), "same")
-	assertMissing(t, filepath.Join(dir, "same.lua"))
-	// 内容冲突：两边都保留，等待管理员处理。
-	assertTestFile(t, filepath.Join(dir, "conflict", "conflict.lua"), "directory")
-	assertTestFile(t, filepath.Join(dir, "conflict.lua"), "flat")
-	// 目录已有其它 Lua 脚本：不合并到同一插件目录。
-	assertTestFile(t, filepath.Join(dir, "other", "existing.lua"), "existing")
-	assertTestFile(t, filepath.Join(dir, "other.lua"), "other")
-	// 空目录可以安全接收旧脚本。
-	assertTestFile(t, filepath.Join(dir, "empty-dir", "empty-dir.lua"), "empty-dir")
-	assertMissing(t, filepath.Join(dir, "empty-dir.lua"))
-	// 隐藏文件不是插件。
-	assertTestFile(t, filepath.Join(dir, ".hidden.lua"), "hidden")
-
-	// 重复执行保持幂等。
-	if err := MigrateFlatPlugins(dir); err != nil {
-		t.Fatalf("second MigrateFlatPlugins() error = %v", err)
-	}
-}
-
-func TestMigrateFlatPluginsMissingDirectory(t *testing.T) {
-	if err := MigrateFlatPlugins(filepath.Join(t.TempDir(), "missing")); err != nil {
-		t.Fatalf("MigrateFlatPlugins() error = %v", err)
-	}
-}
-
 func TestInstallDNSFromEmbeddedBundle(t *testing.T) {
 	dest := t.TempDir()
 	names, err := InstallDNS(dest)
@@ -122,33 +74,5 @@ func TestInstallPluginDirsRejectsMultipleLuaFiles(t *testing.T) {
 	_, err := installPluginDirs(source, "plugins/dns", t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "多个 Lua 脚本") {
 		t.Fatalf("installPluginDirs() error = %v, want multiple Lua error", err)
-	}
-}
-
-func writeTestFile(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func assertTestFile(t *testing.T, path, want string) {
-	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
-	}
-	if string(raw) != want {
-		t.Fatalf("%s = %q, want %q", path, raw, want)
-	}
-}
-
-func assertMissing(t *testing.T, path string) {
-	t.Helper()
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("%s still exists, stat error = %v", path, err)
 	}
 }

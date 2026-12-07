@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.dyn.desc": "Manage DNS records through the Dyn Managed DNS API.",
+    "meta.dns.dyn.label": "Dyn Managed DNS",
+    "meta.field.password.label": "Login password"
+  },
+  "ja-JP": {
+    "meta.dns.dyn.desc": "Dyn Managed DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.dyn.label": "Dyn Managed DNS",
+    "meta.field.password.label": "ログインパスワード"
+  },
+  "ru-RU": {
+    "meta.dns.dyn.desc": "Управление DNS-записями через API Dyn Managed DNS.",
+    "meta.dns.dyn.label": "Dyn Managed DNS",
+    "meta.field.password.label": "Пароль для входа"
+  },
+  "zh-CN": {
+    "meta.dns.dyn.desc": "通过 Dyn Managed DNS 接口管理 DNS 记录。",
+    "meta.dns.dyn.label": "Dyn Managed DNS",
+    "meta.field.password.label": "登录密码"
+  },
+  "zh-TW": {
+    "meta.dns.dyn.desc": "透過 Dyn Managed DNS API 管理 DNS 記錄。",
+    "meta.dns.dyn.label": "Dyn Managed DNS",
+    "meta.field.password.label": "登入密碼"
+  }
+}

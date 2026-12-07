@@ -1,0 +1,37 @@
+{
+  "en-US": {
+    "meta.deploy.rainyun.desc": "Update a certificate in the Rainyun SSL center",
+    "meta.deploy.rainyun.label": "Rainyun SSL Center",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.rainyun_cert_id.help": "Certificate ID in the Rainyun SSL center",
+    "meta.field.rainyun_cert_id.label": "Certificate ID"
+  },
+  "ja-JP": {
+    "meta.deploy.rainyun.desc": "Rainyun 証明書センターの指定した証明書を更新します",
+    "meta.deploy.rainyun.label": "Rainyun SSL 証明書センター",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.rainyun_cert_id.help": "雨雲（Rainyun）証明書センターの証明書 ID",
+    "meta.field.rainyun_cert_id.label": "証明書 ID"
+  },
+  "ru-RU": {
+    "meta.deploy.rainyun.desc": "Обновляет указанный сертификат в центре сертификатов Rainyun.",
+    "meta.deploy.rainyun.label": "Центр SSL-сертификатов Rainyun",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.rainyun_cert_id.help": "ID сертификата в центре сертификатов Rainyun",
+    "meta.field.rainyun_cert_id.label": "ID сертификата"
+  },
+  "zh-CN": {
+    "meta.deploy.rainyun.desc": "更新雨云证书中心中指定证书",
+    "meta.deploy.rainyun.label": "雨云 SSL 证书中心",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.rainyun_cert_id.help": "雨云证书中心中的证书 ID",
+    "meta.field.rainyun_cert_id.label": "证书 ID"
+  },
+  "zh-TW": {
+    "meta.deploy.rainyun.desc": "更新雨雲憑證中心中指定憑證",
+    "meta.deploy.rainyun.label": "雨雲 SSL 憑證中心",
+    "meta.field.api_key.label": "Global API Key",
+    "meta.field.rainyun_cert_id.help": "雨雲憑證中心中的憑證 ID",
+    "meta.field.rainyun_cert_id.label": "憑證 ID"
+  }
+}

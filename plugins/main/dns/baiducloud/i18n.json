@@ -1,0 +1,37 @@
+{
+  "en-US": {
+    "meta.dns.baiducloud.desc": "Use a Baidu AI Cloud AccessKey ID / SecretAccessKey",
+    "meta.dns.baiducloud.label": "Baidu AI Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "ja-JP": {
+    "meta.dns.baiducloud.desc": "Baidu AI Cloud の AccessKey ID / SecretAccessKey を使用します",
+    "meta.dns.baiducloud.label": "Baidu AI Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "ru-RU": {
+    "meta.dns.baiducloud.desc": "Использование AccessKey ID / SecretAccessKey Baidu AI Cloud",
+    "meta.dns.baiducloud.label": "Baidu AI Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "zh-CN": {
+    "meta.dns.baiducloud.desc": "使用百度智能云 AccessKey ID / SecretAccessKey",
+    "meta.dns.baiducloud.label": "百度智能云 DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  },
+  "zh-TW": {
+    "meta.dns.baiducloud.desc": "使用百度智慧雲 AccessKey ID / SecretAccessKey",
+    "meta.dns.baiducloud.label": "Baidu AI Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.secret_access_key.label": "SecretAccessKey"
+  }
+}

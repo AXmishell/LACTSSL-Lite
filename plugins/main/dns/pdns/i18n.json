@@ -1,0 +1,62 @@
+{
+  "en-US": {
+    "meta.dns.pdns.desc": "Manage records through the PowerDNS HTTP API, with an optional self-hosted API URL",
+    "meta.dns.pdns.label": "PowerDNS",
+    "meta.field.api_key.label.pdns": "API Key",
+    "meta.field.api_url.help": "Full PowerDNS HTTP API URL, for example https://pdns.example.com:8081",
+    "meta.field.api_url.label": "API URL",
+    "meta.field.api_url.placeholder": "https://pdns.example.com:8081",
+    "meta.field.api_version.help.pdns": "PowerDNS API version; 0 detects it automatically",
+    "meta.field.api_version.label": "API version",
+    "meta.field.server_name.help": "Server name in the PowerDNS API, usually localhost",
+    "meta.field.server_name.label": "Server name"
+  },
+  "ja-JP": {
+    "meta.dns.pdns.desc": "PowerDNS HTTP API を使用してレコードを管理します。自己ホスト型の API URL も指定できます。",
+    "meta.dns.pdns.label": "PowerDNS",
+    "meta.field.api_key.label.pdns": "API Key",
+    "meta.field.api_url.help": "PowerDNS HTTP API の完全な URL。例: https://pdns.example.com:8081",
+    "meta.field.api_url.label": "API アドレス",
+    "meta.field.api_url.placeholder": "https://pdns.example.com:8081",
+    "meta.field.api_version.help.pdns": "PowerDNS API のバージョン。0 で自動検出します",
+    "meta.field.api_version.label": "API バージョン",
+    "meta.field.server_name.help": "PowerDNS API のサーバー名（通常は localhost）",
+    "meta.field.server_name.label": "サーバー名"
+  },
+  "ru-RU": {
+    "meta.dns.pdns.desc": "Управление записями через HTTP API PowerDNS; можно указать собственный URL API.",
+    "meta.dns.pdns.label": "PowerDNS",
+    "meta.field.api_key.label.pdns": "API Key",
+    "meta.field.api_url.help": "Полный URL HTTP API PowerDNS, например https://pdns.example.com:8081",
+    "meta.field.api_url.label": "URL API",
+    "meta.field.api_url.placeholder": "https://pdns.example.com:8081",
+    "meta.field.api_version.help.pdns": "Версия API PowerDNS; 0 означает автоопределение",
+    "meta.field.api_version.label": "Версия API",
+    "meta.field.server_name.help": "Имя сервера в API PowerDNS, обычно localhost",
+    "meta.field.server_name.label": "Имя сервера"
+  },
+  "zh-CN": {
+    "meta.dns.pdns.desc": "通过 PowerDNS HTTP API 管理记录，可填写自建 API 上游地址",
+    "meta.dns.pdns.label": "PowerDNS",
+    "meta.field.api_key.label.pdns": "API Key",
+    "meta.field.api_url.help": "PowerDNS HTTP API 的完整地址，例如 https://pdns.example.com:8081",
+    "meta.field.api_url.label": "API 地址",
+    "meta.field.api_url.placeholder": "https://pdns.example.com:8081",
+    "meta.field.api_version.help.pdns": "PowerDNS API 版本号，0 表示自动检测",
+    "meta.field.api_version.label": "API 版本",
+    "meta.field.server_name.help": "PowerDNS API 中的 server 名称，通常为 localhost",
+    "meta.field.server_name.label": "Server 名称"
+  },
+  "zh-TW": {
+    "meta.dns.pdns.desc": "透過 PowerDNS HTTP API 管理記錄，可填寫自建的 API 位址。",
+    "meta.dns.pdns.label": "PowerDNS",
+    "meta.field.api_key.label.pdns": "API Key",
+    "meta.field.api_url.help": "PowerDNS HTTP API 的完整位址，例如 https://pdns.example.com:8081",
+    "meta.field.api_url.label": "API 位址",
+    "meta.field.api_url.placeholder": "https://pdns.example.com:8081",
+    "meta.field.api_version.help.pdns": "PowerDNS API 版本，0 表示自動偵測",
+    "meta.field.api_version.label": "API 版本",
+    "meta.field.server_name.help": "PowerDNS API 中的 Server 名稱，通常為 localhost",
+    "meta.field.server_name.label": "Server 名稱"
+  }
+}

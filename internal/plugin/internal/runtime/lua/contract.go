@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 
 	glua "github.com/yuin/gopher-lua"
 )

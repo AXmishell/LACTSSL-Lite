@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.auroradns.desc": "Manage DNS records through the Aurora DNS API.",
+    "meta.dns.auroradns.label": "Aurora DNS",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "ja-JP": {
+    "meta.dns.auroradns.desc": "Aurora DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.auroradns.label": "Aurora DNS",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "ru-RU": {
+    "meta.dns.auroradns.desc": "Управление записями DNS через API Aurora DNS.",
+    "meta.dns.auroradns.label": "Aurora DNS",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "zh-CN": {
+    "meta.dns.auroradns.desc": "通过 Aurora DNS 接口管理 DNS 记录。",
+    "meta.dns.auroradns.label": "Aurora DNS",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  },
+  "zh-TW": {
+    "meta.dns.auroradns.desc": "透過 Aurora DNS 介面管理 DNS 記錄。",
+    "meta.dns.auroradns.label": "Aurora DNS",
+    "meta.field.api_key.label.godaddy": "API Key",
+    "meta.field.api_secret.label": "API Secret"
+  }
+}

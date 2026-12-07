@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.selectel.desc": "Manage DNS records through the Selectel Domains API API.",
+    "meta.dns.selectel.label": "Selectel Domains API",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.base_url.label": "API upstream URL"
+  },
+  "ja-JP": {
+    "meta.dns.selectel.desc": "Selectel Domains API を使用して DNS レコードを管理します。",
+    "meta.dns.selectel.label": "Selectel Domains API",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.base_url.label": "API 上流 URL"
+  },
+  "ru-RU": {
+    "meta.dns.selectel.desc": "Управление DNS-записями через API Selectel Domains.",
+    "meta.dns.selectel.label": "Selectel Domains API",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.base_url.label": "URL вышестоящего API"
+  },
+  "zh-CN": {
+    "meta.dns.selectel.desc": "通过 Selectel Domains API 接口管理 DNS 记录。",
+    "meta.dns.selectel.label": "Selectel Domains API",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.base_url.label": "API 上游地址"
+  },
+  "zh-TW": {
+    "meta.dns.selectel.desc": "透過 Selectel Domains API 管理 DNS 記錄。",
+    "meta.dns.selectel.label": "Selectel Domains API",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.base_url.label": "API 上游位址"
+  }
+}

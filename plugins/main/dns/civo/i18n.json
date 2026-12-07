@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.civo.desc": "Manage DNS records through the Civo API.",
+    "meta.dns.civo.label": "Civo",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.civo.desc": "Civo API を使用して DNS レコードを管理します。",
+    "meta.dns.civo.label": "Civo",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.civo.desc": "Управление записями DNS через API Civo.",
+    "meta.dns.civo.label": "Civo",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.civo.desc": "通过 Civo 接口管理 DNS 记录。",
+    "meta.dns.civo.label": "Civo",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.civo.desc": "透過 Civo 介面管理 DNS 記錄。",
+    "meta.dns.civo.label": "Civo",
+    "meta.field.token.label": "API Token"
+  }
+}

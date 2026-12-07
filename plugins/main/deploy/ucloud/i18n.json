@@ -1,0 +1,67 @@
+{
+  "en-US": {
+    "meta.deploy.ucloud_cdn.desc": "Upload a certificate and update UCloud CDN HTTPS settings",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN",
+    "meta.field.cert_name.help": "Optional; defaults to the primary domain plus a timestamp",
+    "meta.field.cert_name.label": "Certificate name",
+    "meta.field.domains.help": "Comma-separated; leave empty to deploy to all domains in the certificate",
+    "meta.field.domains.label": "CDN domains",
+    "meta.field.private_key.label": "Private key",
+    "meta.field.region.label": "Region",
+    "meta.field.ucloud_project_id.help": "Project ID from UCloud project management",
+    "meta.field.ucloud_project_id.label": "Project ID",
+    "meta.field.ucloud_public_key.label": "Public key"
+  },
+  "ja-JP": {
+    "meta.deploy.ucloud_cdn.desc": "証明書をアップロードし、UCloud CDN の HTTPS 設定を更新します",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN",
+    "meta.field.cert_name.help": "任意。既定ではメインドメインとタイムスタンプを使用します",
+    "meta.field.cert_name.label": "証明書名",
+    "meta.field.domains.help": "カンマ区切り。空欄の場合は証明書に含まれるすべてのドメインに配備します",
+    "meta.field.domains.label": "CDN ドメイン",
+    "meta.field.private_key.label": "秘密鍵",
+    "meta.field.region.label": "リージョン",
+    "meta.field.ucloud_project_id.help": "UCloud のプロジェクト管理で確認できるプロジェクト ID",
+    "meta.field.ucloud_project_id.label": "プロジェクト ID",
+    "meta.field.ucloud_public_key.label": "公開鍵"
+  },
+  "ru-RU": {
+    "meta.deploy.ucloud_cdn.desc": "Загрузите сертификат и обновите настройки HTTPS в UCloud CDN",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN",
+    "meta.field.cert_name.help": "Необязательно; по умолчанию используется основной домен и отметка времени",
+    "meta.field.cert_name.label": "Имя сертификата",
+    "meta.field.domains.help": "Через запятую; оставьте пустым для развёртывания на все домены сертификата",
+    "meta.field.domains.label": "Домены CDN",
+    "meta.field.private_key.label": "Закрытый ключ",
+    "meta.field.region.label": "Регион",
+    "meta.field.ucloud_project_id.help": "ID проекта из управления проектами UCloud",
+    "meta.field.ucloud_project_id.label": "ID проекта",
+    "meta.field.ucloud_public_key.label": "Открытый ключ"
+  },
+  "zh-CN": {
+    "meta.deploy.ucloud_cdn.desc": "上传证书并更新 UCloud CDN 域名 HTTPS 配置",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN",
+    "meta.field.cert_name.help": "可选，默认使用主域名 + 时间戳",
+    "meta.field.cert_name.label": "证书名称",
+    "meta.field.domains.help": "多个用逗号分隔；留空则部署到证书包含的全部域名",
+    "meta.field.domains.label": "CDN 域名",
+    "meta.field.private_key.label": "私钥内容",
+    "meta.field.region.label": "区域",
+    "meta.field.ucloud_project_id.help": "UCloud 项目管理中的项目 ID",
+    "meta.field.ucloud_project_id.label": "项目 ID",
+    "meta.field.ucloud_public_key.label": "公钥"
+  },
+  "zh-TW": {
+    "meta.deploy.ucloud_cdn.desc": "上傳憑證並更新 UCloud CDN 網域的 HTTPS 設定",
+    "meta.deploy.ucloud_cdn.label": "UCloud CDN",
+    "meta.field.cert_name.help": "選填，預設使用主網域加時間戳記",
+    "meta.field.cert_name.label": "憑證名稱",
+    "meta.field.domains.help": "多個以逗號分隔；留空則部署到憑證包含的全部網域",
+    "meta.field.domains.label": "CDN 網域",
+    "meta.field.private_key.label": "私鑰內容",
+    "meta.field.region.label": "區域",
+    "meta.field.ucloud_project_id.help": "UCloud 專案管理中的專案 ID",
+    "meta.field.ucloud_project_id.label": "專案 ID",
+    "meta.field.ucloud_public_key.label": "公開金鑰"
+  }
+}

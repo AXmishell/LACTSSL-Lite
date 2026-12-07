@@ -42,6 +42,7 @@ func (s *Server) getPanelTLS(c *gin.Context) {
 
 // requirePanelTLSWrite 校验面板 TLS 修改权限。配置文件中已显式设置
 // server.tls 时，设置页修改不会生效，直接拒绝以避免误导。
+// 面板 HTTPS 的启用/关闭与证书维护属于常规管理操作，不再要求会话再认证。
 func (s *Server) requirePanelTLSWrite(c *gin.Context) bool {
 	if s.PanelTLS == nil {
 		failKey(c, http.StatusServiceUnavailable, "api.error.panel_tls_unavailable")
@@ -51,7 +52,7 @@ func (s *Server) requirePanelTLSWrite(c *gin.Context) bool {
 		failKey(c, http.StatusConflict, "api.error.panel_tls_config_file")
 		return false
 	}
-	return s.requireReauthElevated(c)
+	return true
 }
 
 // clearHSTSOnDisable 在关闭 HTTPS 的响应中把 HSTS 有效期清零。

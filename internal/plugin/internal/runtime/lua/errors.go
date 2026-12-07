@@ -3,7 +3,7 @@ package luaplugin
 import (
 	"errors"
 
-	sdk "lactssl/pluginsdk/i18n"
+	sdk "lactssl/internal/plugin/sdk/i18n"
 )
 
 // errorText 保留可翻译错误的 key，供宿主按请求语言渲染；普通错误保持原文。

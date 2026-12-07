@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.dnspod.desc": "Use a DNSPod API Token; enter the Token ID and token separately",
+    "meta.dns.dnspod.label": "DNSPod (Tencent Cloud)",
+    "meta.field.token.label": "API Token",
+    "meta.field.token_id.label": "Token ID"
+  },
+  "ja-JP": {
+    "meta.dns.dnspod.desc": "DNSPod API トークンを使用します。トークン ID とトークンを別々に入力してください",
+    "meta.dns.dnspod.label": "DNSPod（Tencent Cloud）",
+    "meta.field.token.label": "API Token",
+    "meta.field.token_id.label": "トークン ID"
+  },
+  "ru-RU": {
+    "meta.dns.dnspod.desc": "Используйте токен API DNSPod: укажите ID токена и токен отдельно",
+    "meta.dns.dnspod.label": "DNSPod (Tencent Cloud)",
+    "meta.field.token.label": "API Token",
+    "meta.field.token_id.label": "ID токена"
+  },
+  "zh-CN": {
+    "meta.dns.dnspod.desc": "使用 DNSPod API Token，分别填写令牌 ID 与 API Token",
+    "meta.dns.dnspod.label": "DNSPod（腾讯云）",
+    "meta.field.token.label": "API Token",
+    "meta.field.token_id.label": "令牌 ID"
+  },
+  "zh-TW": {
+    "meta.dns.dnspod.desc": "使用 DNSPod API 權杖，分別填寫權杖 ID 與 API Token",
+    "meta.dns.dnspod.label": "DNSPod（騰訊雲）",
+    "meta.field.token.label": "API Token",
+    "meta.field.token_id.label": "權杖 ID"
+  }
+}

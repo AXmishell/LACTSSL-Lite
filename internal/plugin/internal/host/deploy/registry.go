@@ -79,7 +79,7 @@ type Verifier interface {
 	Verify(ctx context.Context, req Request) (pluginproto.VerifyResponse, error)
 }
 
-// ErrVerifyUnsupported 表示部署目标未声明 verify-v1 能力或未实现只读探测。
+// ErrVerifyUnsupported 表示部署目标未声明 verify.read 能力接口或未实现只读探测。
 var ErrVerifyUnsupported = errors.New("deploy target does not support verify")
 
 // ChallengeRequest 是一次 HTTP-01 验证文件写入/清理请求。
@@ -112,7 +112,7 @@ type Challenger interface {
 	Challenge(ctx context.Context, req ChallengeRequest) (ChallengeResult, error)
 }
 
-// ErrChallengeUnsupported 表示部署目标未声明 challenge-write-v1 能力或未实现
+// ErrChallengeUnsupported 表示部署目标未声明 challenger 能力接口或未实现
 // HTTP-01 验证文件写入。
 var ErrChallengeUnsupported = errors.New("deploy target does not support http-01 challenge write")
 

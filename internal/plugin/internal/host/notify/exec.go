@@ -15,7 +15,7 @@ import (
 	hostcommon "lactssl/internal/plugin/internal/host/common"
 	"lactssl/internal/plugin/internal/runtime/discovery"
 	pluginexec "lactssl/internal/plugin/internal/runtime/exec"
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 const (
@@ -282,13 +282,12 @@ func InspectScript(path string, cfg DiscoverConfig) (Manifest, string, error) {
 }
 
 func validateManifest(manifest Manifest) error {
-	if contract.IsV2(manifest.Schema) {
-		// v2 清单以契约为准：类别、能力接口、权限和元数据由 contract 校验。
-		if err := manifest.ToContract().ValidateForKind(contract.KindNotify); err != nil {
-			return err
-		}
-	} else if manifest.Protocol != protocolVersion {
-		return fmt.Errorf("不支持的插件协议 %q，需要 %q", manifest.Protocol, protocolVersion)
+	// v2 是唯一受支持的清单格式：类别、能力接口、权限和元数据由 contract 校验。
+	if !contract.IsV2(manifest.Schema) {
+		return fmt.Errorf("不支持的插件契约 %q，需要 %q", manifest.Schema, contract.Schema)
+	}
+	if err := manifest.ToContract().ValidateForKind(contract.KindNotify); err != nil {
+		return err
 	}
 	if len(manifest.Channels) == 0 {
 		return fmt.Errorf("manifest 未声明任何通知渠道")

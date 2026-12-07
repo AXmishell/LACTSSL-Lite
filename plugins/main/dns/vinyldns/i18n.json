@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.vinyldns.desc": "Manage DNS records through the VinylDNS API.",
+    "meta.dns.vinyldns.label": "VinylDNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ja-JP": {
+    "meta.dns.vinyldns.desc": "VinylDNS API を使用して DNS レコードを管理します。",
+    "meta.dns.vinyldns.label": "VinylDNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ru-RU": {
+    "meta.dns.vinyldns.desc": "Управление DNS-записями через API VinylDNS.",
+    "meta.dns.vinyldns.label": "VinylDNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-CN": {
+    "meta.dns.vinyldns.desc": "通过 VinylDNS 接口管理 DNS 记录。",
+    "meta.dns.vinyldns.label": "VinylDNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-TW": {
+    "meta.dns.vinyldns.desc": "透過 VinylDNS API 管理 DNS 記錄。",
+    "meta.dns.vinyldns.label": "VinylDNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.secret_key.label": "SecretKey"
+  }
+}

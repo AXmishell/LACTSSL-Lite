@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.dode.desc": "Manage DNS records through the do.de API.",
+    "meta.dns.dode.label": "do.de",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.dode.desc": "do.de API を使用して DNS レコードを管理します。",
+    "meta.dns.dode.label": "do.de",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.dode.desc": "Управление DNS-записями через API do.de.",
+    "meta.dns.dode.label": "do.de",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.dode.desc": "通过 do.de 接口管理 DNS 记录。",
+    "meta.dns.dode.label": "do.de",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.dode.desc": "透過 do.de API 管理 DNS 記錄。",
+    "meta.dns.dode.label": "do.de",
+    "meta.field.token.label": "API Token"
+  }
+}

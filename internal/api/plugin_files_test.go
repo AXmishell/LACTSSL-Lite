@@ -17,20 +17,6 @@ func writeTestLua(t *testing.T, path, content string) {
 }
 
 func TestResolvePluginLuaPath(t *testing.T) {
-	t.Run("legacy flat file", func(t *testing.T) {
-		root := t.TempDir()
-		flat := filepath.Join(root, "flat.lua")
-		writeTestLua(t, flat, "return {}")
-
-		got, err := resolvePluginLuaPath(root, "flat.lua")
-		if err != nil {
-			t.Fatalf("resolve: %v", err)
-		}
-		if filepath.Clean(got) != filepath.Clean(flat) {
-			t.Fatalf("got %q, want %q", got, flat)
-		}
-	})
-
 	t.Run("id derived directory", func(t *testing.T) {
 		root := t.TempDir()
 		nested := filepath.Join(root, "provider", "provider.lua")
@@ -83,7 +69,7 @@ func TestResolvePluginLuaPath(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve: %v", err)
 		}
-		want := filepath.Join(root, "secret.lua")
+		want := filepath.Join(root, "secret", "secret.lua")
 		if filepath.Clean(got) != filepath.Clean(want) {
 			t.Fatalf("got %q, want fallback %q", got, want)
 		}

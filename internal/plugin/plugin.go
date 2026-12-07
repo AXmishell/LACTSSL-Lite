@@ -24,6 +24,24 @@ import (
 	metadataimpl "lactssl/internal/plugin/internal/runtime/metadata"
 	sandboximpl "lactssl/internal/plugin/internal/runtime/sandbox"
 	whitelistimpl "lactssl/internal/plugin/internal/whitelist"
+	contract "lactssl/internal/plugin/sdk/contract"
+)
+
+// InterfaceRef 是插件清单中声明的 v2 能力接口。
+type InterfaceRef = contract.InterfaceRef
+
+// v2 能力接口名称。插件内容只使用这些接口表达能力，不再使用 v1 能力位。
+const (
+	InterfaceDNSProvider = contract.InterfaceDNSProvider
+	InterfaceDNSRecords  = contract.InterfaceDNSRecords
+	InterfaceDeployer    = contract.InterfaceDeployer
+	InterfaceNotifier    = contract.InterfaceNotifier
+	InterfaceVerifyRead  = contract.InterfaceVerifyRead
+	InterfaceVerifyWrite = contract.InterfaceVerifyWrite
+	InterfacePlanner     = contract.InterfacePlanner
+	InterfaceChallenger  = contract.InterfaceChallenger
+	InterfaceOptions     = contract.InterfaceOptions
+	InterfaceSM2Deploy   = contract.InterfaceSM2Deploy
 )
 
 const (
@@ -93,7 +111,7 @@ type DNSManifestCondition = dnsimpl.ManifestCondition
 // DNSVerifier 是 DNS 插件可选的只读探测接口。
 type DNSVerifier = dnsimpl.Verifier
 
-// ErrDNSVerifyUnsupported 表示插件脚本版本或该服务商未声明 verify-v1 能力。
+// ErrDNSVerifyUnsupported 表示插件脚本未声明 verify.read / verify.write 能力接口。
 var ErrDNSVerifyUnsupported = dnsimpl.ErrVerifyUnsupported
 
 // Deployer 是证书部署目标的统一接口。
@@ -158,9 +176,9 @@ var (
 	ErrDeployOptionsUnsupported = deployimpl.ErrOptionsUnsupported
 	// ErrDeployPlanUnsupported 表示目标没有实现 plan 能力。
 	ErrDeployPlanUnsupported = deployimpl.ErrPlanUnsupported
-	// ErrDeployVerifyUnsupported 表示部署目标未声明 verify-v1 能力或未实现只读探测。
+	// ErrDeployVerifyUnsupported 表示部署目标未声明 verify.read 能力接口或未实现只读探测。
 	ErrDeployVerifyUnsupported = deployimpl.ErrVerifyUnsupported
-	// ErrDeployChallengeUnsupported 表示部署目标未声明 challenge-write-v1 能力或未实现验证文件写入。
+	// ErrDeployChallengeUnsupported 表示部署目标未声明 challenger 能力接口或未实现验证文件写入。
 	ErrDeployChallengeUnsupported = deployimpl.ErrChallengeUnsupported
 )
 
@@ -347,18 +365,6 @@ func ExternalDeployerInfo(id string) (DeployExternalDeployer, bool) {
 // ExternalDeployScripts 返回已加载的部署插件脚本数量。
 func ExternalDeployScripts() int { return deployimpl.ExternalDeployScripts() }
 
-// DeployFeatureMergedDeployers 告知插件脚本只输出合并后的规范部署目标。
-const DeployFeatureMergedDeployers = deployimpl.FeatureMergedDeployers
-
-// DeployFeatureDynamicOptions 告知插件脚本宿主支持 options 子命令与动态选项元数据。
-const DeployFeatureDynamicOptions = deployimpl.FeatureDynamicOptions
-
-// DeployFeatureChallengeWrite 告知插件脚本宿主支持 HTTP-01 验证文件写入能力。
-const DeployFeatureChallengeWrite = deployimpl.FeatureChallengeWrite
-
-// DeployFeatureSM2 表示部署目标声明支持零信 SM2 双证书包的自动部署。
-const DeployFeatureSM2 = deployimpl.FeatureSM2Deploy
-
 // InspectDeployScript 探测并校验单个部署插件脚本。
 func InspectDeployScript(path string, cfg DeployDiscoverConfig) (DeployManifest, string, error) {
 	return deployimpl.InspectScript(path, cfg)
@@ -518,10 +524,6 @@ func InstallDeploy(dir string) ([]string, error) { return luapluginsimpl.Install
 
 // InstallNotify 把官方通知插件同步到 dir，返回安装的 Lua 文件名。
 func InstallNotify(dir string) ([]string, error) { return luapluginsimpl.InstallNotify(dir) }
-
-// MigrateFlatPlugins 把旧版平铺的 <dir>/<id>.lua 迁移到 <dir>/<id>/<id>.lua。
-// 迁移不改变 Lua 文件名，已有安装记录与文件级启停设置继续有效。
-func MigrateFlatPlugins(dir string) error { return luapluginsimpl.MigrateFlatPlugins(dir) }
 
 // MigratedDNSIDs 返回已经由 Lua 脚本替代的内置 DNS provider ID。
 func MigratedDNSIDs() map[string]bool { return luapluginsimpl.MigratedDNSIDs() }

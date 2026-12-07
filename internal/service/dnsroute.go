@@ -282,7 +282,7 @@ func (p *routedDNSProvider) notifyCleanupFailed(accountID int64, record dnsprovi
 }
 
 // isStandardDNS01Record 判断记录是否是标准 ACME DNS-01 的 TXT 记录。
-// 只有这类记录允许回退到未声明 record-write-v1 的旧 Provider。
+// 只有这类记录允许回退到未声明 dns.records 能力接口的 Provider。
 func isStandardDNS01Record(record dnsprovider.Record) bool {
 	if !strings.EqualFold(strings.TrimSpace(record.Type), "TXT") ||
 		strings.TrimSpace(record.Token) == "" ||

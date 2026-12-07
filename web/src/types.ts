@@ -70,6 +70,13 @@ export interface DeployObjectRule {
   show_if?: FieldCondition
 }
 
+// PluginInterface 是插件清单声明的 v2 能力接口，与后端 interfaces 保持一致。
+export interface PluginInterface {
+  name: string
+  version: string
+  methods?: string[]
+}
+
 export interface ProviderDef {
   value: string
   label: string
@@ -77,7 +84,7 @@ export interface ProviderDef {
   fields: FieldDef[]
   deploy_fields?: FieldDef[]
   object_rules?: DeployObjectRule[]
-  capabilities?: string[]
+  interfaces?: PluginInterface[]
   available?: boolean
   source?: 'builtin' | 'exec' | string
   deprecated?: boolean

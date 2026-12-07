@@ -25,9 +25,10 @@ func scanTestOptions(dir string) ScanOptions[scanTestManifest] {
 	}
 }
 
-func TestScanAcceptsPluginDirsAndLegacyFiles(t *testing.T) {
+func TestScanAcceptsPluginDirs(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "legacy.lua"), []byte("legacy"), 0o600); err != nil {
+	// 插件根目录下的普通 Lua 文件不再作为插件加载。
+	if err := os.WriteFile(filepath.Join(dir, "stray.lua"), []byte("stray"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	pluginDir := filepath.Join(dir, "modern")
@@ -46,6 +47,13 @@ func TestScanAcceptsPluginDirsAndLegacyFiles(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "metadata-only"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	disabledDir := filepath.Join(dir, "disabled")
+	if err := os.Mkdir(disabledDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(disabledDir, "disabled.lua"), []byte("disabled"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	digest, err := discovery.FileSHA256(newScript)
 	if err != nil {
@@ -54,7 +62,7 @@ func TestScanAcceptsPluginDirsAndLegacyFiles(t *testing.T) {
 	opts := scanTestOptions(dir)
 	// 期望摘要与停用设置都按 Lua 文件名匹配，而不是路径。
 	opts.ExpectedDigests = map[string]string{"modern.lua": digest}
-	opts.DisabledFiles = []string{"legacy.lua"}
+	opts.DisabledFiles = []string{"disabled.lua"}
 
 	candidates, errs, disabled := Scan(opts)
 	if len(errs) != 0 {
@@ -66,8 +74,8 @@ func TestScanAcceptsPluginDirsAndLegacyFiles(t *testing.T) {
 	if candidates[0].Name != "modern.lua" || candidates[0].Path != newScript {
 		t.Fatalf("Scan() candidate = %+v, want Name=modern.lua Path=%s", candidates[0], newScript)
 	}
-	if len(disabled) != 1 || disabled[0] != "legacy.lua" {
-		t.Fatalf("Scan() disabled = %v, want [legacy.lua]", disabled)
+	if len(disabled) != 1 || disabled[0] != "disabled.lua" {
+		t.Fatalf("Scan() disabled = %v, want [disabled.lua]", disabled)
 	}
 }
 
@@ -120,18 +128,21 @@ func TestScanExpectedDigestUsesLuaFileName(t *testing.T) {
 	}
 }
 
-func TestScanRejectsSymlinkScript(t *testing.T) {
+func TestScanRejectsSymlinkPluginDir(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "plugins")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	realScript := filepath.Join(root, "real.lua")
-	if err := os.WriteFile(realScript, []byte("real"), 0o600); err != nil {
+	realDir := filepath.Join(root, "real")
+	if err := os.Mkdir(realDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, "link.lua")
-	if err := os.Symlink(realScript, link); err != nil {
+	if err := os.WriteFile(filepath.Join(realDir, "real.lua"), []byte("real"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(realDir, link); err != nil {
 		t.Skipf("当前平台无法创建符号链接: %v", err)
 	}
 

@@ -8,6 +8,7 @@ import (
 
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
+	pluginapi "lactssl/internal/plugin"
 	"lactssl/internal/util"
 )
 
@@ -136,7 +137,7 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 	if isZotrusCA {
 		for _, domain := range body.Domains {
 			if strings.HasPrefix(strings.TrimSpace(domain), "*.") {
-				return i18n.E("zotrus.wildcard_unsupported")
+				return i18n.E("service.zotrus.wildcard_unsupported")
 			}
 		}
 	}
@@ -325,7 +326,7 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 	}
 	if strings.EqualFold(caValue, "zotrus") {
 		if strings.EqualFold(strings.TrimSpace(cfg.Policy.Strategy), model.StrategyWildcard) {
-			return i18n.E("zotrus.wildcard_unsupported")
+			return i18n.E("service.zotrus.wildcard_unsupported")
 		}
 		hasWildcard := func(values []string) bool {
 			for _, value := range values {
@@ -337,17 +338,17 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		}
 		for _, domains := range cfg.Policy.ExtraDomains {
 			if hasWildcard(domains) {
-				return i18n.E("zotrus.wildcard_unsupported")
+				return i18n.E("service.zotrus.wildcard_unsupported")
 			}
 		}
 		for _, domains := range cfg.SiteDomains {
 			if hasWildcard(domains) {
-				return i18n.E("zotrus.wildcard_unsupported")
+				return i18n.E("service.zotrus.wildcard_unsupported")
 			}
 		}
 		for _, group := range cfg.Overrides {
 			if hasWildcard(group.Domains) {
-				return i18n.E("zotrus.wildcard_unsupported")
+				return i18n.E("service.zotrus.wildcard_unsupported")
 			}
 		}
 	}
@@ -375,7 +376,7 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		if !found {
 			return i18n.E("api.error.deploy_type_unsupported")
 		}
-		if http01 && !hasDeployCapability(def.Capabilities, "challenge-write-v1") {
+		if http01 && !hasDeployInterface(def.Interfaces, pluginapi.InterfaceChallenger) {
 			return i18n.E("task.error.http01_source_unsupported", "name", account.Name)
 		}
 		merged := MergeDeployConfig(def, account.Config, source.DeployConfig)
@@ -411,7 +412,7 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 	switch mode {
 	case model.SelectionAll, model.SelectionSelected, model.SelectionSmart:
 	default:
-		return i18n.E("task.error.target_flow_selection_invalid")
+		return i18n.E("task.error.target_flow_selection_invalid", "mode", mode)
 	}
 	cfg.Selection.Mode = mode
 	cfg.Selection.IncludeDomains = util.NormalizeDomains(cfg.Selection.IncludeDomains)
@@ -554,10 +555,10 @@ func isIPLiteral(value string) bool {
 	return net.ParseIP(strings.TrimSpace(value)) != nil
 }
 
-// hasDeployCapability 判断能力列表中是否声明了指定能力。
-func hasDeployCapability(values []string, want string) bool {
+// hasDeployInterface 判断接口列表中是否声明了指定名称的 v2 能力接口。
+func hasDeployInterface(values []pluginapi.InterfaceRef, name string) bool {
 	for _, value := range values {
-		if strings.TrimSpace(value) == want {
+		if strings.TrimSpace(value.Name) == name {
 			return true
 		}
 	}

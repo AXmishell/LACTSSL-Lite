@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.linode.desc": "Linode DNS",
+    "meta.dns.linode.label": "Linode",
+    "meta.field.token.label": "API Token"
+  }
+}

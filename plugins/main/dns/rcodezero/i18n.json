@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.rcodezero.desc": "Manage DNS records through the RcodeZero Anycast network API.",
+    "meta.dns.rcodezero.label": "RcodeZero Anycast network",
+    "meta.field.api_token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.rcodezero.desc": "RcodeZero Anycast ネットワークの API を使用して DNS レコードを管理します。",
+    "meta.dns.rcodezero.label": "RcodeZero Anycast ネットワーク",
+    "meta.field.api_token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.rcodezero.desc": "Управление DNS-записями через API сети Anycast RcodeZero.",
+    "meta.dns.rcodezero.label": "Сеть Anycast RcodeZero",
+    "meta.field.api_token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.rcodezero.desc": "通过 RcodeZero Anycast network 接口管理 DNS 记录。",
+    "meta.dns.rcodezero.label": "RcodeZero Anycast network",
+    "meta.field.api_token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.rcodezero.desc": "透過 RcodeZero Anycast 網路 API 管理 DNS 記錄。",
+    "meta.dns.rcodezero.label": "RcodeZero Anycast 網路",
+    "meta.field.api_token.label": "API Token"
+  }
+}

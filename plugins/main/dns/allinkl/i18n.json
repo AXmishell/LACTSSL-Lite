@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.allinkl.desc": "Manage DNS records through the All-inkl API.",
+    "meta.dns.allinkl.label": "All-inkl",
+    "meta.field.password.label": "Login password"
+  },
+  "ja-JP": {
+    "meta.dns.allinkl.desc": "All-inkl API を使用して DNS レコードを管理します。",
+    "meta.dns.allinkl.label": "All-inkl",
+    "meta.field.password.label": "ログインパスワード"
+  },
+  "ru-RU": {
+    "meta.dns.allinkl.desc": "Управление записями DNS через API All-inkl.",
+    "meta.dns.allinkl.label": "All-inkl",
+    "meta.field.password.label": "Пароль для входа"
+  },
+  "zh-CN": {
+    "meta.dns.allinkl.desc": "通过 All-inkl 接口管理 DNS 记录。",
+    "meta.dns.allinkl.label": "All-inkl",
+    "meta.field.password.label": "登录密码"
+  },
+  "zh-TW": {
+    "meta.dns.allinkl.desc": "透過 All-inkl 介面管理 DNS 記錄。",
+    "meta.dns.allinkl.label": "All-inkl",
+    "meta.field.password.label": "登入密碼"
+  }
+}

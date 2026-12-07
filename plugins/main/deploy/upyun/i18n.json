@@ -1,0 +1,67 @@
+{
+  "en-US": {
+    "meta.deploy.upyun_cdn.desc": "Upload a certificate and deploy it to Upyun CDN/USS domains",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN",
+    "meta.field.domains.help": "Comma-separated; leave empty to deploy to all domains in the certificate",
+    "meta.field.domains.label": "CDN domains",
+    "meta.field.password.label": "Login password",
+    "meta.field.tristate.option.false": "Disable",
+    "meta.field.tristate.option.keep": "Keep unchanged",
+    "meta.field.tristate.option.true": "Enable",
+    "meta.field.upyun_force_https.label": "Force HTTPS",
+    "meta.field.upyun_https.label": "Enable HTTPS",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.deploy.upyun_cdn.desc": "証明書をアップロードし、Upyun CDN/USS ドメインにデプロイします",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN",
+    "meta.field.domains.help": "カンマ区切り。空欄の場合は証明書に含まれるすべてのドメインに配備します",
+    "meta.field.domains.label": "CDN ドメイン",
+    "meta.field.password.label": "ログインパスワード",
+    "meta.field.tristate.option.false": "オフ",
+    "meta.field.tristate.option.keep": "変更しない",
+    "meta.field.tristate.option.true": "オン",
+    "meta.field.upyun_force_https.label": "HTTPS を強制",
+    "meta.field.upyun_https.label": "HTTPS を有効化",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.deploy.upyun_cdn.desc": "Загрузите сертификат и разверните его в доменах Upyun CDN/USS",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN",
+    "meta.field.domains.help": "Через запятую; оставьте пустым для развёртывания на все домены сертификата",
+    "meta.field.domains.label": "Домены CDN",
+    "meta.field.password.label": "Пароль для входа",
+    "meta.field.tristate.option.false": "Отключить",
+    "meta.field.tristate.option.keep": "Оставить без изменений",
+    "meta.field.tristate.option.true": "Включить",
+    "meta.field.upyun_force_https.label": "Принудительный HTTPS",
+    "meta.field.upyun_https.label": "Включить HTTPS",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.deploy.upyun_cdn.desc": "上传证书并部署到又拍云 CDN/USS 域名",
+    "meta.deploy.upyun_cdn.label": "又拍云 CDN",
+    "meta.field.domains.help": "多个用逗号分隔；留空则部署到证书包含的全部域名",
+    "meta.field.domains.label": "CDN 域名",
+    "meta.field.password.label": "登录密码",
+    "meta.field.tristate.option.false": "关闭",
+    "meta.field.tristate.option.keep": "保持原样",
+    "meta.field.tristate.option.true": "开启",
+    "meta.field.upyun_force_https.label": "强制 HTTPS",
+    "meta.field.upyun_https.label": "启用 HTTPS",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.deploy.upyun_cdn.desc": "上傳憑證並部署到又拍雲 CDN/USS 網域",
+    "meta.deploy.upyun_cdn.label": "Upyun CDN",
+    "meta.field.domains.help": "多個以逗號分隔；留空則部署到憑證包含的全部網域",
+    "meta.field.domains.label": "CDN 網域",
+    "meta.field.password.label": "登入密碼",
+    "meta.field.tristate.option.false": "關閉",
+    "meta.field.tristate.option.keep": "保持原樣",
+    "meta.field.tristate.option.true": "開啟",
+    "meta.field.upyun_force_https.label": "強制 HTTPS",
+    "meta.field.upyun_https.label": "啟用 HTTPS",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

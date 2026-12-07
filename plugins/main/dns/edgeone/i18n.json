@@ -1,0 +1,37 @@
+{
+  "en-US": {
+    "meta.dns.edgeone.desc": "Manage DNS records through the Tencent EdgeOne API.",
+    "meta.dns.edgeone.label": "Tencent EdgeOne",
+    "meta.field.region.label": "Region",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ja-JP": {
+    "meta.dns.edgeone.desc": "Tencent EdgeOne API を使用して DNS レコードを管理します。",
+    "meta.dns.edgeone.label": "Tencent EdgeOne",
+    "meta.field.region.label": "リージョン",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ru-RU": {
+    "meta.dns.edgeone.desc": "Управление DNS-записями через API Tencent EdgeOne.",
+    "meta.dns.edgeone.label": "Tencent EdgeOne",
+    "meta.field.region.label": "Регион",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-CN": {
+    "meta.dns.edgeone.desc": "通过 Tencent EdgeOne 接口管理 DNS 记录。",
+    "meta.dns.edgeone.label": "Tencent EdgeOne",
+    "meta.field.region.label": "区域",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-TW": {
+    "meta.dns.edgeone.desc": "透過 Tencent EdgeOne API 管理 DNS 記錄。",
+    "meta.dns.edgeone.label": "Tencent EdgeOne",
+    "meta.field.region.label": "區域",
+    "meta.field.secret_id.label": "SecretId",
+    "meta.field.secret_key.label": "SecretKey"
+  }
+}

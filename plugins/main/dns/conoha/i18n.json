@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.conoha.desc": "Manage DNS records through the ConoHa DNS API.",
+    "meta.dns.conoha.label": "ConoHa DNS",
+    "meta.field.region.label": "Region"
+  },
+  "ja-JP": {
+    "meta.dns.conoha.desc": "ConoHa DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.conoha.label": "ConoHa DNS",
+    "meta.field.region.label": "リージョン"
+  },
+  "ru-RU": {
+    "meta.dns.conoha.desc": "Управление записями DNS через API ConoHa DNS.",
+    "meta.dns.conoha.label": "ConoHa DNS",
+    "meta.field.region.label": "Регион"
+  },
+  "zh-CN": {
+    "meta.dns.conoha.desc": "通过 ConoHa DNS 接口管理 DNS 记录。",
+    "meta.dns.conoha.label": "ConoHa DNS",
+    "meta.field.region.label": "区域"
+  },
+  "zh-TW": {
+    "meta.dns.conoha.desc": "透過 ConoHa DNS 介面管理 DNS 記錄。",
+    "meta.dns.conoha.label": "ConoHa DNS",
+    "meta.field.region.label": "區域"
+  }
+}

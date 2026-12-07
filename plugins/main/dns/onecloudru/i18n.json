@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.onecloudru.desc": "Manage DNS records through the 1cloud.ru API.",
+    "meta.dns.onecloudru.label": "1cloud.ru",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.onecloudru.desc": "1cloud.ru API を使用して DNS レコードを管理します。",
+    "meta.dns.onecloudru.label": "1cloud.ru",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.onecloudru.desc": "Управление DNS-записями через API 1cloud.ru.",
+    "meta.dns.onecloudru.label": "1cloud.ru",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.onecloudru.desc": "通过 1cloud.ru 接口管理 DNS 记录。",
+    "meta.dns.onecloudru.label": "1cloud.ru",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.onecloudru.desc": "透過 1cloud.ru API 管理 DNS 記錄。",
+    "meta.dns.onecloudru.label": "1cloud.ru",
+    "meta.field.token.label": "API Token"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.glesys.desc": "Manage DNS records through the GleSYS API.",
+    "meta.dns.glesys.label": "GleSYS",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.dns.glesys.desc": "GleSYS API を使用して DNS レコードを管理します。",
+    "meta.dns.glesys.label": "GleSYS",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.dns.glesys.desc": "Управление DNS-записями через API GleSYS.",
+    "meta.dns.glesys.label": "GleSYS",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.dns.glesys.desc": "通过 GleSYS 接口管理 DNS 记录。",
+    "meta.dns.glesys.label": "GleSYS",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.dns.glesys.desc": "透過 GleSYS API 管理 DNS 記錄。",
+    "meta.dns.glesys.label": "GleSYS",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 const contractScript = `

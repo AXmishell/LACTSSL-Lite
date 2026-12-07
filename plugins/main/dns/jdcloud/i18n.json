@@ -1,0 +1,47 @@
+{
+  "en-US": {
+    "meta.dns.jdcloud.desc": "Use a JD Cloud AccessKey ID / AccessKey Secret and Region",
+    "meta.dns.jdcloud.label": "JD Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "Region",
+    "meta.field.region_id.placeholder.jdcloud": "cn-north-1"
+  },
+  "ja-JP": {
+    "meta.dns.jdcloud.desc": "JD Cloud の AccessKey ID / AccessKey Secret と Region を使用します",
+    "meta.dns.jdcloud.label": "JD Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "リージョン",
+    "meta.field.region_id.placeholder.jdcloud": "cn-north-1"
+  },
+  "ru-RU": {
+    "meta.dns.jdcloud.desc": "Используйте AccessKey ID / AccessKey Secret и регион JD Cloud",
+    "meta.dns.jdcloud.label": "JD Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "Регион",
+    "meta.field.region_id.placeholder.jdcloud": "cn-north-1"
+  },
+  "zh-CN": {
+    "meta.dns.jdcloud.desc": "使用京东云 AccessKey ID / AccessKey Secret 与 Region",
+    "meta.dns.jdcloud.label": "京东云 DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "区域",
+    "meta.field.region_id.placeholder.jdcloud": "cn-north-1"
+  },
+  "zh-TW": {
+    "meta.dns.jdcloud.desc": "使用 JD Cloud 的 AccessKey ID / AccessKey Secret 與 Region",
+    "meta.dns.jdcloud.label": "JD Cloud DNS",
+    "meta.field.access_key_id.label": "AccessKey ID",
+    "meta.field.access_key_id.placeholder": "LTAI...",
+    "meta.field.access_key_secret.label": "AccessKey Secret",
+    "meta.field.region_id.label": "區域",
+    "meta.field.region_id.placeholder.jdcloud": "cn-north-1"
+  }
+}

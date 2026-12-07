@@ -427,6 +427,7 @@
   "service.deploy.panel_url_required": "面板地址不能為空",
   "service.url_invalid": "地址無效，僅支援 http:// 或 https:// 且不能包含使用者名稱密碼: {url}",
   "service.url_blocked": "目標地址不允許訪問（雲後設資料、鏈路本地或保留網段）: {url}",
+  "service.url_https_required": "公開位址必須使用 https：{url}",
   "service.proxy_invalid": "代理地址無效，支援 http、https、socks5 或 socks5h，例如 http://127.0.0.1:7890: {proxy}",
   "service.deploy.webhook_https_required": "Webhook 會攜帶證書私鑰，公網地址必須使用 https",
   "service.deploy.baota_secret_required": "寶塔面板介面金鑰不能為空",
@@ -911,6 +912,7 @@
   "task.target_flow.sm2_nginx_required": "SM2 雙證書需要 Nginx 國密模組支援並設定 ssl_sign_certificate / ssl_enc_certificate 才會生效",
   "task.target_flow.sm2_fallback_ecc_only": "部分部署目標不支援 SM2 雙證書，已僅部署 ECC/RSA 主證書",
   "task.error.flow_mode_unsupported": "不支援的流程模式：{mode}",
+  "task.error.target_flow_selection_invalid": "不支援的目標選擇模式：{mode}",
   "task.error.target_flow_source_required": "目標流程至少需要一個目標站點來源",
   "task.error.target_flow_source_too_many": "目標站點來源過多，最多 {max} 個",
   "task.error.target_flow_source_duplicate": "同一個目標憑據不能重複新增",
@@ -1069,5 +1071,11 @@
   "service.sm2.key_parse_failed": "解析 SM2 私鑰失敗: {error}",
   "service.sm2.download_failed": "下載零信 SM2 憑證失敗: {error}",
   "service.sm2.deployment_unsupported": "SM2 雙憑證暫不支援自動部署，請下載憑證包後手動設定",
-  "task.error.sm2_ca_required": "SM2 私鑰型別僅支援零信（Zotrus）公共 CA，請切換 CA 或私鑰型別"
+  "task.error.sm2_ca_required": "SM2 私鑰型別僅支援零信（Zotrus）公共 CA，請切換 CA 或私鑰型別",
+  "api.error.panel_tls_unavailable": "面板 HTTPS 設定尚未初始化",
+  "api.error.panel_tls_config_file": "config.yaml 已設定 server.tls，請先移除該設定後再使用設定頁管理面板憑證",
+  "api.error.panel_tls_cert_required": "請同時填寫憑證鏈和私鑰",
+  "api.error.panel_tls_cert_invalid": "憑證或私鑰無效：{error}",
+  "api.error.panel_tls_acme_invalid": "面板憑證申請參數不正確：{error}",
+  "api.error.panel_tls_busy": "已有面板憑證申請正在進行，請稍後再試"
 }

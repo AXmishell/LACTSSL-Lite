@@ -1,0 +1,37 @@
+{
+  "en-US": {
+    "meta.dns.vercel.desc": "Vercel DNS using an API Token and an optional team ID",
+    "meta.dns.vercel.label": "Vercel",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.team_id.help": "Optional Vercel team or organization ID",
+    "meta.field.team_id.label": "Team ID"
+  },
+  "ja-JP": {
+    "meta.dns.vercel.desc": "API トークンと任意のチーム ID を使用する Vercel DNS です。",
+    "meta.dns.vercel.label": "Vercel",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.team_id.help": "任意。Vercel のチームまたは組織 ID",
+    "meta.field.team_id.label": "チーム ID"
+  },
+  "ru-RU": {
+    "meta.dns.vercel.desc": "Vercel DNS с API-токеном и необязательным ID команды.",
+    "meta.dns.vercel.label": "Vercel",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.team_id.help": "Необязательный ID команды или организации Vercel",
+    "meta.field.team_id.label": "ID команды"
+  },
+  "zh-CN": {
+    "meta.dns.vercel.desc": "Vercel DNS，使用 API Token，可选团队 ID",
+    "meta.dns.vercel.label": "Vercel",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.team_id.help": "可选，Vercel 团队或组织 ID",
+    "meta.field.team_id.label": "团队 ID"
+  },
+  "zh-TW": {
+    "meta.dns.vercel.desc": "Vercel DNS，使用 API 權杖與選填的團隊 ID",
+    "meta.dns.vercel.label": "Vercel",
+    "meta.field.api_token.label": "API Token",
+    "meta.field.team_id.help": "選填，Vercel 團隊或組織 ID",
+    "meta.field.team_id.label": "團隊 ID"
+  }
+}

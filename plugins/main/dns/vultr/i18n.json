@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.vultr.desc": "Vultr DNS",
+    "meta.dns.vultr.label": "Vultr",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.vultr.desc": "Vultr DNS",
+    "meta.dns.vultr.label": "Vultr",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.vultr.desc": "Vultr DNS",
+    "meta.dns.vultr.label": "Vultr",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.vultr.desc": "Vultr DNS",
+    "meta.dns.vultr.label": "Vultr",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.vultr.desc": "Vultr DNS",
+    "meta.dns.vultr.label": "Vultr",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

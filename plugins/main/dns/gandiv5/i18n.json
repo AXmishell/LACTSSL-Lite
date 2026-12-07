@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.gandiv5.desc": "Gandi LiveDNS v5 using a Personal Access Token",
+    "meta.dns.gandiv5.label": "Gandi LiveDNS v5",
+    "meta.field.personal_access_token.label": "Personal Access Token"
+  },
+  "ja-JP": {
+    "meta.dns.gandiv5.desc": "個人アクセストークンを使用する Gandi LiveDNS v5",
+    "meta.dns.gandiv5.label": "Gandi LiveDNS v5",
+    "meta.field.personal_access_token.label": "Personal Access Token"
+  },
+  "ru-RU": {
+    "meta.dns.gandiv5.desc": "Gandi LiveDNS v5 с использованием персонального токена доступа",
+    "meta.dns.gandiv5.label": "Gandi LiveDNS v5",
+    "meta.field.personal_access_token.label": "Personal Access Token"
+  },
+  "zh-CN": {
+    "meta.dns.gandiv5.desc": "Gandi LiveDNS v5，使用 Personal Access Token",
+    "meta.dns.gandiv5.label": "Gandi LiveDNS v5",
+    "meta.field.personal_access_token.label": "Personal Access Token"
+  },
+  "zh-TW": {
+    "meta.dns.gandiv5.desc": "使用個人存取權杖的 Gandi LiveDNS v5",
+    "meta.dns.gandiv5.label": "Gandi LiveDNS v5",
+    "meta.field.personal_access_token.label": "Personal Access Token"
+  }
+}

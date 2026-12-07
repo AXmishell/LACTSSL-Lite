@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	pluginexec "lactssl/internal/plugin/internal/runtime/exec"
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 // PermissionStrings 把契约权限转换为环境变量使用的字符串列表。

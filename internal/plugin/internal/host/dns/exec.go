@@ -19,7 +19,7 @@ import (
 	pluginproto "lactssl/internal/plugin/internal/proto"
 	"lactssl/internal/plugin/internal/runtime/discovery"
 	pluginexec "lactssl/internal/plugin/internal/runtime/exec"
-	contract "lactssl/pluginsdk/contract"
+	contract "lactssl/internal/plugin/sdk/contract"
 )
 
 const (
@@ -49,8 +49,8 @@ type ExternalProvider struct {
 	Fields          []ManifestField   `json:"fields,omitempty"`
 	Script          string            `json:"script"`
 	Version         string            `json:"version,omitempty"`
-	// Capabilities 是该服务商声明的能力位，例如 verify-v1。
-	Capabilities []string `json:"capabilities,omitempty"`
+	// Interfaces 是该插件清单声明的 v2 能力接口。
+	Interfaces []contract.InterfaceRef `json:"interfaces,omitempty"`
 	// Enabled 表示该服务商已在管理界面启用并注册到运行时。
 	Enabled bool `json:"enabled"`
 	// FileEnabled 表示该服务商所属的插件脚本未被管理员停用。
@@ -114,7 +114,11 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 	for _, item := range candidates {
 		accepted := 0
 		builtinIDs := BuiltinProviderIDs()
-		for _, provider := range item.Manifest.Providers {
+		// 官方插件的 i18n.json 与其 manifest 引用同一批 key，整个脚本只需
+		// 读取一次，供其中全部服务商共用。
+		catalog := hostcommon.ProviderCatalog(item.Path)
+		for providerIndex := range item.Manifest.Providers {
+			provider := &item.Manifest.Providers[providerIndex]
 			if builtinIDs[normalize(provider.ID)] {
 				result.Skipped = append(result.Skipped, provider.ID)
 				continue
@@ -123,13 +127,26 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 				result.Skipped = append(result.Skipped, provider.ID)
 				continue
 			}
+			// 官方插件的名称/说明随插件目录分发，直接读取 plugin.json 与
+			// i18n.json；插件 manifest 已提供多语言覆盖时不覆盖。
+			if provider.NameI18n == nil || provider.DescriptionI18n == nil {
+				nameI18n, descI18n := hostcommon.ProviderI18n(item.Path, provider.ID)
+				if provider.NameI18n == nil {
+					provider.NameI18n = nameI18n
+				}
+				if provider.DescriptionI18n == nil {
+					provider.DescriptionI18n = descI18n
+				}
+			}
+			applyCatalogI18n(catalog, provider.Fields)
 			// 文件级开关是唯一的启停入口：脚本被扫描到即表示管理员已启用该文件，
 			// 其提供的全部条目都会注册到运行时，不再保留按条目单独停用的状态。
 			plugin := &luaPlugin{
-				script:   item.Path,
-				digest:   item.Digest,
-				provider: provider,
-				version:  item.Manifest.Version,
+				script:     item.Path,
+				digest:     item.Digest,
+				provider:   *provider,
+				version:    item.Manifest.Version,
+				interfaces: item.Manifest.Interfaces,
 				settings: scriptSettings{
 					memoryLimitMB:  cfg.MemoryLimitMB,
 					timeout:        cfg.Timeout,
@@ -153,7 +170,7 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 				DescriptionI18n: provider.DescriptionI18n,
 				Aliases:         provider.Aliases,
 				Fields:          provider.Fields,
-				Capabilities:    provider.Capabilities,
+				Interfaces:      item.Manifest.Interfaces,
 				Script:          item.Path,
 				Version:         item.Manifest.Version,
 				Enabled:         true,
@@ -261,13 +278,12 @@ func InspectScript(path string, cfg DiscoverConfig) (Manifest, string, error) {
 }
 
 func validateManifest(manifest Manifest) error {
-	if contract.IsV2(manifest.Schema) {
-		// v2 清单以契约为准：类别、能力接口、权限和元数据由 contract 校验。
-		if err := manifest.ToContract().ValidateForKind(contract.KindDNS); err != nil {
-			return err
-		}
-	} else if manifest.Protocol != protocolVersion {
-		return fmt.Errorf("不支持的插件协议 %q，需要 %q", manifest.Protocol, protocolVersion)
+	// v2 是唯一受支持的清单格式：类别、能力接口、权限和元数据由 contract 校验。
+	if !contract.IsV2(manifest.Schema) {
+		return fmt.Errorf("不支持的插件契约 %q，需要 %q", manifest.Schema, contract.Schema)
+	}
+	if err := manifest.ToContract().ValidateForKind(contract.KindDNS); err != nil {
+		return err
 	}
 	if len(manifest.Providers) == 0 {
 		return fmt.Errorf("manifest 未声明任何服务商")
@@ -374,11 +390,12 @@ type scriptSettings struct {
 }
 
 type luaPlugin struct {
-	script   string
-	digest   string
-	provider ManifestProvider
-	version  string
-	settings scriptSettings
+	script     string
+	digest     string
+	provider   ManifestProvider
+	version    string
+	interfaces []contract.InterfaceRef
+	settings   scriptSettings
 }
 
 func (p *luaPlugin) ID() string        { return p.provider.ID }
@@ -386,13 +403,14 @@ func (p *luaPlugin) Aliases() []string { return p.provider.Aliases }
 func (p *luaPlugin) Source() Source    { return SourceLua }
 func (p *luaPlugin) New(cfg map[string]string) (dnsprovider.Provider, error) {
 	provider := &luaProvider{
-		script:   p.script,
-		digest:   p.digest,
-		provider: p.provider,
-		cfg:      cloneConfig(cfg),
-		settings: p.settings,
+		script:     p.script,
+		digest:     p.digest,
+		provider:   p.provider,
+		interfaces: p.interfaces,
+		cfg:        cloneConfig(cfg),
+		settings:   p.settings,
 	}
-	if hasCapability(p.provider.Capabilities, pluginproto.FeatureRecordWrite) {
+	if declaresInterface(p.interfaces, contract.InterfaceDNSRecords) {
 		return &luaRecordProvider{luaProvider: provider}, nil
 	}
 	return provider, nil
@@ -415,7 +433,7 @@ type scriptRequest struct {
 	Locale             string            `json:"locale,omitempty"`
 }
 
-// ErrVerifyUnsupported 表示插件脚本版本或该服务商未声明 verify-v1 能力。
+// ErrVerifyUnsupported 表示插件清单未声明对应的 verify 能力接口。
 var ErrVerifyUnsupported = errors.New("dns provider does not support verify")
 
 // Verifier 是 DNS 插件可选的只读探测接口。
@@ -424,9 +442,10 @@ type Verifier interface {
 	Verify(ctx context.Context, cfg map[string]string, domain, mode, locale string) (pluginproto.VerifyResponse, error)
 }
 
-func hasCapability(values []string, target string) bool {
-	for _, value := range values {
-		if strings.EqualFold(strings.TrimSpace(value), target) {
+// declaresInterface 判断清单是否声明了指定能力接口。
+func declaresInterface(interfaces []contract.InterfaceRef, name string) bool {
+	for _, ref := range interfaces {
+		if ref.Name == name {
 			return true
 		}
 	}
@@ -438,11 +457,11 @@ func hasCapability(values []string, target string) bool {
 // 完成临时 TXT 的写入与清理，避免 present/cleanup 两次进程启动与重复鉴权。
 func (p *luaPlugin) Verify(ctx context.Context, cfg map[string]string, domain, mode, locale string) (pluginproto.VerifyResponse, error) {
 	mode = strings.ToLower(strings.TrimSpace(mode))
-	feature := pluginproto.FeatureVerify
+	required := contract.InterfaceVerifyRead
 	if mode == "write" {
-		feature = pluginproto.FeatureVerifyWrite
+		required = contract.InterfaceVerifyWrite
 	}
-	if !hasCapability(p.provider.Capabilities, feature) {
+	if !declaresInterface(p.interfaces, required) {
 		return pluginproto.VerifyResponse{}, ErrVerifyUnsupported
 	}
 	if p.digest != "" {
@@ -494,7 +513,6 @@ func (p *luaPlugin) Verify(ctx context.Context, cfg map[string]string, domain, m
 		Sandbox:       pluginexec.SandboxOptions{Profile: p.settings.sandboxProfile},
 		Env: []string{
 			"LACTSSL_LITE_PLUGIN_PROTOCOL=" + protocolVersion,
-			"LACTSSL_LITE_DNS_PLUGIN_FEATURES=" + pluginproto.FeatureVerify + "," + pluginproto.FeatureVerifyWrite,
 			"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 		},
 	}
@@ -532,11 +550,12 @@ func (p *luaPlugin) Verify(ctx context.Context, cfg map[string]string, domain, m
 }
 
 type luaProvider struct {
-	script   string
-	digest   string
-	provider ManifestProvider
-	cfg      map[string]string
-	settings scriptSettings
+	script     string
+	digest     string
+	provider   ManifestProvider
+	interfaces []contract.InterfaceRef
+	cfg        map[string]string
+	settings   scriptSettings
 }
 
 func (p *luaProvider) Present(domain, token, keyAuth string) error {
@@ -547,7 +566,7 @@ func (p *luaProvider) CleanUp(domain, token, keyAuth string) error {
 	return p.call("cleanup", domain, token, keyAuth)
 }
 
-// luaRecordProvider 只包装已声明 record-write-v1 的服务商。
+// luaRecordProvider 只包装已声明 dns.records 能力接口的服务商。
 // 未声明能力的插件继续只暴露 Provider，让标准 ACME 走 Present/CleanUp，
 // 避免固定记录型服务商被误用于任意记录。
 type luaRecordProvider struct {
@@ -576,7 +595,7 @@ func (p *luaRecordProvider) CleanUpRecord(record dnsprovider.Record) error {
 }
 
 // normalizeRecord 校验记录内容并补齐默认类型。
-// 只允许 TXT/CNAME；两者都只要求服务商 manifest 声明 record-write-v1，
+// 只允许 TXT/CNAME；两者都只要求服务商 manifest 声明 dns.records 能力接口，
 // 具体能否写入 CNAME 由插件脚本自行判断并返回明确错误。
 func (p *luaProvider) normalizeRecord(record dnsprovider.Record) (dnsprovider.Record, error) {
 	record.Type = strings.ToUpper(strings.TrimSpace(record.Type))
@@ -604,10 +623,10 @@ func (p *luaProvider) normalizeRecord(record dnsprovider.Record) (dnsprovider.Re
 		return dnsprovider.Record{}, fmt.Errorf("插件 %s 的记录包含控制字符", p.provider.ID)
 	}
 
-	// 能力位由脚本 manifest 显式声明：旧脚本或固定记录型服务商不会写错记录，
-	// 而是让调用方回退到手动 DNS 流程。TXT 与 CNAME 共用 record-write-v1，
+	// 能力由脚本 manifest 的能力接口显式声明：未声明 dns.records 的插件不会
+	// 写错记录，而是让调用方回退到手动 DNS 流程。TXT 与 CNAME 共用该接口，
 	// 脚本在不支持 CNAME 时自行返回错误。
-	if !hasCapability(p.provider.Capabilities, pluginproto.FeatureRecordWrite) {
+	if !declaresInterface(p.interfaces, contract.InterfaceDNSRecords) {
 		return dnsprovider.Record{}, dnsprovider.ErrRecordUnsupported
 	}
 	return record, nil
@@ -691,7 +710,6 @@ func runScript(path, action string, stdin []byte, timeout time.Duration, cfg Dis
 	cfg = cfg.normalized()
 	env := []string{
 		"LACTSSL_LITE_PLUGIN_PROTOCOL=" + protocolVersion,
-		"LACTSSL_LITE_DNS_PLUGIN_FEATURES=" + pluginproto.FeatureVerify + "," + pluginproto.FeatureVerifyWrite + "," + pluginproto.FeatureRecordWrite,
 		"LACTSSL_LITE_LUA_TIMEOUT_MS=" + strconv.FormatInt(timeout.Milliseconds(), 10),
 	}
 	if cfg.ContractV2 {
@@ -719,4 +737,32 @@ func runScript(path, action string, stdin []byte, timeout time.Duration, cfg Dis
 
 func cloneConfig(cfg map[string]string) map[string]string {
 	return discovery.CloneMap(cfg)
+}
+
+// applyCatalogI18n 用插件目录 i18n.json 的文案填充字段与选项的多语言覆盖表。
+// 官方插件只在 manifest 中声明 label_key/placeholder_key/help_key，实际文案
+// 随插件包分发；manifest 已显式提供的 *I18n 表优先，不被覆盖。
+func applyCatalogI18n(catalog map[string]map[string]string, fields []ManifestField) {
+	if len(catalog) == 0 {
+		return
+	}
+	for index := range fields {
+		field := &fields[index]
+		label, placeholder, help := hostcommon.FieldTexts(catalog, field.LabelKey, field.PlaceholderKey, field.HelpKey)
+		if field.LabelI18n == nil {
+			field.LabelI18n = label
+		}
+		if field.PlaceholderI18n == nil {
+			field.PlaceholderI18n = placeholder
+		}
+		if field.HelpI18n == nil {
+			field.HelpI18n = help
+		}
+		for optionIndex := range field.Options {
+			option := &field.Options[optionIndex]
+			if option.LabelI18n == nil {
+				option.LabelI18n = hostcommon.OptionLabel(catalog, option.LabelKey)
+			}
+		}
+	}
 }

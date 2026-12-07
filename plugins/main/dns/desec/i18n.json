@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.desec.desc": "Manage DNS records through the DeSEC DNS API.",
+    "meta.dns.desec.label": "DeSEC DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.desec.desc": "DeSEC DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.desec.label": "DeSEC DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.desec.desc": "Управление DNS-записями через API DeSEC DNS.",
+    "meta.dns.desec.label": "DeSEC DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.desec.desc": "通过 DeSEC DNS 接口管理 DNS 记录。",
+    "meta.dns.desec.label": "DeSEC DNS",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.desec.desc": "透過 DeSEC DNS API 管理 DNS 記錄。",
+    "meta.dns.desec.label": "DeSEC DNS",
+    "meta.field.token.label": "API Token"
+  }
+}

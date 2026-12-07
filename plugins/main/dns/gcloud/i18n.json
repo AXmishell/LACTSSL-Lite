@@ -1,0 +1,62 @@
+{
+  "en-US": {
+    "meta.dns.gcloud.desc": "Manage Cloud DNS with a Google Cloud service account JSON",
+    "meta.dns.gcloud.label": "Google Cloud DNS",
+    "meta.field.allow_private_zone.help": "Enable when managing Google Cloud private DNS zones",
+    "meta.field.allow_private_zone.label": "Allow private zone",
+    "meta.field.boolean.false": "Off",
+    "meta.field.boolean.true": "On",
+    "meta.field.project.help": "Optional; leave empty to read it from the service account JSON",
+    "meta.field.project.label": "Project ID",
+    "meta.field.service_account.help": "Paste the Google Cloud service account JSON, or enter the path to a JSON file",
+    "meta.field.service_account.label": "Service account JSON"
+  },
+  "ja-JP": {
+    "meta.dns.gcloud.desc": "Google Cloud サービスアカウントの JSON で Cloud DNS を管理します",
+    "meta.dns.gcloud.label": "Google Cloud DNS",
+    "meta.field.allow_private_zone.help": "Google Cloud のプライベート DNS ゾーンを管理する場合に有効にします",
+    "meta.field.allow_private_zone.label": "プライベートゾーンを許可",
+    "meta.field.boolean.false": "オフ",
+    "meta.field.boolean.true": "オン",
+    "meta.field.project.help": "任意。空欄の場合はサービスアカウント JSON から読み取ります",
+    "meta.field.project.label": "プロジェクト ID",
+    "meta.field.service_account.help": "Google Cloud サービスアカウントの JSON 内容を貼り付けるか、JSON ファイルのパスを入力します",
+    "meta.field.service_account.label": "サービスアカウント JSON"
+  },
+  "ru-RU": {
+    "meta.dns.gcloud.desc": "Управление Cloud DNS с помощью JSON сервисного аккаунта Google Cloud",
+    "meta.dns.gcloud.label": "Google Cloud DNS",
+    "meta.field.allow_private_zone.help": "Включите при управлении приватными зонами DNS Google Cloud",
+    "meta.field.allow_private_zone.label": "Разрешить приватную зону",
+    "meta.field.boolean.false": "Выкл.",
+    "meta.field.boolean.true": "Вкл.",
+    "meta.field.project.help": "Необязательно; если оставить пустым, значение берётся из JSON сервисного аккаунта",
+    "meta.field.project.label": "ID проекта",
+    "meta.field.service_account.help": "Вставьте содержимое JSON сервисного аккаунта Google Cloud или укажите путь к JSON-файлу",
+    "meta.field.service_account.label": "JSON сервисного аккаунта"
+  },
+  "zh-CN": {
+    "meta.dns.gcloud.desc": "使用 Google Cloud 服务账号 JSON 管理 Cloud DNS",
+    "meta.dns.gcloud.label": "Google Cloud DNS",
+    "meta.field.allow_private_zone.help": "需要操作 Google Cloud 私有 DNS 区域时开启",
+    "meta.field.allow_private_zone.label": "允许私有区域",
+    "meta.field.boolean.false": "关闭",
+    "meta.field.boolean.true": "开启",
+    "meta.field.project.help": "可选，留空时从服务账号 JSON 中读取",
+    "meta.field.project.label": "项目 ID",
+    "meta.field.service_account.help": "粘贴 Google Cloud 服务账号 JSON 内容，或填写 JSON 文件路径",
+    "meta.field.service_account.label": "服务账号 JSON"
+  },
+  "zh-TW": {
+    "meta.dns.gcloud.desc": "使用 Google Cloud 服務帳號 JSON 管理 Cloud DNS",
+    "meta.dns.gcloud.label": "Google Cloud DNS",
+    "meta.field.allow_private_zone.help": "需要操作 Google Cloud 私有 DNS 區域時開啟",
+    "meta.field.allow_private_zone.label": "允許私有區域",
+    "meta.field.boolean.false": "關閉",
+    "meta.field.boolean.true": "開啟",
+    "meta.field.project.help": "選填，留空時從服務帳號 JSON 中讀取",
+    "meta.field.project.label": "專案 ID",
+    "meta.field.service_account.help": "貼上 Google Cloud 服務帳號 JSON 內容，或填寫 JSON 檔案路徑",
+    "meta.field.service_account.label": "服務帳號 JSON"
+  }
+}

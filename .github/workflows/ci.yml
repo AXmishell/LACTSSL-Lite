@@ -32,24 +32,6 @@ jobs:
       - name: Go test
         run: CGO_ENABLED=1 go test ./...
 
-      - name: Go test (plugins/sdk)
-        working-directory: plugins/sdk
-        run: CGO_ENABLED=1 go test ./...
-
-      - name: Plugin generate
-        run: |
-          go run ./plugins/tools/plugin/cataloggen
-          go run ./plugins/tools/plugin/i18ngen
-          go run ./plugins/tools/plugin/pluginctl manifest
-
-      - name: Plugin generated files are up to date
-        run: git diff --exit-code -- plugins/main/catalog/data.json plugins/main/i18n/locales plugins/main/plugins.json
-
-      - name: Plugin metadata and i18n
-        run: |
-          go run ./plugins/tools/plugin/metadatacheck
-          go run ./plugins/tools/plugin/i18ncheck
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -62,3 +44,40 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+
+  test-windows:
+    name: Test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # SQLCipher 通过 CGO 编译，Windows 需要 MinGW-w64 提供 gcc。
+      - name: Set up MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+          path-type: inherit
+
+      - name: Add MinGW-w64 to PATH
+        shell: pwsh
+        run: '"C:\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8'
+
+      - name: Run Windows CI tests
+        shell: pwsh
+        run: ./scripts/test-windows.ps1

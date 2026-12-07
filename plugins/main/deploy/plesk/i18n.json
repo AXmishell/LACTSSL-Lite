@@ -1,0 +1,67 @@
+{
+  "en-US": {
+    "meta.deploy.plesk.desc": "Deploy website certificates through the Plesk HTTP API",
+    "meta.deploy.plesk.label": "Plesk",
+    "meta.field.password.label": "Login password",
+    "meta.field.plesk_domains.help": "Comma-separated Plesk domain names or IDs; leave empty to match by certificate domains",
+    "meta.field.plesk_domains.label": "Website domains",
+    "meta.field.plesk_url.label": "Plesk URL",
+    "meta.field.plesk_url.placeholder": "https://192.168.1.10:8443",
+    "meta.field.skip_verify.label": "Skip TLS verification",
+    "meta.field.skip_verify.option.false": "No",
+    "meta.field.skip_verify.option.true": "Yes",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.deploy.plesk.desc": "Plesk HTTP API を使用して Web サイトの証明書をデプロイします",
+    "meta.deploy.plesk.label": "Plesk",
+    "meta.field.password.label": "ログインパスワード",
+    "meta.field.plesk_domains.help": "Plesk のドメイン名または ID をカンマ区切りで入力します。空欄の場合は証明書のドメインで自動照合します",
+    "meta.field.plesk_domains.label": "サイトドメイン",
+    "meta.field.plesk_url.label": "Plesk の URL",
+    "meta.field.plesk_url.placeholder": "https://192.168.1.10:8443",
+    "meta.field.skip_verify.label": "TLS 検証をスキップ",
+    "meta.field.skip_verify.option.false": "いいえ",
+    "meta.field.skip_verify.option.true": "はい",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.deploy.plesk.desc": "Развёртывает сертификаты сайтов через HTTP API Plesk.",
+    "meta.deploy.plesk.label": "Plesk",
+    "meta.field.password.label": "Пароль для входа",
+    "meta.field.plesk_domains.help": "Доменные имена или ID Plesk через запятую; оставьте пустым для сопоставления по доменам сертификата",
+    "meta.field.plesk_domains.label": "Домены сайта",
+    "meta.field.plesk_url.label": "URL-адрес Plesk",
+    "meta.field.plesk_url.placeholder": "https://192.168.1.10:8443",
+    "meta.field.skip_verify.label": "Пропустить проверку TLS",
+    "meta.field.skip_verify.option.false": "Нет",
+    "meta.field.skip_verify.option.true": "Да",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.deploy.plesk.desc": "通过 Plesk HTTP API 部署网站证书",
+    "meta.deploy.plesk.label": "Plesk",
+    "meta.field.password.label": "登录密码",
+    "meta.field.plesk_domains.help": "填 Plesk 域名或 ID，多个用逗号分隔；留空按证书域名自动匹配",
+    "meta.field.plesk_domains.label": "网站域名",
+    "meta.field.plesk_url.label": "Plesk 地址",
+    "meta.field.plesk_url.placeholder": "https://192.168.1.10:8443",
+    "meta.field.skip_verify.label": "跳过 TLS 校验",
+    "meta.field.skip_verify.option.false": "否",
+    "meta.field.skip_verify.option.true": "是",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.deploy.plesk.desc": "透過 Plesk HTTP API 部署網站憑證",
+    "meta.deploy.plesk.label": "Plesk",
+    "meta.field.password.label": "登入密碼",
+    "meta.field.plesk_domains.help": "填寫 Plesk 網域或 ID，多個請以逗號分隔；留空則依憑證網域自動比對",
+    "meta.field.plesk_domains.label": "網站網域",
+    "meta.field.plesk_url.label": "Plesk 位址",
+    "meta.field.plesk_url.placeholder": "https://192.168.1.10:8443",
+    "meta.field.skip_verify.label": "略過 TLS 驗證",
+    "meta.field.skip_verify.option.false": "否",
+    "meta.field.skip_verify.option.true": "是",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

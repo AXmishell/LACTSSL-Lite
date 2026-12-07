@@ -47,7 +47,7 @@ type Condition struct {
 }
 
 // DeployObjectRule 是插件 manifest 声明的部署对象字段语义。
-// 字段含义与 plugins/sdk/protocol.DeployObjectRule 保持一致；这里使用
+// 字段含义与 internal/plugin/sdk/protocol.DeployObjectRule 保持一致；这里使用
 // service 自己的 Condition，便于复用字段显示条件的判断逻辑。
 type DeployObjectRule struct {
 	Field     string     `json:"field,omitempty"`
@@ -103,9 +103,9 @@ type ProviderDef struct {
 	DescKey      string     `json:"-"`
 	Fields       []FieldDef `json:"fields"`
 	DeployFields []FieldDef `json:"deploy_fields,omitempty"`
-	// Capabilities 是插件 manifest 声明的能力位（例如 plan-v1）。
-	// 内置目标没有插件能力，字段为空。
-	Capabilities []string `json:"capabilities,omitempty"`
+	// Interfaces 是插件 manifest 声明的 v2 能力接口。
+	// 内置目标没有插件接口，字段为空。
+	Interfaces []pluginapi.InterfaceRef `json:"interfaces,omitempty"`
 	// ObjectRules 是插件 manifest 声明的部署对象字段语义。旧插件没有该声明，
 	// 由 ResolveDeployObject 使用兼容逻辑识别。
 	ObjectRules []DeployObjectRule `json:"object_rules,omitempty"`
@@ -419,7 +419,7 @@ func externalDeployerDef(external pluginapi.DeployExternalDeployer) ProviderDef 
 		Source:       source,
 		Fields:       externalManifestFields(external.Fields),
 		DeployFields: externalManifestFields(external.DeployFields),
-		Capabilities: append([]string(nil), external.Capabilities...),
+		Interfaces:   append([]pluginapi.InterfaceRef(nil), external.Interfaces...),
 		ObjectRules:  externalDeployObjectRules(external.ObjectRules),
 		labelI18n:    external.NameI18n,
 		descI18n:     external.DescriptionI18n,
@@ -437,7 +437,7 @@ func manifestDeployerDef(deployer pluginapi.DeployerManifest) ProviderDef {
 		Aliases:         deployer.Aliases,
 		Fields:          deployer.Fields,
 		DeployFields:    deployer.DeployFields,
-		Capabilities:    deployer.Capabilities,
+		Interfaces:      deployer.Interfaces,
 		ObjectRules:     deployer.ObjectRules,
 		Enabled:         false,
 		FileEnabled:     false,

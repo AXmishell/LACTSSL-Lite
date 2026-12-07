@@ -52,7 +52,6 @@ ARG TARGETARCH
 WORKDIR /src
 RUN apk add --no-cache build-base gzip
 COPY go.mod go.sum ./
-COPY plugins/sdk ./plugins/sdk
 RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist ./internal/webui/dist

@@ -54,32 +54,22 @@ func pluginLuaDirID(filename string) string {
 }
 
 // resolvePluginLuaPath 把 Lua 文件名解析为插件根目录中的实际路径。
-// 兼容旧的扁平布局 <root>/<name>.lua、ID 目录布局
-// <root>/<id>/<name>.lua，以及上传时用户文件名与插件 ID 不一致的
-// <root>/<pluginID>/<other-name>.lua；优先返回已存在的普通文件，
-// 都不存在时返回扁平路径，交由调用方处理“文件不存在”。
+// 运行时布局为 <root>/<id>/<name>.lua；上传时用户文件名可能与插件 ID
+// 不一致，因此再扫描一层直接子目录。优先返回已存在的普通文件；都不存在
+// 时返回按文件名推导的默认路径，交由调用方处理“文件不存在”。
 func resolvePluginLuaPath(root, filename string) (string, error) {
 	root = strings.TrimSpace(root)
-	flat, err := pluginapi.SafePluginPath(root, filename)
-	if err != nil {
+	if _, err := pluginapi.SafePluginPath(root, filename); err != nil {
 		return "", err
 	}
 	if root == "" {
-		return flat, nil
-	}
-	if info, statErr := os.Lstat(flat); statErr == nil && info.Mode().IsRegular() {
-		return flat, nil
+		return filename, nil
 	}
 	// 文件名可以安全地转换为目录名：SafePluginPath 会拒绝路径穿越。
-	if id := pluginLuaDirID(filename); id != "" && id != filename {
-		pluginDir, dirErr := pluginapi.SafePluginPath(root, id)
-		if dirErr == nil {
-			nested, nestedErr := pluginapi.SafePluginPath(pluginDir, filename)
-			if nestedErr == nil {
-				if info, statErr := os.Lstat(nested); statErr == nil && info.Mode().IsRegular() {
-					return nested, nil
-				}
-			}
+	id := pluginLuaDirID(filename)
+	if id != "" && id != filename {
+		if nested, ok := existingPluginFile(root, id, filename); ok {
+			return nested, nil
 		}
 	}
 	// 上传接口以清单 ID 命名目录、保留用户提供的 Lua 文件名，因此目录名
@@ -91,23 +81,47 @@ func resolvePluginLuaPath(root, filename string) (string, error) {
 			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 				continue
 			}
-			pluginDir, dirErr := pluginapi.SafePluginPath(root, entry.Name())
-			if dirErr != nil {
-				continue
-			}
-			nested, nestedErr := pluginapi.SafePluginPath(pluginDir, filename)
-			if nestedErr != nil {
-				continue
-			}
-			if info, statErr := os.Lstat(nested); statErr == nil && info.Mode().IsRegular() {
+			if nested, ok := existingPluginFile(root, entry.Name(), filename); ok {
 				return nested, nil
 			}
 		}
 	}
-	return flat, nil
+	// 文件不存在时返回默认的 ID 目录路径。
+	if id != "" && id != filename {
+		if nested, ok := safePluginPath(root, id, filename); ok {
+			return nested, nil
+		}
+	}
+	return filepath.Join(root, filename), nil
 }
 
-// pluginFileScript 返回某类插件脚本的实际路径，兼容目录与旧的扁平布局。
+// existingPluginFile 返回 <root>/<dir>/<filename> 对应的普通文件路径。
+func existingPluginFile(root, dir, filename string) (string, bool) {
+	path, ok := safePluginPath(root, dir, filename)
+	if !ok {
+		return "", false
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", false
+	}
+	return path, true
+}
+
+// safePluginPath 依次校验目录名与文件名后拼接路径。
+func safePluginPath(root, dir, filename string) (string, bool) {
+	pluginDir, err := pluginapi.SafePluginPath(root, dir)
+	if err != nil {
+		return "", false
+	}
+	path, err := pluginapi.SafePluginPath(pluginDir, filename)
+	if err != nil {
+		return "", false
+	}
+	return path, true
+}
+
+// pluginFileScript 返回某类插件脚本的实际路径。
 func pluginFileScript(dir, filename string) string {
 	path, err := resolvePluginLuaPath(dir, filename)
 	if err != nil {

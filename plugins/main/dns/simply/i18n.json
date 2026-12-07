@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.simply.desc": "Manage DNS records through the Simply.com API.",
+    "meta.dns.simply.label": "Simply.com",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.simply.desc": "Simply.com API を使用して DNS レコードを管理します。",
+    "meta.dns.simply.label": "Simply.com",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.simply.desc": "Управление DNS-записями через API Simply.com.",
+    "meta.dns.simply.label": "Simply.com",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.simply.desc": "通过 Simply.com 接口管理 DNS 记录。",
+    "meta.dns.simply.label": "Simply.com",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.simply.desc": "透過 Simply.com API 管理 DNS 記錄。",
+    "meta.dns.simply.label": "Simply.com",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

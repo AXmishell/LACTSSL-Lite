@@ -1,0 +1,67 @@
+{
+  "en-US": {
+    "meta.deploy.doge.desc": "Upload a certificate and bind it to DogeCloud CDN domains",
+    "meta.deploy.doge.label": "DogeCloud CDN",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "Optional; defaults to the primary domain plus a timestamp",
+    "meta.field.cert_name.label": "Certificate name",
+    "meta.field.doge_ignore_error.help": "Enable when the domain is actually bound but the API reports an error",
+    "meta.field.doge_ignore_error.label": "Ignore bind errors",
+    "meta.field.doge_key.help": "DogeCloud console → Key management",
+    "meta.field.domains.help": "Comma-separated; leave empty to deploy to all domains in the certificate",
+    "meta.field.domains.label": "CDN domains",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ja-JP": {
+    "meta.deploy.doge.desc": "証明書をアップロードし、DogeCloud CDN のドメインにバインドします",
+    "meta.deploy.doge.label": "DogeCloud CDN",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "任意。既定ではメインドメインとタイムスタンプを使用します",
+    "meta.field.cert_name.label": "証明書名",
+    "meta.field.doge_ignore_error.help": "ドメインは実際にバインド済みなのに API がエラーを返す場合に有効にします",
+    "meta.field.doge_ignore_error.label": "バインドエラーを無視",
+    "meta.field.doge_key.help": "DogeCloud コンソール → キー管理",
+    "meta.field.domains.help": "カンマ区切り。空欄の場合は証明書に含まれるすべてのドメインに配備します",
+    "meta.field.domains.label": "CDN ドメイン",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ru-RU": {
+    "meta.deploy.doge.desc": "Загружает сертификат и привязывает его к доменам DogeCloud CDN.",
+    "meta.deploy.doge.label": "DogeCloud CDN",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "Необязательно; по умолчанию используется основной домен и отметка времени",
+    "meta.field.cert_name.label": "Имя сертификата",
+    "meta.field.doge_ignore_error.help": "Включите, если домен фактически привязан, но API возвращает ошибку",
+    "meta.field.doge_ignore_error.label": "Игнорировать ошибки привязки",
+    "meta.field.doge_key.help": "Консоль DogeCloud → Управление ключами",
+    "meta.field.domains.help": "Через запятую; оставьте пустым для развёртывания на все домены сертификата",
+    "meta.field.domains.label": "Домены CDN",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-CN": {
+    "meta.deploy.doge.desc": "上传证书并绑定多吉云 CDN 域名",
+    "meta.deploy.doge.label": "多吉云 CDN",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "可选，默认使用主域名 + 时间戳",
+    "meta.field.cert_name.label": "证书名称",
+    "meta.field.doge_ignore_error.help": "域名实际已绑定但接口返回错误时开启",
+    "meta.field.doge_ignore_error.label": "忽略绑定报错",
+    "meta.field.doge_key.help": "多吉云控制台 → 密钥管理",
+    "meta.field.domains.help": "多个用逗号分隔；留空则部署到证书包含的全部域名",
+    "meta.field.domains.label": "CDN 域名",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-TW": {
+    "meta.deploy.doge.desc": "上傳憑證並綁定多吉雲 CDN 網域",
+    "meta.deploy.doge.label": "多吉雲 CDN",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.cert_name.help": "選填，預設使用主網域加時間戳記",
+    "meta.field.cert_name.label": "憑證名稱",
+    "meta.field.doge_ignore_error.help": "網域實際已綁定但介面回報錯誤時開啟",
+    "meta.field.doge_ignore_error.label": "忽略綁定錯誤",
+    "meta.field.doge_key.help": "多吉雲主控台 → 金鑰管理",
+    "meta.field.domains.help": "多個以逗號分隔；留空則部署到憑證包含的全部網域",
+    "meta.field.domains.label": "CDN 網域",
+    "meta.field.secret_key.label": "SecretKey"
+  }
+}

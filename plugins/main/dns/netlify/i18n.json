@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.netlify.desc": "Netlify DNS using a personal access token",
+    "meta.dns.netlify.label": "Netlify",
+    "meta.field.token.label": "API Token"
+  },
+  "ja-JP": {
+    "meta.dns.netlify.desc": "個人用アクセストークンを使用して Netlify DNS を利用します。",
+    "meta.dns.netlify.label": "Netlify",
+    "meta.field.token.label": "API Token"
+  },
+  "ru-RU": {
+    "meta.dns.netlify.desc": "Netlify DNS с использованием личного токена доступа.",
+    "meta.dns.netlify.label": "Netlify",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-CN": {
+    "meta.dns.netlify.desc": "Netlify DNS，使用个人访问 Token",
+    "meta.dns.netlify.label": "Netlify",
+    "meta.field.token.label": "API Token"
+  },
+  "zh-TW": {
+    "meta.dns.netlify.desc": "Netlify DNS，使用個人存取權杖。",
+    "meta.dns.netlify.label": "Netlify",
+    "meta.field.token.label": "API Token"
+  }
+}

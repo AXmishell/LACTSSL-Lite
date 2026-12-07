@@ -95,7 +95,7 @@ func (s *Server) syncPluginMetadata(kind string) {
 				Aliases:         item.Aliases,
 				Fields:          item.Fields,
 				DeployFields:    item.DeployFields,
-				Capabilities:    item.Capabilities,
+				Interfaces:      item.Interfaces,
 				ObjectRules:     item.ObjectRules,
 			})
 		}

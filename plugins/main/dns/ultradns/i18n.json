@@ -1,0 +1,32 @@
+{
+  "en-US": {
+    "meta.dns.ultradns.desc": "Manage DNS records through the UltraDNS API.",
+    "meta.dns.ultradns.label": "UltraDNS",
+    "meta.field.password.label": "Login password",
+    "meta.field.username.label": "Username"
+  },
+  "ja-JP": {
+    "meta.dns.ultradns.desc": "UltraDNS API を使用して DNS レコードを管理します。",
+    "meta.dns.ultradns.label": "UltraDNS",
+    "meta.field.password.label": "ログインパスワード",
+    "meta.field.username.label": "ユーザー名"
+  },
+  "ru-RU": {
+    "meta.dns.ultradns.desc": "Управление DNS-записями через API UltraDNS.",
+    "meta.dns.ultradns.label": "UltraDNS",
+    "meta.field.password.label": "Пароль для входа",
+    "meta.field.username.label": "Имя пользователя"
+  },
+  "zh-CN": {
+    "meta.dns.ultradns.desc": "通过 UltraDNS 接口管理 DNS 记录。",
+    "meta.dns.ultradns.label": "UltraDNS",
+    "meta.field.password.label": "登录密码",
+    "meta.field.username.label": "用户名"
+  },
+  "zh-TW": {
+    "meta.dns.ultradns.desc": "透過 UltraDNS API 管理 DNS 記錄。",
+    "meta.dns.ultradns.label": "UltraDNS",
+    "meta.field.password.label": "登入密碼",
+    "meta.field.username.label": "使用者名稱"
+  }
+}

@@ -15,8 +15,6 @@ import (
 	"sync"
 
 	"github.com/gin-gonic/gin"
-
-	sdk "lactssl/pluginsdk/i18n"
 )
 
 // Locale 是 BCP 47 语言标签，例如 zh-CN、zh-TW、en-US、ja-JP。
@@ -301,22 +299,7 @@ func translate(locale Locale, key string) string {
 			return text
 		}
 	}
-	// 宿主目录缺 key 时复用插件核心文案。
-	if text, ok := sdk.Lookup(sdkLocale(locale), key); ok {
-		return text
-	}
 	return ""
-}
-
-// sdkLocale 把宿主语言映射到插件核心支持的语言。
-// zh-CN/zh-TW 回退到 SDK 的 zh-CN，其余语言回退到 en-US（其内部再回退 zh-CN）。
-func sdkLocale(locale Locale) sdk.Locale {
-	switch locale {
-	case EnUS, RuRU, JaJP:
-		return sdk.EnUS
-	default:
-		return sdk.Default
-	}
 }
 
 func baseLanguage(tag string) string {

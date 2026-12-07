@@ -427,6 +427,7 @@
   "service.deploy.panel_url_required": "パネルの URL は必須です",
   "service.url_invalid": "URL が無効です。認証情報を含まない http:// または https:// のみ使用できます: {url}",
   "service.url_blocked": "この宛先アドレスは許可されていません（クラウドメタデータ、リンクローカル、予約済みネットワーク）: {url}",
+  "service.url_https_required": "公開アドレスには https を使用してください: {url}",
   "service.proxy_invalid": "プロキシ URL が無効です。http、https、socks5、socks5h のいずれかを使用してください（例: http://127.0.0.1:7890）: {proxy}",
   "service.deploy.webhook_https_required": "Webhook は証明書の秘密鍵を送信するため、公開エンドポイントには https を使用する必要があります",
   "service.deploy.baota_secret_required": "BaoTa パネルの API シークレットは必須です",
@@ -911,6 +912,7 @@
   "task.target_flow.sm2_nginx_required": "SM2 デュアル証明書を有効にするには、Nginx の国密モジュール対応と ssl_sign_certificate / ssl_enc_certificate の設定が必要です",
   "task.target_flow.sm2_fallback_ecc_only": "一部のデプロイ先は SM2 デュアル証明書に対応していないため、ECC/RSA メイン証明書のみをデプロイしました",
   "task.error.flow_mode_unsupported": "サポートされていないフローモードです: {mode}",
+  "task.error.target_flow_selection_invalid": "未対応のターゲット選択モード: {mode}",
   "task.error.target_flow_source_required": "ターゲットフローには少なくとも 1 つのターゲットソースが必要です",
   "task.error.target_flow_source_too_many": "ターゲットソースが多すぎます。上限は {max} です",
   "task.error.target_flow_source_duplicate": "同じターゲット認証情報を重複して追加することはできません",
@@ -1069,5 +1071,11 @@
   "service.sm2.key_parse_failed": "SM2 秘密鍵の解析に失敗しました: {error}",
   "service.sm2.download_failed": "Zotrus SM2 証明書のダウンロードに失敗しました: {error}",
   "service.sm2.deployment_unsupported": "SM2 デュアル証明書の自動配備はまだ未対応です。証明書バンドルをダウンロードして手動で設定してください",
-  "task.error.sm2_ca_required": "SM2 鍵タイプには Zotrus 公開 CA が必要です。CA または鍵タイプを変更してください"
+  "task.error.sm2_ca_required": "SM2 鍵タイプには Zotrus 公開 CA が必要です。CA または鍵タイプを変更してください",
+  "api.error.panel_tls_unavailable": "パネルの HTTPS 設定はまだ初期化されていません",
+  "api.error.panel_tls_config_file": "config.yaml で server.tls が設定されています。設定ページでパネル証明書を管理する前に、この設定を削除してください",
+  "api.error.panel_tls_cert_required": "証明書チェーンと秘密鍵の両方を入力してください",
+  "api.error.panel_tls_cert_invalid": "証明書または秘密鍵が無効です: {error}",
+  "api.error.panel_tls_acme_invalid": "パネル証明書の申請パラメータが正しくありません: {error}",
+  "api.error.panel_tls_busy": "パネル証明書の申請が既に進行中です。しばらくしてから再試行してください"
 }

@@ -18,8 +18,8 @@ import (
 // Candidate 是通过全部文件检查与 manifest 校验的 Lua 插件脚本。
 //
 // Name 是 Lua 文件名（例如 cloudflare.lua），也是运行时身份：文件级启停
-// 设置、安装记录和摘要缓存都以它作为键。Path 是脚本的真实路径，新目录
-// 布局下位于 <pluginDir>/<id>/<id>.lua，兼容布局下直接位于插件目录。
+// 设置、安装记录和摘要缓存都以它作为键。Path 是脚本的真实路径，位于
+// <pluginDir>/<id>/<id>.lua。
 type Candidate[M any] struct {
 	Name     string
 	Path     string
@@ -72,13 +72,11 @@ type scanState[M any] struct {
 
 // Scan 扫描插件目录并返回候选脚本、错误列表和被停用的文件名。
 //
-// 同时接受两种布局：
-//   - 新布局：<dir>/<id>/<id>.lua，每个插件一个目录，目录内必须恰好一个
-//     非隐藏的普通 .lua 文件；
-//   - 兼容布局：<dir>/<id>.lua，历史版本直接平铺在插件目录下的脚本。
+// 只接受目录布局：<dir>/<id>/<id>.lua，每个插件一个目录，目录内必须恰好
+// 一个非隐藏的普通 .lua 文件。
 //
-// 非 Lua 文件一律直接忽略。目录内出现多个 Lua 脚本、脚本是符号链接或
-// 非普通文件时拒绝该目录并给出清晰错误。扫描顺序与失败处理保持稳定：
+// 插件根目录下的普通文件一律忽略。目录内出现多个 Lua 脚本、脚本是符号
+// 链接或非普通文件时拒绝该目录并给出清晰错误。扫描顺序与失败处理保持稳定：
 // 先完整探测，调用方再替换注册表，避免中途失败留下半套插件。组/其他
 // 用户可写的文件一律拒绝加载；仓库安装记录中的摘要先于 manifest 执行校验。
 func Scan[M any](opts ScanOptions[M]) ([]Candidate[M], []string, []string) {
@@ -107,27 +105,14 @@ func Scan[M any](opts ScanOptions[M]) ([]Candidate[M], []string, []string) {
 		// 符号链接一律不跟随：既能阻止目录穿越，也避免链接目标被替换后
 		// 绕过文件权限与摘要校验。
 		if entry.Type()&os.ModeSymlink != 0 {
-			if IsLuaScript(name) {
-				state.errs = append(state.errs, fmt.Sprintf("%s: 插件脚本不能是符号链接", name))
-			} else if target, statErr := os.Stat(path); statErr == nil && target.IsDir() {
+			if target, statErr := os.Stat(path); statErr == nil && target.IsDir() {
 				state.errs = append(state.errs, fmt.Sprintf("%s: 插件目录不能是符号链接", name))
 			}
 			continue
 		}
 		if entry.IsDir() {
 			state.scanPluginDir(name, path)
-			continue
 		}
-		// 兼容布局：直接平铺的 Lua 文件。
-		if !IsLuaScript(name) {
-			continue
-		}
-		info, infoErr := entry.Info()
-		if infoErr != nil {
-			state.errs = append(state.errs, fmt.Sprintf("%s: %v", name, infoErr))
-			continue
-		}
-		state.addCandidate(name, path, info)
 	}
 
 	return state.candidates, state.errs, state.disabledFiles

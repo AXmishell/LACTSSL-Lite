@@ -1,0 +1,62 @@
+{
+  "en-US": {
+    "meta.dns.volcengine.desc": "Use a Volcengine AccessKey / SecretKey with an optional custom API upstream",
+    "meta.dns.volcengine.label": "Volcengine DNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.api_host.help": "Optional custom provider API host; leave empty to use the official endpoint",
+    "meta.field.api_host.label": "API host",
+    "meta.field.api_host.placeholder": "open.volcengineapi.com",
+    "meta.field.api_scheme.label": "API scheme",
+    "meta.field.region.label": "Region",
+    "meta.field.region.placeholder.volcengine": "cn-beijing",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ja-JP": {
+    "meta.dns.volcengine.desc": "Volcengine の AccessKey / SecretKey を使用し、API 上流を任意で指定できます。",
+    "meta.dns.volcengine.label": "Volcengine DNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.api_host.help": "任意。プロバイダー API のカスタムホスト名。空欄の場合は公式アドレスを使用します",
+    "meta.field.api_host.label": "API ホスト",
+    "meta.field.api_host.placeholder": "open.volcengineapi.com",
+    "meta.field.api_scheme.label": "API スキーム",
+    "meta.field.region.label": "リージョン",
+    "meta.field.region.placeholder.volcengine": "cn-beijing",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "ru-RU": {
+    "meta.dns.volcengine.desc": "Использование AccessKey / SecretKey Volcengine с необязательным собственным вышестоящим API.",
+    "meta.dns.volcengine.label": "Volcengine DNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.api_host.help": "Необязательный пользовательский хост API провайдера; оставьте пустым для официального адреса",
+    "meta.field.api_host.label": "Хост API",
+    "meta.field.api_host.placeholder": "open.volcengineapi.com",
+    "meta.field.api_scheme.label": "Схема API",
+    "meta.field.region.label": "Регион",
+    "meta.field.region.placeholder.volcengine": "cn-beijing",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-CN": {
+    "meta.dns.volcengine.desc": "使用火山引擎 AccessKey / SecretKey，可自定义 API 上游地址",
+    "meta.dns.volcengine.label": "火山引擎 DNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.api_host.help": "可选，自定义服务商 API 主机名；留空使用官方地址",
+    "meta.field.api_host.label": "API 主机",
+    "meta.field.api_host.placeholder": "open.volcengineapi.com",
+    "meta.field.api_scheme.label": "API 协议",
+    "meta.field.region.label": "区域",
+    "meta.field.region.placeholder.volcengine": "cn-beijing",
+    "meta.field.secret_key.label": "SecretKey"
+  },
+  "zh-TW": {
+    "meta.dns.volcengine.desc": "使用火山引擎 AccessKey / SecretKey，可自訂 API 上游位址",
+    "meta.dns.volcengine.label": "火山引擎 DNS",
+    "meta.field.access_key.label": "AccessKey",
+    "meta.field.api_host.help": "選填，自訂服務商 API 主機名稱；留空則使用官方位址",
+    "meta.field.api_host.label": "API 主機",
+    "meta.field.api_host.placeholder": "open.volcengineapi.com",
+    "meta.field.api_scheme.label": "API 協定",
+    "meta.field.region.label": "區域",
+    "meta.field.region.placeholder.volcengine": "cn-beijing",
+    "meta.field.secret_key.label": "SecretKey"
+  }
+}

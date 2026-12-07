@@ -1,0 +1,42 @@
+{
+  "en-US": {
+    "meta.dns.cloudns.desc": "ClouDNS API using an Auth ID and password",
+    "meta.dns.cloudns.label": "ClouDNS",
+    "meta.field.auth_id.label": "Auth ID",
+    "meta.field.auth_password.label": "Auth Password",
+    "meta.field.sub_auth_id.help": "Optional; fill when using a sub-account",
+    "meta.field.sub_auth_id.label": "Sub Auth ID"
+  },
+  "ja-JP": {
+    "meta.dns.cloudns.desc": "Auth ID とパスワードを使用する ClouDNS API",
+    "meta.dns.cloudns.label": "ClouDNS",
+    "meta.field.auth_id.label": "Auth ID",
+    "meta.field.auth_password.label": "Auth Password",
+    "meta.field.sub_auth_id.help": "任意。サブアカウントを使用する場合に入力します",
+    "meta.field.sub_auth_id.label": "Sub Auth ID"
+  },
+  "ru-RU": {
+    "meta.dns.cloudns.desc": "API ClouDNS с использованием Auth ID и пароля",
+    "meta.dns.cloudns.label": "ClouDNS",
+    "meta.field.auth_id.label": "Auth ID",
+    "meta.field.auth_password.label": "Auth Password",
+    "meta.field.sub_auth_id.help": "Необязательно; заполните при использовании субаккаунта",
+    "meta.field.sub_auth_id.label": "Sub Auth ID"
+  },
+  "zh-CN": {
+    "meta.dns.cloudns.desc": "ClouDNS API，使用 Auth ID 与密码",
+    "meta.dns.cloudns.label": "ClouDNS",
+    "meta.field.auth_id.label": "Auth ID",
+    "meta.field.auth_password.label": "Auth Password",
+    "meta.field.sub_auth_id.help": "可选，使用子账户时填写",
+    "meta.field.sub_auth_id.label": "Sub Auth ID"
+  },
+  "zh-TW": {
+    "meta.dns.cloudns.desc": "ClouDNS API，使用 Auth ID 與密碼",
+    "meta.dns.cloudns.label": "ClouDNS",
+    "meta.field.auth_id.label": "Auth ID",
+    "meta.field.auth_password.label": "Auth Password",
+    "meta.field.sub_auth_id.help": "選填，使用子帳號時填寫",
+    "meta.field.sub_auth_id.label": "Sub Auth ID"
+  }
+}

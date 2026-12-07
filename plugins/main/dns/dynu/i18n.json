@@ -1,0 +1,27 @@
+{
+  "en-US": {
+    "meta.dns.dynu.desc": "Manage DNS records through the Dynu DNS API.",
+    "meta.dns.dynu.label": "Dynu DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ja-JP": {
+    "meta.dns.dynu.desc": "Dynu DNS API を使用して DNS レコードを管理します。",
+    "meta.dns.dynu.label": "Dynu DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "ru-RU": {
+    "meta.dns.dynu.desc": "Управление DNS-записями через API Dynu DNS.",
+    "meta.dns.dynu.label": "Dynu DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-CN": {
+    "meta.dns.dynu.desc": "通过 Dynu DNS 接口管理 DNS 记录。",
+    "meta.dns.dynu.label": "Dynu DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  },
+  "zh-TW": {
+    "meta.dns.dynu.desc": "透過 Dynu DNS API 管理 DNS 記錄。",
+    "meta.dns.dynu.label": "Dynu DNS",
+    "meta.field.api_key.label.godaddy": "API Key"
+  }
+}

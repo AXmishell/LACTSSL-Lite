@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "plugins": [
+    {
+      "kind": "deploy",
+      "id": "all",
+      "version": "1.0.67",
+      "tag": "bundle_deploy_all",
+      "name": "部署插件包",
+      "description": "包含全部官方证书部署目标实现。",
+      "bundle": true,
+      "providers": [
+        "1panel",
+        "acepanel",
+        "aliyun",
+        "baidu_cdn",
+        "baota",
+        "btwaf",
+        "cdnfly",
+        "doge",
+        "ftp",
+        "huawei_cdn",
+        "lecdn",
+        "lucky",
+        "nginx_proxy_manager",
+        "plesk",
+        "proxmox",
+        "qiniu",
+        "rainyun",
+        "safeline",
+        "smtp",
+        "synology",
+        "tencent",
+        "ucloud_cdn",
+        "upyun_cdn",
+        "volcengine",
+        "webhook"
+      ],
+      "source_hash": "75460196ebb5433e0099b1b63bd05209c95b1763077dbd7bb27d4046981885f7"
+    },
+    {
+      "kind": "notify",
+      "id": "all",
+      "version": "1.0.61",
+      "tag": "bundle_notify_all",
+      "name": "通知插件包",
+      "description": "包含全部官方通知渠道实现。",
+      "bundle": true,
+      "providers": [
+        "bark",
+        "chronocat",
+        "custom",
+        "dingtalk",
+        "feishu",
+        "gocqhttp",
+        "gotify",
+        "igot",
+        "ntfy",
+        "openilink",
+        "pushdeer",
+        "pushme",
+        "pushplus",
+        "serverchan",
+        "synology_chat",
+        "telegram",
+        "wecom_app",
+        "wecom_bot",
+        "wecom_smart",
+        "weplus",
+        "wpush",
+        "wxpusher",
+        "wxpusher_spt"
+      ],
+      "source_hash": "1c046f89cc505dd573e9bd587f4edee688f19ee9da44dd66052481e41d12da1a"
+    }
+  ]
+}
+
