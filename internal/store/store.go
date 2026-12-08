@@ -717,9 +717,9 @@ func (s *Store) CreatePrivateCA(c *model.PrivateCA) error {
 		return err
 	}
 	now := nowUTC()
-	id, err := s.DB.InsertID(`INSERT INTO private_cas(name,common_name,organization,country,key_type,source,serial,parent_id,ca_type,path_len,cert_pem,key_pem,not_before,not_after,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		c.Name, c.CommonName, c.Organization, c.Country, c.KeyType, c.Source, c.Serial, c.ParentID, c.CAType, c.PathLen, c.CertPEM, encryptedKey, c.NotBefore, c.NotAfter, now, now)
+	id, err := s.DB.InsertID(`INSERT INTO private_cas(name,common_name,organization,country,key_type,source,serial,parent_id,ca_type,path_len,not_for_issuing,cert_pem,key_pem,not_before,not_after,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		c.Name, c.CommonName, c.Organization, c.Country, c.KeyType, c.Source, c.Serial, c.ParentID, c.CAType, c.PathLen, c.NotForIssuing, c.CertPEM, encryptedKey, c.NotBefore, c.NotAfter, now, now)
 	if err != nil {
 		return err
 	}
@@ -730,7 +730,7 @@ func (s *Store) CreatePrivateCA(c *model.PrivateCA) error {
 
 // ListPrivateCAs 返回全部私有 CA，不读取证书与私钥内容。
 func (s *Store) ListPrivateCAs() ([]model.PrivateCA, error) {
-	rows, err := s.DB.Query(`SELECT c.id,c.name,c.common_name,c.organization,c.country,c.key_type,c.source,c.serial,c.parent_id,COALESCE(p.name,''),c.ca_type,c.path_len,c.not_before,c.not_after,c.created_at,c.updated_at
+	rows, err := s.DB.Query(`SELECT c.id,c.name,c.common_name,c.organization,c.country,c.key_type,c.source,c.serial,c.parent_id,COALESCE(p.name,''),c.ca_type,c.path_len,c.not_for_issuing,c.not_before,c.not_after,c.created_at,c.updated_at
 		FROM private_cas c LEFT JOIN private_cas p ON p.id=c.parent_id ORDER BY c.id DESC`)
 	if err != nil {
 		return nil, err
@@ -739,7 +739,7 @@ func (s *Store) ListPrivateCAs() ([]model.PrivateCA, error) {
 	list := make([]model.PrivateCA, 0)
 	for rows.Next() {
 		var c model.PrivateCA
-		if err := rows.Scan(&c.ID, &c.Name, &c.CommonName, &c.Organization, &c.Country, &c.KeyType, &c.Source, &c.Serial, &c.ParentID, &c.ParentName, &c.CAType, &c.PathLen, &c.NotBefore, &c.NotAfter, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.CommonName, &c.Organization, &c.Country, &c.KeyType, &c.Source, &c.Serial, &c.ParentID, &c.ParentName, &c.CAType, &c.PathLen, &c.NotForIssuing, &c.NotBefore, &c.NotAfter, &c.CreatedAt, &c.UpdatedAt); err != nil {
 			return nil, err
 		}
 		list = append(list, c)
@@ -772,9 +772,9 @@ func (s *Store) ListPrivateCATrustCertificates() ([]string, error) {
 func (s *Store) GetPrivateCA(id int64) (*model.PrivateCA, error) {
 	var c model.PrivateCA
 	var encryptedKey string
-	err := s.DB.QueryRow(`SELECT c.id,c.name,c.common_name,c.organization,c.country,c.key_type,c.source,c.serial,c.parent_id,COALESCE(p.name,''),c.ca_type,c.path_len,c.cert_pem,c.key_pem,c.not_before,c.not_after,c.created_at,c.updated_at
+	err := s.DB.QueryRow(`SELECT c.id,c.name,c.common_name,c.organization,c.country,c.key_type,c.source,c.serial,c.parent_id,COALESCE(p.name,''),c.ca_type,c.path_len,c.not_for_issuing,c.cert_pem,c.key_pem,c.not_before,c.not_after,c.created_at,c.updated_at
 		FROM private_cas c LEFT JOIN private_cas p ON p.id=c.parent_id WHERE c.id=?`, id).
-		Scan(&c.ID, &c.Name, &c.CommonName, &c.Organization, &c.Country, &c.KeyType, &c.Source, &c.Serial, &c.ParentID, &c.ParentName, &c.CAType, &c.PathLen, &c.CertPEM, &encryptedKey, &c.NotBefore, &c.NotAfter, &c.CreatedAt, &c.UpdatedAt)
+		Scan(&c.ID, &c.Name, &c.CommonName, &c.Organization, &c.Country, &c.KeyType, &c.Source, &c.Serial, &c.ParentID, &c.ParentName, &c.CAType, &c.PathLen, &c.NotForIssuing, &c.CertPEM, &encryptedKey, &c.NotBefore, &c.NotAfter, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}

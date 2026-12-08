@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"lactssl/internal/i18n"
 	"lactssl/internal/service"
 	"lactssl/internal/store"
 	"lactssl/internal/util"
@@ -295,10 +296,10 @@ func (m *Manager) SetEnabled(enabled bool) (Status, bool, error) {
 	return m.Status(), restartRequired(previousEnabled, enabled, m.active.Load()), nil
 }
 
-// IssueACME 调用项目已有的 ACME 能力申请面板证书。DNS-01 验证使用管理员
-// 已配置的 DNS 账户，因此不需要占用 80/443 端口，适合在开启 HTTPS 前引导。
+// IssueACME 调用项目已有的签发能力申请面板证书。普通 CA 走 ACME DNS-01
+// 验证；选择私有 CA 时由本机直接签发，因此同样不需要占用 80/443 端口。
 func (m *Manager) IssueACME(ctx context.Context, cfg ACMEConfig, enabled bool) (Status, bool, error) {
-	if m == nil || m.acme == nil || m.tasks == nil {
+	if m == nil {
 		return Status{}, false, errors.New("ACME issuer is unavailable")
 	}
 	normalized, err := ValidateACMEConfig(cfg)
@@ -310,17 +311,7 @@ func (m *Manager) IssueACME(ctx context.Context, cfg ACMEConfig, enabled bool) (
 	}
 	defer m.issue.Unlock()
 
-	routes, err := m.tasks.ResolveDNSRoutes(normalized.Domains, normalized.DNSAccountID)
-	if err != nil {
-		return m.Status(), false, err
-	}
-	result, err := m.acme.ObtainWithStoredCredentials(ctx, service.ACMERequest{
-		Domains:   normalized.Domains,
-		DNSRoutes: routes,
-		CA:        normalized.CA,
-		KeyType:   normalized.KeyType,
-		Challenge: normalized.Challenge,
-	})
+	result, err := m.obtain(ctx, normalized)
 	if err != nil {
 		return m.Status(), false, err
 	}
@@ -353,12 +344,53 @@ func (m *Manager) IssueACME(ctx context.Context, cfg ACMEConfig, enabled bool) (
 	m.cert.Store(current)
 	m.mu.Unlock()
 
-	m.logger.Info("面板 TLS ACME 证书已更新",
+	m.logger.Info("面板 TLS 证书已更新",
 		"domains", strings.Join(normalized.Domains, ","),
 		"ca", normalized.CA,
 		"not_after", current.leaf.NotAfter.Format(time.RFC3339),
 	)
 	return m.Status(), restartRequired(previousEnabled, enabled, m.active.Load()), nil
+}
+
+// obtain 根据 CA 类型选择签发方式：private-ca:<id> 使用本机私有 CA，
+// 其余 CA 复用任务流程使用的 ACME 客户端。
+func (m *Manager) obtain(ctx context.Context, cfg ACMEConfig) (*service.ACMEResult, error) {
+	if caID, private := service.ParsePrivateCAValue(cfg.CA); private {
+		ca, err := m.store.GetPrivateCA(caID)
+		if err != nil {
+			return nil, i18n.E("task.error.private_ca_not_found")
+		}
+		result, err := service.IssuePrivateCertificate(ca, service.PrivateCertRequest{
+			Domains:   cfg.Domains,
+			KeyType:   cfg.KeyType,
+			ValidDays: 365,
+		})
+		if err != nil {
+			return nil, err
+		}
+		chain, err := service.BuildCAChainPEM(m.store, ca)
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(chain) != "" {
+			result.FullchainPEM = strings.TrimRight(result.CertPEM, "\n") + "\n" + chain
+		}
+		return result, nil
+	}
+	if m.acme == nil || m.tasks == nil {
+		return nil, errors.New("ACME issuer is unavailable")
+	}
+	routes, err := m.tasks.ResolveDNSRoutes(cfg.Domains, cfg.DNSAccountID)
+	if err != nil {
+		return nil, err
+	}
+	return m.acme.ObtainWithStoredCredentials(ctx, service.ACMERequest{
+		Domains:   cfg.Domains,
+		DNSRoutes: routes,
+		CA:        cfg.CA,
+		KeyType:   cfg.KeyType,
+		Challenge: cfg.Challenge,
+	})
 }
 
 func (m *Manager) renewIfNeeded(ctx context.Context) {
@@ -467,16 +499,26 @@ func ValidateACMEConfig(cfg ACMEConfig) (ACMEConfig, error) {
 	if len(domains) == 0 {
 		return ACMEConfig{}, errors.New("at least one domain is required")
 	}
-	for _, domain := range domains {
-		if !util.ValidDomain(domain) {
-			return ACMEConfig{}, fmt.Errorf("invalid domain: %s", domain)
-		}
-	}
+	// 先解析 CA，私有 CA（private-ca:<id>）允许单标签域名（如 localhost）；
+	// 公共 ACME CA 仍要求多标签域名。
 	ca := strings.TrimSpace(cfg.CA)
 	if ca == "" {
 		ca = "letsencrypt"
 	}
-	if ca == "zotrus" {
+	_, privateCA := service.ParsePrivateCAValue(ca)
+	for _, domain := range domains {
+		if privateCA {
+			if !util.ValidDNSName(domain) {
+				return ACMEConfig{}, fmt.Errorf("invalid domain: %s", domain)
+			}
+			continue
+		}
+		if !util.ValidDomain(domain) {
+			return ACMEConfig{}, fmt.Errorf("invalid domain: %s", domain)
+		}
+	}
+	// 零信依赖专有客户端和 SM2 流程，不适用于面板证书。
+	if strings.EqualFold(ca, "zotrus") {
 		return ACMEConfig{}, errors.New("Zotrus CA is not supported for the panel certificate")
 	}
 	keyType := strings.ToLower(strings.TrimSpace(cfg.KeyType))

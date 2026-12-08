@@ -17,6 +17,7 @@ import (
 	luapluginsimpl "lactssl/internal/plugin/internal/luaplugins"
 	managerimpl "lactssl/internal/plugin/internal/manager"
 	protoimpl "lactssl/internal/plugin/internal/proto"
+	repoimpl "lactssl/internal/plugin/internal/repo"
 	execimpl "lactssl/internal/plugin/internal/runtime/exec"
 	iconimpl "lactssl/internal/plugin/internal/runtime/icon"
 	installimpl "lactssl/internal/plugin/internal/runtime/install"
@@ -516,15 +517,6 @@ func SetProcessGroup(cmd *exec.Cmd) { execimpl.SetProcessGroup(cmd) }
 // KillProcessGroup 结束指定进程所在进程组。
 func KillProcessGroup(pid int) { execimpl.KillProcessGroup(pid) }
 
-// InstallDNS 把官方 DNS 插件同步到 dir，返回安装的 Lua 文件名。
-func InstallDNS(dir string) ([]string, error) { return luapluginsimpl.InstallDNS(dir) }
-
-// InstallDeploy 把官方部署插件同步到 dir，返回安装的 Lua 文件名。
-func InstallDeploy(dir string) ([]string, error) { return luapluginsimpl.InstallDeploy(dir) }
-
-// InstallNotify 把官方通知插件同步到 dir，返回安装的 Lua 文件名。
-func InstallNotify(dir string) ([]string, error) { return luapluginsimpl.InstallNotify(dir) }
-
 // MigratedDNSIDs 返回已经由 Lua 脚本替代的内置 DNS provider ID。
 func MigratedDNSIDs() map[string]bool { return luapluginsimpl.MigratedDNSIDs() }
 
@@ -539,3 +531,50 @@ func RunSandboxCommand(args []string) error { return sandboximpl.RunCommand(args
 
 // RunLuaMain 是 `lactssl __lua_run <script> <action>` 的入口。
 func RunLuaMain(args []string) int { return luapluginimpl.Main(args) }
+
+// RepoIndex 是插件仓库索引。
+type RepoIndex = repoimpl.Index
+
+// RepoEntry 是索引中的单个插件条目。
+type RepoEntry = repoimpl.Entry
+
+// RepoDownloadOptions 控制一次仓库插件下载。
+type RepoDownloadOptions = repoimpl.DownloadOptions
+
+// RepoDownloadResult 是一次仓库插件下载的产物。
+type RepoDownloadResult = repoimpl.DownloadResult
+
+// DefaultRepoIndexURL 返回官方插件仓库索引地址。
+func DefaultRepoIndexURL() string { return repoimpl.DefaultIndexURL }
+
+// DefaultRepoDownloadURL 返回官方插件文件的默认下载基地址。
+func DefaultRepoDownloadURL() string { return repoimpl.DefaultDownloadURL }
+
+// EmbeddedRepoIndex 解析编译进主程序的官方索引。
+func EmbeddedRepoIndex() (RepoIndex, error) { return repoimpl.Embedded() }
+
+// ParseRepoIndex 解析并校验插件仓库索引。
+func ParseRepoIndex(data []byte) (RepoIndex, error) { return repoimpl.Parse(data) }
+
+// FetchRepoIndex 拉取并解析插件仓库索引。
+func FetchRepoIndex(ctx context.Context, indexURL string) (RepoIndex, error) {
+	return repoimpl.Fetch(ctx, indexURL)
+}
+
+// FindRepoEntry 按 kind/id 查找索引条目。
+func FindRepoEntry(index RepoIndex, kind, id string) (RepoEntry, bool) {
+	return repoimpl.Find(index, kind, id)
+}
+
+// ExtractRepoCompanionHashes 解析 Lua 首行配套文件哈希注释。
+func ExtractRepoCompanionHashes(lua []byte) (map[string]string, error) {
+	return repoimpl.ExtractFiles(lua)
+}
+
+// DownloadRepoPlugin 下载并校验仓库插件的 Lua 与配套文件。
+func DownloadRepoPlugin(ctx context.Context, entry RepoEntry, opts RepoDownloadOptions) (RepoDownloadResult, error) {
+	return repoimpl.Download(ctx, entry, opts)
+}
+
+// CanonicalizeRepoFile 把插件文件换行统一为 LF，保证落盘摘要与索引一致。
+func CanonicalizeRepoFile(data []byte) []byte { return repoimpl.Canonicalize(data) }

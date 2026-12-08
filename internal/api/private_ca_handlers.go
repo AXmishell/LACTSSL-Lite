@@ -41,7 +41,9 @@ func (s *Server) createPrivateCA(c *gin.Context) {
 		KeyType            string `json:"key_type"`
 		ValidDays          int    `json:"valid_days"`
 		ParentID           int64  `json:"parent_id"`
-		Advanced           struct {
+		// NotForIssuing 为根 CA 的默认选项：仅作为信任锚，不直接签发 SSL 证书。
+		NotForIssuing *bool `json:"not_for_issuing"`
+		Advanced      struct {
 			PathLen      *int     `json:"path_len"`
 			KeyUsage     []string `json:"key_usage"`
 			ExtKeyUsage  []string `json:"ext_key_usage"`
@@ -63,6 +65,12 @@ func (s *Server) createPrivateCA(c *gin.Context) {
 		return
 	}
 
+	// 根 CA 默认“不可用于签发证书”，只作为信任锚；中间 CA 会由服务层忽略该标记。
+	notForIssuing := true
+	if body.NotForIssuing != nil {
+		notForIssuing = *body.NotForIssuing
+	}
+
 	request := service.PrivateCARequest{
 		Name:               body.Name,
 		CommonName:         body.CommonName,
@@ -76,6 +84,7 @@ func (s *Server) createPrivateCA(c *gin.Context) {
 		KeyType:            body.KeyType,
 		ValidDays:          body.ValidDays,
 		ParentID:           body.ParentID,
+		NotForIssuing:      notForIssuing,
 		PathLen:            body.Advanced.PathLen,
 		KeyUsage:           body.Advanced.KeyUsage,
 		ExtKeyUsage:        body.Advanced.ExtKeyUsage,

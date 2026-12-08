@@ -1,3 +1,4 @@
+-- lactssl-plugin-files: {}
 local plugin = {}
 
 plugin.manifest = {

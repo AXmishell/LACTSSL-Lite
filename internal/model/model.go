@@ -85,25 +85,28 @@ type DNSZoneBinding struct {
 // PrivateCA 是本地生成或导入的私有证书颁发机构。
 // KeyPEM 不会通过列表接口返回，仅用于下载。
 type PrivateCA struct {
-	ID           int64     `json:"id"`
-	Name         string    `json:"name"`
-	CommonName   string    `json:"common_name"`
-	Organization string    `json:"organization"`
-	Country      string    `json:"country"`
-	KeyType      string    `json:"key_type"`
-	Source       string    `json:"source"`
-	Serial       string    `json:"serial"`
-	ParentID     int64     `json:"parent_id"`
-	ParentName   string    `json:"parent_name"`
-	CAType       string    `json:"ca_type"`
-	PathLen      int       `json:"path_len"`
-	CertPEM      string    `json:"cert_pem,omitempty"`
-	KeyPEM       string    `json:"-"`
-	NotBefore    time.Time `json:"not_before"`
-	NotAfter     time.Time `json:"not_after"`
-	CRLNumber    int64     `json:"-"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	CommonName   string `json:"common_name"`
+	Organization string `json:"organization"`
+	Country      string `json:"country"`
+	KeyType      string `json:"key_type"`
+	Source       string `json:"source"`
+	Serial       string `json:"serial"`
+	ParentID     int64  `json:"parent_id"`
+	ParentName   string `json:"parent_name"`
+	CAType       string `json:"ca_type"`
+	PathLen      int    `json:"path_len"`
+	// NotForIssuing 表示该 CA 仅作为信任锚，不用于签发 SSL 证书；
+	// 它仍然可以作为上级 CA 签发中间 CA。
+	NotForIssuing bool      `json:"not_for_issuing"`
+	CertPEM       string    `json:"cert_pem,omitempty"`
+	KeyPEM        string    `json:"-"`
+	NotBefore     time.Time `json:"not_before"`
+	NotAfter      time.Time `json:"not_after"`
+	CRLNumber     int64     `json:"-"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // TrustedCA 是导入到系统 TLS 信任链的 CA 公钥证书。

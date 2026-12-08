@@ -311,11 +311,6 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 	if len(domains) == 0 {
 		return nil, false, i18n.E("task.error.domains_empty")
 	}
-	for _, d := range domains {
-		if !util.ValidDomain(d) {
-			return nil, false, i18n.E("task.error.domain_invalid", "domain", d)
-		}
-	}
 
 	caValue := cfg.CA
 	if caValue == "" {
@@ -329,6 +324,13 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 	}
 	poolID := m.CAPoolIDForTask(task, cfg)
 	_, isPrivateCA := ParsePrivateCAValue(caValue)
+
+	// 私有 CA 允许单标签域名（如 localhost）；公共 ACME CA 仍要求多标签域名。
+	for _, d := range domains {
+		if !validTaskDomain(d, isPrivateCA) {
+			return nil, false, i18n.E("task.error.domain_invalid", "domain", d)
+		}
+	}
 
 	// 私有 CA 不参与公共 ACME 调度组；显式配置的私有 CA 优先。
 	var candidates []CACandidate

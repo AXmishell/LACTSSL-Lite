@@ -171,6 +171,7 @@ func sqliteStatements() []string {
 			parent_id INTEGER NOT NULL DEFAULT 0,
 			ca_type TEXT NOT NULL DEFAULT 'root',
 			path_len INTEGER NOT NULL DEFAULT 1,
+			not_for_issuing INTEGER NOT NULL DEFAULT 0,
 			cert_pem TEXT NOT NULL,
 			key_pem TEXT NOT NULL,
 			not_before DATETIME NOT NULL,

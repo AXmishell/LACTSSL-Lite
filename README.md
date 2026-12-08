@@ -119,7 +119,7 @@ internal/store/      数据访问
 internal/truststore/ 系统信任库读写
 internal/util/       通用工具
 internal/webui/      前端产物嵌入
-plugins/             内置 Lua 插件包（脚本位于 plugins/main/<kind>/<id>/）
+plugins/             官方 Lua 插件源码（不参与构建，可按需部署到插件目录）
 scripts/             Windows 构建脚本与版本工具
 docker/              Release 镜像与入口脚本
 web/                 Vue 前端

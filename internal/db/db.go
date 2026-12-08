@@ -4,9 +4,9 @@
 // IF NOT EXISTS，保证全新库可以直接使用；旧库结构与当前程序不一致时不会
 // 自动改写，需要由部署方自行处理。
 //
-// 唯一的例外是 logs 表：合并方案要求每行都有 category。若已有旧库的 logs
-// 表缺少该列，这里会补一个默认值为 operation 的列，避免直接查询时报错。
-// 这不属于历史数据迁移，旧 system_logs 表中的数据不会被搬迁。
+// 少量例外是后续版本新增的列（logs、ca_rate_limits、private_cas、monitors）：
+// 若旧库中的表缺少这些列，这里会以幂等方式补齐默认值，避免直接查询时报错。
+// 这不属于历史数据迁移，旧表中的历史数据不会被搬迁。
 package db
 
 import (
@@ -21,6 +21,9 @@ func ensureSchema(conn *Handle) error {
 		return err
 	}
 	if err := ensureCARateLimitSourceColumn(conn); err != nil {
+		return err
+	}
+	if err := ensurePrivateCAIssuingColumn(conn); err != nil {
 		return err
 	}
 	if err := ensureMonitorDetailColumns(conn); err != nil {
@@ -129,6 +132,55 @@ func ensureCARateLimitSourceColumn(conn *Handle) error {
 	}
 	if _, err := conn.Exec(`ALTER TABLE ca_rate_limits ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'`); err != nil {
 		return fmt.Errorf("为 ca_rate_limits 表补充 source 列失败: %w", err)
+	}
+	return nil
+}
+
+// ensurePrivateCAIssuingColumn 为旧库 private_cas 表补充 not_for_issuing 列。
+// 该列用于标记仅作为信任锚、不签发 SSL 证书的根 CA。
+func ensurePrivateCAIssuingColumn(conn *Handle) error {
+	var table string
+	err := conn.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='private_cas'`).Scan(&table)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("检查 private_cas 表失败: %w", err)
+	}
+	rows, err := conn.Query(`PRAGMA table_info(private_cas)`)
+	if err != nil {
+		return fmt.Errorf("读取 private_cas 表结构失败: %w", err)
+	}
+	hasNotForIssuing := false
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			columnTyp string
+			notNull   int
+			defaultV  sql.NullString
+			pk        int
+		)
+		if err := rows.Scan(&cid, &name, &columnTyp, &notNull, &defaultV, &pk); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("读取 private_cas 表结构失败: %w", err)
+		}
+		if name == "not_for_issuing" {
+			hasNotForIssuing = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("读取 private_cas 表结构失败: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("读取 private_cas 表结构失败: %w", err)
+	}
+	if hasNotForIssuing {
+		return nil
+	}
+	if _, err := conn.Exec(`ALTER TABLE private_cas ADD COLUMN not_for_issuing INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return fmt.Errorf("为 private_cas 表补充 not_for_issuing 列失败: %w", err)
 	}
 	return nil
 }

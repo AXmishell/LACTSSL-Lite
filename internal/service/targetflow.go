@@ -121,7 +121,8 @@ func (m *Manager) DiscoverTargetSitesWithDomains(ctx context.Context, sources []
 			warnings = append(warnings, manualWarnings...)
 			if len(domains) == 0 {
 				// 插件没有返回域名时，仅在站点值本身是合法域名时兜底。
-				if util.ValidDomain(normalizeTargetHost(value)) {
+				// 私有 CA 可接受单标签域名；公共 CA 的过滤在后续选取/分组阶段完成。
+				if util.ValidDNSName(normalizeTargetHost(value)) {
 					domains = []string{normalizeTargetHost(value)}
 					warnings = append(warnings, i18n.T(i18n.Normalize(locale), "task.target_flow.warn_domain_fallback", map[string]any{"site": value}))
 				}
@@ -387,7 +388,7 @@ func BuildCertGroups(sites []model.TargetSite, policy model.CertPolicy, override
 	default:
 		return nil, nil, i18n.E("task.error.target_flow_strategy_invalid", "strategy", strategy)
 	}
-	groups, applyWarnings, err := applyGroupExtrasAndLimits(groups, policy, locale)
+	groups, applyWarnings, err := applyGroupExtrasAndLimits(groups, policy, !publicCA, locale)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -697,7 +698,7 @@ func buildCustomGroups(sites []model.TargetSite, overrides []model.CertGroupOver
 	return groups, warnings
 }
 
-func applyGroupExtrasAndLimits(groups []model.CertGroup, policy model.CertPolicy, locale i18n.Locale) ([]model.CertGroup, []string, error) {
+func applyGroupExtrasAndLimits(groups []model.CertGroup, policy model.CertPolicy, allowSingleLabel bool, locale i18n.Locale) ([]model.CertGroup, []string, error) {
 	limit := policy.MaxDomainsPerCert
 	if limit <= 0 {
 		limit = defaultTargetFlowMaxDomains
@@ -707,7 +708,7 @@ func applyGroupExtrasAndLimits(groups []model.CertGroup, policy model.CertPolicy
 	for _, group := range groups {
 		extra := util.NormalizeDomains(policy.ExtraDomains[group.Key])
 		for _, domain := range extra {
-			if !util.ValidDomain(domain) {
+			if !validTaskDomain(domain, allowSingleLabel) {
 				return nil, nil, i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
 			group.Domains = appendUniqueDomains(group.Domains, domain)
@@ -795,10 +796,17 @@ func splitGroupBySites(group model.CertGroup, limit int, locale i18n.Locale) ([]
 func validateGroupDomains(groups []model.CertGroup, publicCA bool) error {
 	for _, group := range groups {
 		for _, domain := range group.Domains {
-			if !util.ValidDomain(domain) {
-				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
+			if publicCA {
+				if !util.ValidDomain(domain) {
+					return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
+				}
+				if isPublicCAUnsupportedDomain(domain) {
+					return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
+				}
+				continue
 			}
-			if publicCA && isPublicCAUnsupportedDomain(domain) {
+			// 私有 CA 允许单标签域名（如 localhost），公共 CA 仍按上面的规则过滤。
+			if !util.ValidDNSName(domain) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
 		}
@@ -1059,7 +1067,9 @@ func normalizeTargetDomains(raw []string, dedupe bool, locale i18n.Locale) ([]st
 	valid := make([]string, 0, len(domains))
 	warnings := make([]string, 0)
 	for _, domain := range domains {
-		if !util.ValidDomain(domain) {
+		// 允许单标签域名，避免私有 CA 场景下 localhost 在发现/预览阶段被丢弃；
+		// 公共 CA 的限制在 applyTargetSelection 与 validateGroupDomains 中完成。
+		if !util.ValidDNSName(domain) {
 			warnings = append(warnings, i18n.T(locale, "task.target_flow.warn_domain_invalid", map[string]any{"domain": domain}))
 			continue
 		}

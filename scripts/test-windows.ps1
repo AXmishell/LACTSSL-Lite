@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     与 .github/workflows/ci.yml 保持一致，在本机复现同一套检查：
-      1. gofmt 格式检查（cmd、internal）
+      1. gofmt 格式检查（cmd、internal、tools）
       2. go vet ./...
       3. CGO_ENABLED=1 go test ./...（含插件 SDK 测试）
       4. 前端依赖安装（npm ci）与构建（npm run build，含 vue-tsc 类型检查）
@@ -164,7 +164,7 @@ if (-not $SkipTest) {
 function Test-GoFormat {
     Push-Location -LiteralPath $RepoRoot
     try {
-        $reported = @(& $GofmtExe -l cmd internal 2>&1)
+        $reported = @(& $GofmtExe -l cmd internal tools 2>&1)
         $gofmtExit = $LASTEXITCODE
     }
     finally {

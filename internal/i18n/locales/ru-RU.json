@@ -1031,6 +1031,7 @@
   "service.zotrus.order_stale": "Домены или тип ключа задачи изменились. Перезапустите задачу, чтобы создать новый заказ ZoTrus.",
   "service.private_ca.ca_required": "Выберите частный УЦ",
   "service.private_ca.ca_not_signing": "У частного УЦ отсутствует назначение подписи сертификатов, поэтому он не может выпускать сертификаты",
+  "service.private_ca.ca_not_for_issuing": "Этот частный УЦ помечен как не предназначенный для выпуска сертификатов; для SSL-сертификатов используйте промежуточный УЦ",
   "service.private_ca.ca_expired": "Срок действия частного УЦ истёк, он не может выпускать сертификаты",
   "service.private_ca.csr_required": "CSR не может быть пустым",
   "service.private_ca.csr_signature_invalid": "Не удалось проверить подпись CSR: {error}",

@@ -40,6 +40,9 @@
                 <el-tag :type="row.ca_type === 'intermediate' ? 'warning' : 'success'" effect="light" round size="small">
                   {{ caTypeLabel(row) }}
                 </el-tag>
+                <el-tag v-if="row.not_for_issuing" type="info" effect="plain" round size="small">
+                  {{ t('privateCA.notForIssuingTag') }}
+                </el-tag>
               </div>
               <div class="ca-desc">{{ row.common_name }}</div>
               <div v-if="row.organization || row.country" class="ca-desc">
@@ -119,6 +122,10 @@
             <el-radio-button value="intermediate">{{ t('privateCA.intermediateCA') }}</el-radio-button>
           </el-radio-group>
           <div class="form-help" style="margin-left: 12px">{{ t('privateCA.caTypeHelp') }}</div>
+        </el-form-item>
+        <el-form-item v-if="generateForm.ca_type === 'root'">
+          <el-checkbox v-model="generateForm.not_for_issuing">{{ t('privateCA.notForIssuing') }}</el-checkbox>
+          <div class="form-help">{{ t('privateCA.notForIssuingHelp') }}</div>
         </el-form-item>
         <el-form-item v-if="generateForm.ca_type === 'intermediate'" :label="t('privateCA.parentCA')" required>
           <el-select v-model="generateForm.parent_id" style="width: 100%">
@@ -328,6 +335,7 @@ interface GenerateForm {
   key_type: string
   valid_days: number
   parent_id: number
+  not_for_issuing: boolean
   path_len: number
   key_usage: string[]
   ext_key_usage: string[]
@@ -402,6 +410,7 @@ function defaultGenerateForm(): GenerateForm {
     key_type: 'ecdsa',
     valid_days: 3650,
     parent_id: 0,
+    not_for_issuing: true,
     path_len: 1,
     key_usage: ['digital_signature', 'key_cert_sign', 'crl_sign'],
     ext_key_usage: [],
@@ -488,6 +497,7 @@ async function submitGenerate(): Promise<void> {
       key_type: generateForm.key_type,
       valid_days: generateForm.valid_days,
       parent_id: generateForm.ca_type === 'intermediate' ? generateForm.parent_id : 0,
+      not_for_issuing: generateForm.ca_type === 'root' && generateForm.not_for_issuing,
       advanced: {
         path_len: generateForm.path_len,
         key_usage: generateForm.key_usage,

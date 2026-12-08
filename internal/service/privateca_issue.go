@@ -43,8 +43,20 @@ type IssuedCertificate struct {
 	NotAfter     time.Time
 }
 
+// validateCAIssuingPolicy 校验 CA 是否被配置为“不可用于签发证书”。
+// 该限制只作用于 SSL 叶子证书签发，不影响以该 CA 作为上级签发中间 CA。
+func validateCAIssuingPolicy(ca *model.PrivateCA) error {
+	if ca != nil && ca.NotForIssuing {
+		return i18n.E("service.private_ca.ca_not_for_issuing")
+	}
+	return nil
+}
+
 // ValidateIssuingCA 校验私有 CA 是否可用于签发叶子证书。
 func ValidateIssuingCA(ca *model.PrivateCA) error {
+	if err := validateCAIssuingPolicy(ca); err != nil {
+		return err
+	}
 	_, cert, err := loadIssuingCA(ca)
 	if err != nil {
 		return err
@@ -147,6 +159,9 @@ func dnsNameWithinSubtree(name, subtree string) bool {
 func loadIssuingCA(ca *model.PrivateCA) (crypto.PrivateKey, *x509.Certificate, error) {
 	if ca == nil {
 		return nil, nil, i18n.E("service.private_ca.ca_required")
+	}
+	if err := validateCAIssuingPolicy(ca); err != nil {
+		return nil, nil, err
 	}
 	key, err := parsePrivateKey(ca.KeyPEM)
 	if err != nil {

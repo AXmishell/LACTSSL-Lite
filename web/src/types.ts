@@ -233,6 +233,7 @@ export interface PrivateCA {
   parent_name: string
   ca_type: 'root' | 'intermediate' | string
   path_len: number
+  not_for_issuing: boolean
   cert_pem?: string
   not_before: string
   not_after: string
@@ -245,6 +246,7 @@ export interface PrivateCAOption {
   label: string
   ca_type?: string
   path_len?: number
+  not_for_issuing?: boolean
   not_after?: string
 }
 
@@ -569,6 +571,42 @@ export interface PluginUploadResult {
   version?: string
   sha256?: string
   items: string[]
+  errors?: string[]
+  message?: string
+}
+
+// PluginRepoEntry 是插件仓库索引中的单个插件条目。
+// 索引只包含 Lua 哈希；配套文件哈希由 Lua 首行注释提供。
+export interface PluginRepoEntry {
+  kind: 'dns' | 'deploy' | 'notify'
+  id: string
+  version: string
+  name?: string
+  path: string
+  lua: string
+  sha256: string
+  installed: boolean
+  installed_version?: string
+  update_available: boolean
+}
+
+// PluginRepositoryStatus 是插件仓库设置与索引内容的快照。
+export interface PluginRepositoryStatus {
+  index_url: string
+  download_urls: string[]
+  schema: number
+  warning?: string
+  plugins: PluginRepoEntry[]
+}
+
+// PluginRepoInstallResult 是从仓库安装插件后的结果。
+export interface PluginRepoInstallResult {
+  kind: string
+  id: string
+  file: string
+  version?: string
+  sha256?: string
+  items?: string[]
   errors?: string[]
   message?: string
 }

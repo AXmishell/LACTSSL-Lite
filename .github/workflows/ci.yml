@@ -29,6 +29,10 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # 插件哈希检查：先校验 Lua 中的配套文件哈希，再校验索引中的 Lua 哈希。
+      - name: Verify plugin hashes
+        run: go run ./tools/pluginindex check
+
       - name: Go test
         run: CGO_ENABLED=1 go test ./...
 

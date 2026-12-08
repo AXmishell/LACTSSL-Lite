@@ -41,6 +41,46 @@ func TestValidateACMEConfigNormalizes(t *testing.T) {
 	}
 }
 
+func TestValidateACMEConfigAcceptsPrivateCA(t *testing.T) {
+	cfg, err := ValidateACMEConfig(ACMEConfig{
+		Domains:   []string{"ssl.example.com"},
+		CA:        "private-ca:7",
+		KeyType:   "ecdsa",
+		AutoRenew: true,
+	})
+	if err != nil {
+		t.Fatalf("ValidateACMEConfig returned error: %v", err)
+	}
+	if cfg.CA != "private-ca:7" {
+		t.Fatalf("CA = %q, want private-ca:7", cfg.CA)
+	}
+}
+
+func TestValidateACMEConfigPrivateCALocalhost(t *testing.T) {
+	cfg, err := ValidateACMEConfig(ACMEConfig{
+		Domains: []string{"localhost"},
+		CA:      "private-ca:7",
+		KeyType: "ecdsa",
+	})
+	if err != nil {
+		t.Fatalf("ValidateACMEConfig returned error for private CA localhost: %v", err)
+	}
+	if cfg.CA != "private-ca:7" {
+		t.Fatalf("CA = %q, want private-ca:7", cfg.CA)
+	}
+	if len(cfg.Domains) != 1 || cfg.Domains[0] != "localhost" {
+		t.Fatalf("Domains = %#v, want [localhost]", cfg.Domains)
+	}
+
+	if _, err := ValidateACMEConfig(ACMEConfig{
+		Domains: []string{"localhost"},
+		CA:      "letsencrypt",
+		KeyType: "ecdsa",
+	}); err == nil {
+		t.Fatal("expected public CA to reject localhost")
+	}
+}
+
 func TestValidateACMEConfigRejectsUnsupportedValues(t *testing.T) {
 	cases := []ACMEConfig{
 		{},

@@ -1031,6 +1031,7 @@
   "service.zotrus.order_stale": "任務網域或私鑰類型已變更，請重新執行任務以建立新的零信訂單",
   "service.private_ca.ca_required": "請選擇私有 CA",
   "service.private_ca.ca_not_signing": "私有 CA 缺少憑證簽署用途，無法簽發憑證",
+  "service.private_ca.ca_not_for_issuing": "該私有 CA 已設定為不可用於簽發憑證，請改用中繼 CA 簽發 SSL 憑證",
   "service.private_ca.ca_expired": "私有 CA 已過期，無法簽發憑證",
   "service.private_ca.csr_required": "CSR 不能為空",
   "service.private_ca.csr_signature_invalid": "CSR 簽章驗證失敗: {error}",

@@ -133,9 +133,14 @@ export function normalizeDomainToken(value: string): string {
 }
 
 // isValidDomain 按后端 util.ValidDomain 的规则校验单个域名，支持泛域名。
-export function isValidDomain(value: string): boolean {
+// allowSingleLabel 仅供私有 CA 使用：公网 ACME CA 仍要求带点的域名。
+export function isValidDomain(value: string, allowSingleLabel = false): boolean {
   const domain = normalizeDomainToken(value).replace(/^\*\./, '')
-  if (domain.length < 3 || domain.length > 253 || !domain.includes('.')) return false
+  if (!domain) return false
+  // 默认规则：长度 >= 3 且必须包含点，与公网 CA 的域名要求一致。
+  if (!allowSingleLabel && (domain.length < 3 || domain.length > 253 || !domain.includes('.'))) return false
+  // 私有 CA 允许单标签（如 localhost），这时只限制多标签域名的总长度。
+  if (allowSingleLabel && domain.length > 253) return false
   if (domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')) return false
   return domain
     .split('.')
@@ -143,14 +148,17 @@ export function isValidDomain(value: string): boolean {
 }
 
 // invalidDomainLines 逐行校验域名列表，返回行号与原始内容，便于逐行提示而不阻断整份列表。
-export function invalidDomainLines(text?: string | null): Array<{ line: number; domain: string }> {
+export function invalidDomainLines(
+  text?: string | null,
+  allowSingleLabel = false
+): Array<{ line: number; domain: string }> {
   const invalid: Array<{ line: number; domain: string }> = []
   String(text || '')
     .split(/\r?\n/)
     .forEach((raw, index) => {
       raw.split(/[,;\s]+/).forEach((token) => {
         const domain = token.trim()
-        if (domain && !isValidDomain(domain)) invalid.push({ line: index + 1, domain })
+        if (domain && !isValidDomain(domain, allowSingleLabel)) invalid.push({ line: index + 1, domain })
       })
     })
   return invalid

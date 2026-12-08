@@ -38,11 +38,12 @@ func (s *Server) handleMeta(c *gin.Context) {
 				label = ca.Name + " · " + ca.CommonName
 			}
 			privateCAs = append(privateCAs, gin.H{
-				"value":     service.PrivateCAValue(ca.ID),
-				"label":     label,
-				"ca_type":   ca.CAType,
-				"path_len":  ca.PathLen,
-				"not_after": ca.NotAfter,
+				"value":           service.PrivateCAValue(ca.ID),
+				"label":           label,
+				"ca_type":         ca.CAType,
+				"path_len":        ca.PathLen,
+				"not_for_issuing": ca.NotForIssuing,
+				"not_after":       ca.NotAfter,
 			})
 		}
 	}

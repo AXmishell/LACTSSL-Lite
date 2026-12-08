@@ -20,7 +20,6 @@ import (
 	"lactssl/internal/logging"
 	"lactssl/internal/netutil"
 	"lactssl/internal/paneltls"
-	plugin "lactssl/internal/plugin"
 	"lactssl/internal/service"
 	"lactssl/internal/store"
 	"lactssl/internal/truststore"
@@ -28,7 +27,7 @@ import (
 	"lactssl/internal/webui"
 )
 
-// prepareRuntime 初始化业务层：服务管理器、登录会话、门禁入口与官方插件。
+// prepareRuntime 初始化业务层：服务管理器、登录会话与门禁入口。
 // exeOK 为 false 时不把无法定位的程序目录加入受保护路径。
 func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, exePath string, exeOK bool, logger *slog.Logger) (*service.Manager, string, error) {
 	manager := service.New(st)
@@ -73,17 +72,6 @@ func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, e
 		return nil, "", fmt.Errorf("%s: %w", cliText("cli.error.init_entry"), err)
 	}
 	ensureDefaults(st)
-	// 官方插件已改为 Lua 脚本：启动时把内嵌脚本同步到插件目录，再走统一
-	// 的外部插件扫描流程。脚本内容变化时清理旧摘要缓存，避免被安装记录锚定。
-	if cfg.NotifyPlugins.Enabled {
-		syncOfficialPlugins(st, "notify", cfg.NotifyPlugins.Dir, plugin.InstallNotify)
-	}
-	if cfg.Plugins.Enabled {
-		syncOfficialPlugins(st, "dns", cfg.Plugins.Dir, plugin.InstallDNS)
-	}
-	if cfg.DeployPlugins.Enabled {
-		syncOfficialPlugins(st, "deploy", cfg.DeployPlugins.Dir, plugin.InstallDeploy)
-	}
 	// 恢复上次进程退出时尚未完成的安全提醒投递，避免队列一直等到下一条
 	// 新事件写入后才被 worker 处理。
 	manager.StartSecurityWorker()
@@ -231,6 +219,8 @@ func newAPIServer(cfg *config.Config, st *store.Store, authManager *auth.Manager
 	server.NotifyPluginMemoryLimitMB = cfg.NotifyPlugins.MemoryLimitMB
 	server.NotifyPluginTimeout = cfg.NotifyPlugins.Timeout
 	server.NotifyPluginMaxOutputKB = cfg.NotifyPlugins.MaxOutputKB
+	// 启动后后台同步一次插件索引；失败时回退内置索引，不阻塞监听。
+	server.StartPluginRepositorySync()
 	return server
 }
 

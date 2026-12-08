@@ -48,51 +48,6 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 	if body.FlowMode != model.FlowStandard && !model.IsTargetFlow(body.FlowMode) {
 		return i18n.E("task.error.flow_mode_unsupported", "mode", body.FlowMode)
 	}
-	if model.IsTargetFlow(body.FlowMode) {
-		if err := s.normalizeTargetFlow(body); err != nil {
-			return err
-		}
-	} else {
-		if len(body.Domains) == 0 {
-			return i18n.E("task.error.domains_required")
-		}
-		for _, d := range body.Domains {
-			if !util.ValidDomain(d) {
-				return i18n.E("task.error.domain_invalid", "domain", d)
-			}
-		}
-		body.TargetFlow = model.TargetFlowConfig{}
-	}
-	body.Challenge = strings.ToLower(strings.TrimSpace(body.Challenge))
-	switch body.FlowMode {
-	case model.FlowTargetHTTP01:
-		if body.Challenge != "" && body.Challenge != "http01" {
-			return i18n.E("task.error.dns01_only")
-		}
-		body.Challenge = "http01"
-		body.TargetFlow.Challenge = "http01"
-	case model.FlowTargetBeta:
-		if body.Challenge != "" && body.Challenge != "dns01" {
-			return i18n.E("task.error.dns01_only")
-		}
-		body.Challenge = "dns01"
-		body.TargetFlow.Challenge = "dns01"
-	default:
-		if body.Challenge != "" && body.Challenge != "dns01" {
-			return i18n.E("task.error.dns01_only")
-		}
-		body.Challenge = "dns01"
-	}
-	if body.FlowMode == model.FlowTargetHTTP01 {
-		for _, domain := range body.Domains {
-			if strings.HasPrefix(strings.TrimSpace(domain), "*.") {
-				return i18n.E("task.error.http01_wildcard_unsupported")
-			}
-			if isIPLiteral(domain) {
-				return i18n.E("task.error.domain_invalid", "domain", domain)
-			}
-		}
-	}
 	if body.CA != "" && body.CAPoolID > 0 {
 		return i18n.E("task.error.ca_and_pool_conflict")
 	}
@@ -131,6 +86,53 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 				return i18n.E("task.error.private_ca_expired")
 			}
 			isPrivateCA = true
+		}
+	}
+	// 私有 CA 允许单标签域名（如 localhost）；公共 ACME CA 仍要求多标签域名。
+	allowSingleLabel := isPrivateCA || pipelineUsesPrivateCA(body.Pipeline)
+	if model.IsTargetFlow(body.FlowMode) {
+		if err := s.normalizeTargetFlow(body); err != nil {
+			return err
+		}
+	} else {
+		if len(body.Domains) == 0 {
+			return i18n.E("task.error.domains_required")
+		}
+		for _, d := range body.Domains {
+			if !validTaskDomain(d, allowSingleLabel) {
+				return i18n.E("task.error.domain_invalid", "domain", d)
+			}
+		}
+		body.TargetFlow = model.TargetFlowConfig{}
+	}
+	body.Challenge = strings.ToLower(strings.TrimSpace(body.Challenge))
+	switch body.FlowMode {
+	case model.FlowTargetHTTP01:
+		if body.Challenge != "" && body.Challenge != "http01" {
+			return i18n.E("task.error.dns01_only")
+		}
+		body.Challenge = "http01"
+		body.TargetFlow.Challenge = "http01"
+	case model.FlowTargetBeta:
+		if body.Challenge != "" && body.Challenge != "dns01" {
+			return i18n.E("task.error.dns01_only")
+		}
+		body.Challenge = "dns01"
+		body.TargetFlow.Challenge = "dns01"
+	default:
+		if body.Challenge != "" && body.Challenge != "dns01" {
+			return i18n.E("task.error.dns01_only")
+		}
+		body.Challenge = "dns01"
+	}
+	if body.FlowMode == model.FlowTargetHTTP01 {
+		for _, domain := range body.Domains {
+			if strings.HasPrefix(strings.TrimSpace(domain), "*.") {
+				return i18n.E("task.error.http01_wildcard_unsupported")
+			}
+			if isIPLiteral(domain) {
+				return i18n.E("task.error.domain_invalid", "domain", domain)
+			}
 		}
 	}
 	isZotrusCA := !isPrivateCA && body.CAPoolID == 0 && strings.TrimSpace(body.CA) == "zotrus"
@@ -289,6 +291,15 @@ func (s *TaskService) resolveInputDNSRoutes(domains []string, explicitID int64) 
 	return ResolveDNSRoutesForDomains(domains, bindings)
 }
 
+// validTaskDomain 按签发 CA 类型选择域名校验规则：私有 CA 允许单标签域名，
+// 公共 ACME CA 仍要求多标签域名。
+func validTaskDomain(domain string, allowSingleLabel bool) bool {
+	if allowSingleLabel {
+		return util.ValidDNSName(domain)
+	}
+	return util.ValidDomain(domain)
+}
+
 func normalizeFlowMode(value string) string {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "", model.FlowStandard:
@@ -323,6 +334,15 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 	caValue := strings.TrimSpace(body.CA)
 	if caValue == "" && body.CAPoolID == 0 {
 		caValue = s.setting("acme.ca", "letsencrypt")
+	}
+	// 私有 CA 允许单标签域名（如 localhost）；公共 ACME CA 仍要求多标签域名。
+	allowSingleLabel := pipelineUsesPrivateCA(body.Pipeline)
+	if body.PublicCA != nil {
+		if !*body.PublicCA {
+			allowSingleLabel = true
+		}
+	} else if _, ok := ParsePrivateCAValue(caValue); ok {
+		allowSingleLabel = true
 	}
 	if strings.EqualFold(caValue, "zotrus") {
 		if strings.EqualFold(strings.TrimSpace(cfg.Policy.Strategy), model.StrategyWildcard) {
@@ -464,7 +484,7 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 			if http01 && isIPLiteral(domain) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
-			if !util.ValidDomain(domain) {
+			if !validTaskDomain(domain, allowSingleLabel) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
 		}
@@ -487,7 +507,7 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 			if http01 && isIPLiteral(domain) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
-			if !util.ValidDomain(domain) {
+			if !validTaskDomain(domain, allowSingleLabel) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
 		}
@@ -516,7 +536,7 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 			if http01 && isIPLiteral(domain) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
-			if !util.ValidDomain(domain) {
+			if !validTaskDomain(domain, allowSingleLabel) {
 				return i18n.E("task.error.target_flow_domain_invalid", "domain", domain)
 			}
 		}

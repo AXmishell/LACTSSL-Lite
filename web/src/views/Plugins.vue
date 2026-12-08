@@ -6,6 +6,7 @@
       </div>
       <div class="page-actions">
         <el-button :icon="Refresh" circle :loading="loading" @click="load" />
+        <el-button :icon="Shop" @click="openRepository">{{ t('plugins.repository') }}</el-button>
         <el-dropdown trigger="click" @command="openUploadFromMenu">
           <el-button :icon="UploadFilled">{{ t('plugins.upload') }}</el-button>
           <template #dropdown>
@@ -81,7 +82,6 @@
             @batch-toggle="batchToggleDnsGroups"
             @batch-delete="batchDeletePluginFiles"
           />
-          <div v-else class="plugin-scroll-empty sub">{{ t('plugins.noProviders') }}</div>
         </div>
       </div>
 
@@ -113,7 +113,6 @@
             @batch-toggle="batchToggleDeployGroups"
             @batch-delete="batchDeletePluginFiles"
           />
-          <div v-else class="plugin-scroll-empty sub">{{ t('plugins.noDeployers') }}</div>
         </div>
       </div>
 
@@ -145,7 +144,6 @@
             @batch-toggle="batchToggleNotifyGroups"
             @batch-delete="batchDeletePluginFiles"
           />
-          <div v-else class="plugin-scroll-empty sub">{{ t('plugins.noNotifyChannels') }}</div>
         </div>
       </div>
     </div>
@@ -208,6 +206,99 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="repoVisible" :title="t('plugins.repositoryTitle')" width="860px" append-to-body>
+      <div class="repo-subtitle sub">{{ t('plugins.repositorySubtitle') }}</div>
+      <el-alert
+        v-if="repoWarning"
+        :title="t('plugins.repoWarning')"
+        :description="repoWarning"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="repo-alert"
+      />
+      <el-form label-position="top" class="repo-settings">
+        <div class="repo-form-row">
+          <el-form-item :label="t('plugins.repositoryIndexUrl')">
+            <el-input v-model="repoIndexUrl" placeholder="https://example.com/plugins/index.json" clearable />
+          </el-form-item>
+          <el-form-item :label="t('plugins.repositoryDownloadUrls')">
+            <el-input
+              v-model="repoDownloadText"
+              type="textarea"
+              :rows="3"
+              placeholder="https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins/"
+            />
+            <div class="form-help">{{ t('plugins.repositoryDownloadHelp') }}</div>
+          </el-form-item>
+        </div>
+        <div class="repo-settings-actions">
+          <el-button type="primary" :loading="repoSaving" @click="saveRepository">{{ t('common.save') }}</el-button>
+          <el-button :icon="Refresh" :loading="repoLoading" @click="loadRepository(true)">{{ t('plugins.repositoryRefresh') }}</el-button>
+        </div>
+      </el-form>
+      <div class="repo-toolbar">
+        <el-radio-group v-model="repoKindFilter" size="default">
+          <el-radio-button value="all">{{ t('common.all') }} {{ repoCounts.all }}</el-radio-button>
+          <el-radio-button value="dns">{{ t('plugins.dnsTitle') }} {{ repoCounts.dns }}</el-radio-button>
+          <el-radio-button value="deploy">{{ t('plugins.deployTitle') }} {{ repoCounts.deploy }}</el-radio-button>
+          <el-radio-button value="notify">{{ t('plugins.notifyTitle') }} {{ repoCounts.notify }}</el-radio-button>
+        </el-radio-group>
+        <el-input
+          v-model="repoKeyword"
+          :placeholder="t('common.search')"
+          :prefix-icon="Search"
+          clearable
+          class="repo-search"
+        />
+      </div>
+      <el-table
+        v-loading="repoLoading"
+        :data="filteredRepoEntries"
+        height="420"
+        :empty-text="t('plugins.repoEmpty')"
+      >
+        <el-table-column :label="t('plugins.pluginColumn')" min-width="200">
+          <template #default="{ row }">
+            <div class="repo-name">{{ row.name || row.id }}</div>
+            <div v-if="row.name && row.name !== row.id" class="repo-cell-sub mono">{{ row.id }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('common.type')" width="120">
+          <template #default="{ row }">{{ repoKindLabel(row.kind) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('plugins.repoVersion')" width="140" prop="version" />
+        <el-table-column :label="t('common.status')" min-width="170">
+          <template #default="{ row }">
+            <div class="repo-status">
+              <el-tag v-if="row.update_available" type="warning" size="small">{{ t('plugins.repoUpdate') }}</el-tag>
+              <template v-else-if="row.installed">
+                <el-tag type="success" size="small">{{ t('plugins.repoInstalled') }}</el-tag>
+                <span v-if="row.installed_version" class="repo-cell-sub">{{ row.installed_version }}</span>
+              </template>
+              <span v-else class="repo-cell-sub">{{ t('common.none') }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('common.actions')" width="120" align="right">
+          <template #default="{ row }">
+            <el-button
+              type="primary"
+              plain
+              size="small"
+              :loading="!!repoInstalling[repoKey(row)]"
+              @click="installRepoEntry(row)"
+            >
+              {{ row.installed ? (row.update_available ? t('plugins.repoUpgrade') : t('plugins.repoReinstall')) : t('plugins.repoInstall') }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="repoVisible = false">{{ t('common.close') }}</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -216,11 +307,19 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UploadFile, UploadInstance } from 'element-plus'
-import { Document, Refresh, Search, UploadFilled } from '@element-plus/icons-vue'
+import { Document, Refresh, Search, Shop, UploadFilled } from '@element-plus/icons-vue'
 import { api, errorText } from '../api'
 import { apiErrorMessage, formatSize } from '../utils'
 import PluginGroupTable from '../components/PluginGroupTable.vue'
-import type { PluginFile, PluginGroup, PluginStatus, PluginUploadResult } from '../types'
+import type {
+  PluginFile,
+  PluginGroup,
+  PluginRepoEntry,
+  PluginRepoInstallResult,
+  PluginRepositoryStatus,
+  PluginStatus,
+  PluginUploadResult
+} from '../types'
 
 const { t } = useI18n()
 // 视口足够高时才启用一屏布局；1366×768 等短屏回退为整页滚动 + 表格内滚动。
@@ -252,6 +351,18 @@ const togglingNotify = ref<Record<string, boolean>>({})
 const fileToggling = ref<Record<string, boolean>>({})
 const batchAction = ref<'' | 'enable' | 'disable' | 'delete'>('')
 const deletingFiles = ref<Record<string, boolean>>({})
+// 插件仓库弹窗状态：设置、索引条目、筛选与逐行安装进度。
+const repoVisible = ref(false)
+const repoLoading = ref(false)
+const repoSaving = ref(false)
+const repoIndexUrl = ref('')
+// 下载地址每行一个，提交时拆分为列表。
+const repoDownloadText = ref('')
+const repoWarning = ref('')
+const repoEntries = ref<PluginRepoEntry[]>([])
+const repoKeyword = ref('')
+const repoKindFilter = ref<'all' | 'dns' | 'deploy' | 'notify'>('all')
+const repoInstalling = ref<Record<string, boolean>>({})
 // 乐观更新：点击开关时先改本地状态，让界面立即响应；请求失败再回滚。
 // 服务端返回后仍以返回值覆盖，避免本地与真实状态不一致。
 interface EnabledSnapshot {
@@ -271,6 +382,25 @@ const uploadTitle = computed(() => {
   if (uploadKind.value === 'dns') return t('plugins.uploadDnsTitle')
   if (uploadKind.value === 'deploy') return t('plugins.uploadDeployTitle')
   return t('plugins.uploadNotifyTitle')
+})
+
+// 仓库条目按类型计数，供筛选标签展示。
+const repoCounts = computed(() => {
+  const counts = { all: repoEntries.value.length, dns: 0, deploy: 0, notify: 0 }
+  for (const entry of repoEntries.value) counts[entry.kind]++
+  return counts
+})
+
+// 类型与关键字同时过滤；关键字匹配 id、名称和版本。
+const filteredRepoEntries = computed(() => {
+  const keyword = repoKeyword.value.trim().toLowerCase()
+  return repoEntries.value.filter((entry) => {
+    if (repoKindFilter.value !== 'all' && entry.kind !== repoKindFilter.value) return false
+    if (!keyword) return true
+    return entry.id.toLowerCase().includes(keyword)
+      || (entry.name || '').toLowerCase().includes(keyword)
+      || entry.version.toLowerCase().includes(keyword)
+  })
 })
 
 const providers = computed(() => plugins.value?.providers || [])
@@ -741,6 +871,100 @@ async function submitUpload(): Promise<void> {
   }
 }
 
+function repoKey(entry: PluginRepoEntry): string {
+  return `${entry.kind}/${entry.id}`
+}
+
+function repoKindLabel(kind: PluginRepoEntry['kind']): string {
+  if (kind === 'dns') return t('plugins.dnsTitle')
+  if (kind === 'deploy') return t('plugins.deployTitle')
+  return t('plugins.notifyTitle')
+}
+
+function openRepository(): void {
+  repoVisible.value = true
+  loadRepository()
+}
+
+// 读取仓库设置与索引条目；refresh=true 时强制重新同步远程索引。
+async function loadRepository(refresh = false): Promise<void> {
+  repoLoading.value = true
+  try {
+    const path = refresh ? '/plugins/repository?refresh=1' : '/plugins/repository'
+    const status = await api.get<PluginRepositoryStatus>(path)
+    if (!status) return
+    repoIndexUrl.value = status.index_url || ''
+    repoDownloadText.value = (status.download_urls || []).join('\n')
+    repoWarning.value = status.warning || ''
+    repoEntries.value = status.plugins || []
+  } catch (error) {
+    ElMessage.error(errorText(error))
+  } finally {
+    repoLoading.value = false
+  }
+}
+
+// 下载地址每行一个；空行自动忽略。
+function repoDownloadURLs(): string[] {
+  return repoDownloadText.value
+    .split(/\r?\n/)
+    .map((url) => url.trim())
+    .filter(Boolean)
+}
+
+// 保存索引地址与下载地址；后端会立即同步索引并在失败时回退内置索引。
+async function saveRepository(): Promise<void> {
+  repoSaving.value = true
+  try {
+    await api.put('/plugins/repository', {
+      index_url: repoIndexUrl.value.trim(),
+      download_urls: repoDownloadURLs()
+    })
+    ElMessage.success(t('plugins.repoSaved'))
+    await loadRepository()
+  } catch (error) {
+    ElMessage.error(errorText(error))
+  } finally {
+    repoSaving.value = false
+  }
+}
+
+// 从仓库安装或升级单个插件；成功后同时刷新本地插件列表与仓库索引。
+async function installRepoEntry(entry: PluginRepoEntry): Promise<void> {
+  const key = repoKey(entry)
+  try {
+    await ElMessageBox.confirm(
+      t('plugins.repoInstallConfirm', { name: entry.name || entry.id }),
+      t('plugins.repositoryTitle'),
+      {
+        type: 'warning',
+        confirmButtonText: t(entry.installed ? (entry.update_available ? 'plugins.repoUpgrade' : 'plugins.repoReinstall') : 'plugins.repoInstall'),
+        cancelButtonText: t('common.cancel')
+      }
+    )
+  } catch {
+    return
+  }
+  repoInstalling.value[key] = true
+  try {
+    const result = await api.post<PluginRepoInstallResult>('/plugins/repository/install', {
+      kind: entry.kind,
+      id: entry.id,
+      sha256: entry.sha256,
+      download_urls: repoDownloadURLs()
+    })
+    await load()
+    await loadRepository()
+    if (!result) return
+    ElMessage.success(result.message || t('plugins.repoInstalledMessage', { file: result.file }))
+    if (result.errors?.length) ElMessage.warning(result.errors.join('；'))
+  } catch (error) {
+    ElMessage.error(errorText(error))
+  } finally {
+    delete repoInstalling.value[key]
+  }
+}
+
 function syncFillLayout(event?: MediaQueryListEvent): void {
   fillLayout.value = event ? event.matches : !!fillMedia?.matches
 }
@@ -845,9 +1069,6 @@ onUnmounted(() => {
   flex: 1 1 auto;
   min-height: 0;
 }
-.plugin-scroll-empty {
-  padding: 18px 16px;
-}
 .plugin-search {
   flex: 0 1 260px;
   width: 260px;
@@ -857,6 +1078,65 @@ onUnmounted(() => {
   display: flex;
   flex: none;
   gap: 8px;
+}
+/* 仓库弹窗：设置区、筛选行与表格沿用插件的紧凑布局。 */
+.repo-subtitle {
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+.repo-alert {
+  margin-bottom: 12px;
+}
+.repo-settings {
+  margin-bottom: 4px;
+}
+.repo-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.repo-form-row :deep(.el-form-item) {
+  flex: 1 1 280px;
+  min-width: 220px;
+  margin-bottom: 12px;
+}
+.repo-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.repo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 4px 0 12px;
+}
+.repo-toolbar :deep(.el-radio-group) {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.repo-search {
+  flex: 0 1 240px;
+  width: 240px;
+  max-width: 100%;
+}
+.repo-name {
+  font-weight: 500;
+}
+.repo-cell-sub {
+  font-size: 12px;
+  opacity: 0.65;
+  word-break: break-all;
+}
+.repo-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 @media (min-width: 861px) {
   /* 短屏回退：取消整页固定高度，表格恢复 420px 内滚动并允许页面滚动。 */
@@ -905,6 +1185,10 @@ onUnmounted(() => {
   .plugin-bulk {
     width: 100%;
     justify-content: flex-end;
+  }
+  .repo-search {
+    flex: 1 1 100%;
+    width: 100%;
   }
 }
 </style>

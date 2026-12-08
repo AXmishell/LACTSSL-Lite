@@ -294,12 +294,12 @@
                 type="warning"
                 :closable="false"
                 show-icon
-                style="margin-bottom: 14px"
+                class="panel-tls-alert"
               />
               <div class="setting-row">
                 <div>
                   <div class="setting-name">{{ t('settings.panelTLSEnabled') }}</div>
-                  <div class="muted" style="margin-top: 4px">{{ t('settings.panelTLSEnabledHint') }}</div>
+                  <div class="muted setting-hint">{{ t('settings.panelTLSEnabledHint') }}</div>
                 </div>
                 <el-switch
                   v-model="panelTLSForm.enabled"
@@ -308,70 +308,98 @@
                 />
               </div>
 
-              <div class="settings-section">
-                <div class="section-head">
-                  <h3>{{ t('settings.panelTLSCertTitle') }}</h3>
-                  <div class="sub">{{ t('settings.panelTLSCertSub') }}</div>
+              <div class="cert-summary">
+                <div class="cert-summary-head">
+                  <span class="cert-summary-title">{{ t('settings.panelTLSCurrent') }}</span>
+                  <div v-if="panelTLS?.certificate" class="cert-summary-tags">
+                    <span v-if="panelTLS?.source === 'manual'" class="tag-soft tag-blue">
+                      {{ t('settings.panelTLSSourceManual') }}
+                    </span>
+                    <span v-else-if="panelTLS?.source === 'acme'" class="tag-soft tag-blue">
+                      {{ t('settings.panelTLSSourceACME') }}
+                    </span>
+                    <span class="tag-soft" :class="panelTLSHealth.tag">{{ panelTLSHealth.text }}</span>
+                  </div>
                 </div>
-                <div v-if="panelTLS?.certificate" class="crypto-meta">
-                  <span class="muted break-all">{{ t('settings.panelTLSSubject') }}: {{ panelTLS.certificate.subject }}</span>
-                  <span class="muted break-all">{{ t('settings.panelTLSIssuer') }}: {{ panelTLS.certificate.issuer }}</span>
-                  <span class="muted">{{ t('settings.panelTLSNotAfter') }}: {{ formatDate(panelTLS.certificate.not_after) }}</span>
-                  <span class="muted mono">{{ t('settings.panelTLSSerial') }}: {{ panelTLS.certificate.serial }}</span>
+                <div v-if="panelTLS?.certificate" class="cert-grid">
+                  <div class="cert-field">
+                    <span class="cert-label">{{ t('settings.panelTLSSubject') }}</span>
+                    <span class="cert-value">{{ panelTLS.certificate.subject }}</span>
+                  </div>
+                  <div class="cert-field">
+                    <span class="cert-label">{{ t('settings.panelTLSIssuer') }}</span>
+                    <span class="cert-value">{{ panelTLS.certificate.issuer }}</span>
+                  </div>
+                  <div class="cert-field">
+                    <span class="cert-label">{{ t('settings.panelTLSNotAfter') }}</span>
+                    <span class="cert-value">{{ formatDate(panelTLS.certificate.not_after) }}</span>
+                  </div>
+                  <div class="cert-field">
+                    <span class="cert-label">{{ t('settings.panelTLSSerial') }}</span>
+                    <div class="cert-value cert-serial">
+                      <span class="mono" :title="panelTLS.certificate.serial">{{ panelTLS.certificate.serial }}</span>
+                      <el-button text size="small" @click="copyPanelTLSSerial">{{ t('common.copy') }}</el-button>
+                    </div>
+                  </div>
                 </div>
                 <div v-else class="muted">{{ t('settings.panelTLSNoCert') }}</div>
-
-                <el-form label-position="top" style="margin-top: 14px">
-                  <el-form-item :label="t('settings.panelTLSCertPEM')">
-                    <el-input
-                      v-model="panelTLSForm.cert_pem"
-                      type="textarea"
-                      :rows="6"
-                      :placeholder="t('settings.panelTLSCertPEMPlaceholder')"
-                    />
-                  </el-form-item>
-                  <el-form-item :label="t('settings.panelTLSKeyPEM')">
-                    <el-input
-                      v-model="panelTLSForm.key_pem"
-                      type="textarea"
-                      :rows="6"
-                      :placeholder="t('settings.panelTLSKeyPEMPlaceholder')"
-                    />
-                  </el-form-item>
-                  <el-button type="primary" :loading="panelTLSSaving" @click="savePanelTLSManual">
-                    {{ t('settings.panelTLSSaveManual') }}
-                  </el-button>
-                </el-form>
               </div>
 
               <div class="settings-section">
                 <div class="section-head">
-                  <h3>{{ t('settings.panelTLSACMETitle') }}</h3>
-                  <div class="sub">{{ t('settings.panelTLSACMESub') }}</div>
+                  <h3>{{ t('settings.panelTLSUpdateTitle') }}</h3>
+                  <div class="sub">{{ t('settings.panelTLSUpdateSub') }}</div>
                 </div>
-                <el-form label-position="top">
-                  <el-form-item :label="t('settings.panelTLSDomains')">
-                    <el-input v-model="panelTLSForm.domains" :placeholder="t('settings.panelTLSDomainsPlaceholder')" />
-                    <div class="form-help">{{ t('settings.panelTLSDomainsHelp') }}</div>
-                  </el-form-item>
-                  <div class="grid grid-2">
-                    <el-form-item :label="t('settings.panelTLSCA')">
-                      <el-select v-model="panelTLSForm.ca" style="width: 100%">
-                        <el-option v-for="ca in panelTLSCAs" :key="ca.value" :label="ca.label" :value="ca.value" />
-                      </el-select>
+                <el-segmented
+                  v-model="panelTLSMethod"
+                  :options="panelTLSMethodOptions"
+                  block
+                  class="panel-tls-method"
+                />
+
+                <div v-show="panelTLSMethod === 'auto'">
+                  <el-form label-position="top">
+                    <el-form-item :label="t('settings.panelTLSDomains')">
+                      <el-input v-model="panelTLSForm.domains" :placeholder="t('settings.panelTLSDomainsPlaceholder')" />
+                      <div class="form-help">{{ t('settings.panelTLSDomainsHelp') }}</div>
                     </el-form-item>
-                    <el-form-item :label="t('settings.panelTLSKeyType')">
-                      <el-select v-model="panelTLSForm.key_type" style="width: 100%">
-                        <el-option v-for="item in panelTLSKeyTypes" :key="item.value" :label="item.label" :value="item.value" />
-                      </el-select>
-                    </el-form-item>
-                  </div>
-                  <div class="grid grid-2">
-                    <el-form-item :label="t('settings.panelTLSDNSAccount')">
+                    <div class="grid grid-2">
+                      <el-form-item :label="t('settings.panelTLSCA')">
+                        <el-select v-model="panelTLSForm.ca" class="panel-tls-select">
+                          <el-option-group :label="t('tasks.publicCA')">
+                            <el-option v-for="ca in panelTLSCAs" :key="ca.value" :label="ca.label" :value="ca.value" />
+                          </el-option-group>
+                          <el-option-group v-if="panelTLSPrivateCAs.length" :label="t('tasks.privateCA')">
+                            <el-option
+                              v-for="ca in panelTLSPrivateCAs"
+                              :key="ca.value"
+                              :label="ca.not_for_issuing ? `${ca.label} (${t('privateCA.notForIssuingTag')})` : ca.label"
+                              :value="ca.value"
+                              :disabled="ca.not_for_issuing"
+                            />
+                          </el-option-group>
+                        </el-select>
+                      </el-form-item>
+                      <el-form-item :label="t('settings.panelTLSKeyType')">
+                        <el-select v-model="panelTLSForm.key_type" class="panel-tls-select">
+                          <el-option v-for="item in panelTLSKeyTypes" :key="item.value" :label="item.label" :value="item.value" />
+                        </el-select>
+                      </el-form-item>
+                    </div>
+                    <div v-if="panelTLSIsPrivateCA" class="form-help panel-tls-help">
+                      {{ t('settings.panelTLSPrivateCAHelp') }}
+                    </div>
+                    <el-form-item v-else>
+                      <template #label>
+                        <span class="dns-label">
+                          {{ t('settings.panelTLSDNSAccount') }}
+                          <span class="tag-soft tag-gray">DNS-01</span>
+                        </span>
+                      </template>
                       <el-select
                         v-model="panelTLSForm.dns_account_id"
                         clearable
-                        style="width: 100%"
+                        class="panel-tls-select"
                         :placeholder="t('settings.panelTLSDNSAccountPlaceholder')"
                       >
                         <el-option
@@ -383,32 +411,75 @@
                       </el-select>
                       <div class="form-help">{{ t('settings.panelTLSDNSAccountHelp') }}</div>
                     </el-form-item>
-                    <el-form-item :label="t('settings.panelTLSChallenge')">
-                      <el-input model-value="DNS-01" disabled />
-                    </el-form-item>
-                  </div>
-                  <div class="grid grid-2">
-                    <el-form-item :label="t('settings.panelTLSAutoRenew')">
-                      <el-switch v-model="panelTLSForm.auto_renew" />
-                    </el-form-item>
-                    <el-form-item :label="t('settings.panelTLSRenewDays')">
-                      <el-input-number
-                        v-model="panelTLSForm.renew_days"
-                        :min="1"
-                        :max="60"
-                        :disabled="!panelTLSForm.auto_renew"
-                        style="width: 100%"
-                      />
-                    </el-form-item>
-                  </div>
-                  <el-button type="primary" :loading="panelTLSIssuing" :disabled="!panelTLSCAs.length" @click="issuePanelTLS">
-                    {{ t('settings.panelTLSIssue') }}
-                  </el-button>
-                  <div class="form-help">{{ t('settings.panelTLSIssueHint') }}</div>
-                </el-form>
+                    <div class="renew-row">
+                      <div class="renew-item">
+                        <span class="renew-label">{{ t('settings.panelTLSAutoRenew') }}</span>
+                        <el-switch v-model="panelTLSForm.auto_renew" />
+                      </div>
+                      <div class="renew-item">
+                        <span class="renew-label">{{ t('settings.panelTLSRenewDays') }}</span>
+                        <el-input-number
+                          v-model="panelTLSForm.renew_days"
+                          :min="1"
+                          :max="60"
+                          :disabled="!panelTLSForm.auto_renew"
+                          class="renew-days"
+                        />
+                      </div>
+                    </div>
+                  </el-form>
+                </div>
+
+                <div v-show="panelTLSMethod === 'manual'">
+                  <el-form label-position="top">
+                    <div class="cert-input-grid">
+                      <el-form-item :label="t('settings.panelTLSCertPEM')">
+                        <el-input
+                          v-model="panelTLSForm.cert_pem"
+                          type="textarea"
+                          :rows="5"
+                          class="pem-input"
+                          :placeholder="t('settings.panelTLSCertPEMPlaceholder')"
+                        />
+                      </el-form-item>
+                      <el-form-item :label="t('settings.panelTLSKeyPEM')">
+                        <el-input
+                          v-model="panelTLSForm.key_pem"
+                          type="textarea"
+                          :rows="5"
+                          class="pem-input"
+                          :placeholder="t('settings.panelTLSKeyPEMPlaceholder')"
+                        />
+                      </el-form-item>
+                    </div>
+                  </el-form>
+                </div>
               </div>
               </template>
             </template>
+          </div>
+
+          <div
+            v-if="panelTLS && !panelTLS.config_file_tls && !panelTLSError"
+            class="settings-footer panel-tls-footer"
+          >
+            <div class="footer-actions">
+              <span class="muted panel-tls-hint">
+                {{ panelTLSMethod === 'auto' ? t('settings.panelTLSIssueHint') : t('settings.panelTLSManualHint') }}
+              </span>
+              <el-button
+                v-if="panelTLSMethod === 'auto'"
+                type="primary"
+                :loading="panelTLSIssuing"
+                :disabled="!panelTLSCAs.length && !panelTLSPrivateCAs.length"
+                @click="issuePanelTLS"
+              >
+                {{ t('settings.panelTLSIssue') }}
+              </el-button>
+              <el-button v-else type="primary" :loading="panelTLSSaving" @click="savePanelTLSManual">
+                {{ t('settings.panelTLSSaveManual') }}
+              </el-button>
+            </div>
           </div>
         </div>
       </el-tab-pane>
@@ -1317,8 +1388,30 @@ const panelTLSForm = reactive({
 })
 
 const panelTLSCAs = computed(() => (meta.value?.cas || []).filter((item) => item.value !== 'zotrus'))
+const panelTLSPrivateCAs = computed(() => meta.value?.private_cas || [])
+const panelTLSIsPrivateCA = computed(() => panelTLSForm.ca.startsWith('private-ca:'))
 const panelTLSKeyTypes = computed(() => (meta.value?.key_types || []).filter((item) => item.value !== 'sm2'))
 const panelTLSInsecure = computed(() => window.location.protocol !== 'https:')
+
+// 面板证书的更新方式：自动签发或手动填写。切换只改变可见表单，保留已输入内容。
+const panelTLSMethod = ref<'auto' | 'manual'>('auto')
+const panelTLSMethodOptions = computed(() => [
+  { label: t('settings.panelTLSMethodAuto'), value: 'auto' },
+  { label: t('settings.panelTLSMethodManual'), value: 'manual' }
+])
+
+// 到期健康度依赖 now，时钟每秒刷新，徽标会随剩余天数自动变化。
+const panelTLSHealth = computed<{ tag: string; text: string }>(() => {
+  const notAfter = panelTLS.value?.certificate?.not_after
+  const expiresAt = notAfter ? new Date(notAfter).getTime() : Number.NaN
+  if (Number.isNaN(expiresAt)) {
+    return { tag: 'tag-gray', text: t('settings.panelTLSNoCert') }
+  }
+  const days = Math.floor((expiresAt - now.value) / 86400000)
+  if (days < 0) return { tag: 'tag-red', text: t('settings.panelTLSExpired') }
+  const tag = days <= 7 ? 'tag-red' : days <= 30 ? 'tag-amber' : 'tag-green'
+  return { tag, text: t('settings.panelTLSExpiresIn', { days }) }
+})
 
 const emailVisible = ref(false)
 const emailForm = reactive({ email: '', password: '', totp: '' })
@@ -1446,6 +1539,7 @@ function applySettings(data: AppSettings): void {
 }
 
 function applyPanelTLS(data: PanelTLSStatus): void {
+  const firstLoad = panelTLS.value === null
   panelTLS.value = data
   panelTLSError.value = ''
   panelTLSForm.enabled = data.enabled
@@ -1457,6 +1551,8 @@ function applyPanelTLS(data: PanelTLSStatus): void {
   panelTLSForm.dns_account_id = data.acme?.dns_account_id || 0
   panelTLSForm.auto_renew = data.acme?.auto_renew !== false
   panelTLSForm.renew_days = data.acme?.renew_days || 30
+  // 只在首次加载时按证书来源选择方式，避免保存开关或刷新状态时重置用户的选择。
+  if (firstLoad) panelTLSMethod.value = data.source === 'manual' ? 'manual' : 'auto'
 }
 
 async function loadPanelTLS(): Promise<void> {
@@ -1514,6 +1610,12 @@ async function onPanelTLSEnabledChange(value: boolean | string | number): Promis
   } finally {
     panelTLSSaving.value = false
   }
+}
+
+async function copyPanelTLSSerial(): Promise<void> {
+  const serial = panelTLS.value?.certificate?.serial || ''
+  if (!serial) return
+  if (await copyText(serial)) ElMessage.success(t('common.copied'))
 }
 
 async function savePanelTLSManual(): Promise<void> {
@@ -2341,6 +2443,174 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+/* ---------- 面板 HTTPS ---------- */
+.panel-tls-alert {
+  margin-bottom: 14px;
+}
+
+.setting-hint {
+  margin-top: 4px;
+}
+
+.cert-summary {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 12px;
+}
+
+.cert-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cert-summary-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cert-summary-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cert-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+
+.cert-field {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cert-label {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.cert-value {
+  min-width: 0;
+  color: #0f172a;
+  word-break: break-all;
+}
+
+.cert-serial {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cert-serial .mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cert-serial :deep(.el-button) {
+  flex: none;
+  height: auto;
+  padding: 0;
+  font-size: 12px;
+}
+
+.panel-tls-method {
+  margin-bottom: 16px;
+}
+
+.panel-tls-help {
+  margin-bottom: 18px;
+}
+
+.panel-tls-select {
+  width: 100%;
+}
+
+.dns-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.renew-row {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.renew-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.renew-label {
+  font-size: 13px;
+  color: #334155;
+}
+
+.renew-days {
+  width: 120px;
+}
+
+.cert-input-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+.pem-input :deep(.el-textarea__inner) {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.panel-tls-footer .footer-actions {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.panel-tls-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 960px) {
+  .cert-grid,
+  .cert-input-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .panel-tls-footer .footer-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .panel-tls-footer .el-button {
+    width: 100%;
+  }
 }
 
 /* 信任链使用自适应列表而不是固定列表格，避免长主题与指纹把操作列挤出视口。 */

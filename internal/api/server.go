@@ -151,6 +151,14 @@ type Server struct {
 	pluginManagerOnce sync.Once
 	pluginManager     *pluginapi.Manager
 
+	// 插件仓库索引缓存：启动后后台同步远程索引，失败时缓存内置索引。
+	pluginRepoMu           sync.RWMutex
+	pluginRepoSyncMu       sync.Mutex
+	pluginRepoIndex        pluginapi.RepoIndex
+	pluginRepoIndexURL     string
+	pluginRepoIndexWarning string
+	pluginRepoIndexLoaded  bool
+
 	// pluginUploadMu 串行化插件上传/安装，避免并发写入同名文件或交错触发热加载。
 	pluginUploadMu sync.Mutex
 
@@ -287,6 +295,9 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.GET("/status", s.handleStatus)
 	g.GET("/plugins", s.listPlugins)
 	g.GET("/plugins/icons", s.listPluginIcons)
+	g.GET("/plugins/repository", s.listPluginRepository)
+	g.PUT("/plugins/repository", s.updatePluginRepository)
+	g.POST("/plugins/repository/install", s.installPluginRepository)
 	g.POST("/plugins/rescan", s.rescanPlugins)
 	g.POST("/plugins/upload", s.uploadPlugin)
 	g.DELETE("/plugins/files/:kind/:file", s.deletePluginFile)

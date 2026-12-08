@@ -144,7 +144,7 @@ func run() error {
 		logging.SetSink(nil)
 	}
 
-	// 业务层初始化包含服务管理器、门禁入口、会话策略与官方插件同步。
+	// 业务层初始化包含服务管理器、门禁入口与会话策略。
 	manager, entry, err := prepareRuntime(cfg, st, vault, exePath, exeErr == nil, logger)
 	if err != nil {
 		return err

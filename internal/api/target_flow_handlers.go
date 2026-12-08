@@ -79,13 +79,14 @@ func (s *Server) previewTargetFlow(c *gin.Context) {
 		failErr(c, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.normalizeTargetFlow(taskInput); err != nil {
-		failErr(c, http.StatusBadRequest, err)
-		return
-	}
 	publicCA := true
 	if body.PublicCA != nil {
 		publicCA = *body.PublicCA
+	}
+	taskInput.PublicCA = body.PublicCA
+	if err := s.normalizeTargetFlow(taskInput); err != nil {
+		failErr(c, http.StatusBadRequest, err)
+		return
 	}
 	preview, err := s.Manager.PreviewTargetFlow(c.Request.Context(), taskInput.TargetFlow, locale(c), publicCA, body.NoKeyStorage)
 	if err != nil {
@@ -113,13 +114,14 @@ func (s *Server) planTargetFlow(c *gin.Context) {
 		failErr(c, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.normalizeTargetFlow(taskInput); err != nil {
-		failErr(c, http.StatusBadRequest, err)
-		return
-	}
 	publicCA := true
 	if body.PublicCA != nil {
 		publicCA = *body.PublicCA
+	}
+	taskInput.PublicCA = body.PublicCA
+	if err := s.normalizeTargetFlow(taskInput); err != nil {
+		failErr(c, http.StatusBadRequest, err)
+		return
 	}
 	preview, err := s.Manager.PlanTargetSites(body.Sites, taskInput.TargetFlow, publicCA, body.NoKeyStorage, locale(c))
 	if err != nil {

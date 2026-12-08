@@ -1,78 +1,2481 @@
 {
-  "schema": 2,
+  "schema": 3,
+  "base_url": "https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins/",
   "plugins": [
     {
       "kind": "deploy",
-      "id": "all",
-      "version": "1.0.67",
-      "tag": "bundle_deploy_all",
-      "name": "部署插件包",
-      "description": "包含全部官方证书部署目标实现。",
-      "bundle": true,
-      "providers": [
-        "1panel",
-        "acepanel",
-        "aliyun",
-        "baidu_cdn",
-        "baota",
-        "btwaf",
-        "cdnfly",
-        "doge",
-        "ftp",
-        "huawei_cdn",
-        "lecdn",
-        "lucky",
-        "nginx_proxy_manager",
-        "plesk",
-        "proxmox",
-        "qiniu",
-        "rainyun",
-        "safeline",
-        "smtp",
-        "synology",
-        "tencent",
-        "ucloud_cdn",
-        "upyun_cdn",
-        "volcengine",
-        "webhook"
-      ],
-      "source_hash": "75460196ebb5433e0099b1b63bd05209c95b1763077dbd7bb27d4046981885f7"
+      "id": "1panel",
+      "version": "1.0.0",
+      "name": "1Panel",
+      "path": "main/deploy/1panel/1panel.lua",
+      "lua": "1panel.lua",
+      "sha256": "560d4d42eef8eb04c119566df3a8f9a2811136f5f2acead3fbf9ea383630c45f"
+    },
+    {
+      "kind": "deploy",
+      "id": "acepanel",
+      "version": "1.0.0",
+      "name": "AcePanel",
+      "path": "main/deploy/acepanel/acepanel.lua",
+      "lua": "acepanel.lua",
+      "sha256": "0277a81d3bcf5d199449b6abf5a6a7ee3bb8b9230ff4f6f05ca7d6f33a954170"
+    },
+    {
+      "kind": "deploy",
+      "id": "aliyun",
+      "version": "1.0.0",
+      "name": "Aliyun",
+      "path": "main/deploy/aliyun/aliyun.lua",
+      "lua": "aliyun.lua",
+      "sha256": "744476c31b018983952fd7e94c71aa7a799b0223a4e932e7776ba2dda9a50116"
+    },
+    {
+      "kind": "deploy",
+      "id": "baidu",
+      "version": "1.0.0",
+      "name": "Baidu Cloud CDN",
+      "path": "main/deploy/baidu/baidu.lua",
+      "lua": "baidu.lua",
+      "sha256": "d914de6151f0a353fe220d3c440cda00f2b5d48183db2a74a73d442fa61dd3a4"
+    },
+    {
+      "kind": "deploy",
+      "id": "baota",
+      "version": "1.0.0",
+      "name": "BT Panel",
+      "path": "main/deploy/baota/baota.lua",
+      "lua": "baota.lua",
+      "sha256": "df43e9c20c88b906a87aa3afecb2b929c69a7c8d2ce3373aa90eb75ad78da2c1"
+    },
+    {
+      "kind": "deploy",
+      "id": "btwaf",
+      "version": "1.0.0",
+      "name": "BT-WAF",
+      "path": "main/deploy/btwaf/btwaf.lua",
+      "lua": "btwaf.lua",
+      "sha256": "c293dee3ae79ca989417663953167e2e378fc36ec0f6d8942dc892ad0a18cfef"
+    },
+    {
+      "kind": "deploy",
+      "id": "cdnfly",
+      "version": "1.0.0",
+      "name": "CDNfly",
+      "path": "main/deploy/cdnfly/cdnfly.lua",
+      "lua": "cdnfly.lua",
+      "sha256": "a70100391a4505fb1445b943d03463843cd2654e08349c6aeff1004e00e07500"
+    },
+    {
+      "kind": "deploy",
+      "id": "doge",
+      "version": "1.0.0",
+      "name": "DogeCloud",
+      "path": "main/deploy/doge/doge.lua",
+      "lua": "doge.lua",
+      "sha256": "0d305a770a3a730a00a8f2481e3521d3f309252176cb57333a3ae645f17035d2"
+    },
+    {
+      "kind": "deploy",
+      "id": "ftp",
+      "version": "1.0.0",
+      "name": "FTP / FTPS",
+      "path": "main/deploy/ftp/ftp.lua",
+      "lua": "ftp.lua",
+      "sha256": "2b9187827ef1edd482a4bcd77bc58c5ceb766354be38eda7f081bfa8d7f1674b"
+    },
+    {
+      "kind": "deploy",
+      "id": "huawei",
+      "version": "1.0.0",
+      "name": "Huawei Cloud CDN",
+      "path": "main/deploy/huawei/huawei.lua",
+      "lua": "huawei.lua",
+      "sha256": "80e70b4c0e1b213bd55b5dcb1fe67cb08e899668e5c83d94dead36dfd3e40bb8"
+    },
+    {
+      "kind": "deploy",
+      "id": "lecdn",
+      "version": "1.0.0",
+      "name": "LeCDN",
+      "path": "main/deploy/lecdn/lecdn.lua",
+      "lua": "lecdn.lua",
+      "sha256": "07ebbaf851833c89ae1e70e040204b060f6c3b157adb228123b265c41d86cf4a"
+    },
+    {
+      "kind": "deploy",
+      "id": "lucky",
+      "version": "1.0.0",
+      "name": "Lucky",
+      "path": "main/deploy/lucky/lucky.lua",
+      "lua": "lucky.lua",
+      "sha256": "ba19837944e4e8ae6906bc346506b2e7d60714c785dbf8e057917a78aae5b729"
+    },
+    {
+      "kind": "deploy",
+      "id": "nginx_proxy_manager",
+      "version": "1.0.0",
+      "name": "Nginx Proxy Manager",
+      "path": "main/deploy/nginx_proxy_manager/nginx_proxy_manager.lua",
+      "lua": "nginx_proxy_manager.lua",
+      "sha256": "4719dd2833f4639eb5de75711154d8bc9afa201aef9b108c47690c38d88654bd"
+    },
+    {
+      "kind": "deploy",
+      "id": "plesk",
+      "version": "1.0.0",
+      "name": "Plesk",
+      "path": "main/deploy/plesk/plesk.lua",
+      "lua": "plesk.lua",
+      "sha256": "be09ce5213649c25f462dae32fe04eec8eb51b9d817c4982e8608d42c39d4869"
+    },
+    {
+      "kind": "deploy",
+      "id": "proxmox",
+      "version": "1.0.0",
+      "name": "Proxmox VE",
+      "path": "main/deploy/proxmox/proxmox.lua",
+      "lua": "proxmox.lua",
+      "sha256": "6553128bf4f04195d40340ee0902b4dd25e68e4701065cc7ad86cb8e381fbad5"
+    },
+    {
+      "kind": "deploy",
+      "id": "qiniu",
+      "version": "1.0.0",
+      "name": "Qiniu Cloud",
+      "path": "main/deploy/qiniu/qiniu.lua",
+      "lua": "qiniu.lua",
+      "sha256": "1ae7a5d45d0b74ca5a18b903b6e6ee9fc130fa659972c443196ff136ac048acf"
+    },
+    {
+      "kind": "deploy",
+      "id": "rainyun",
+      "version": "1.0.0",
+      "name": "RainYun",
+      "path": "main/deploy/rainyun/rainyun.lua",
+      "lua": "rainyun.lua",
+      "sha256": "ec20cb780baaf0a71fee25386fabc18d87645e588e66a80976a250761c8da06c"
+    },
+    {
+      "kind": "deploy",
+      "id": "safeline",
+      "version": "1.0.0",
+      "name": "SafeLine",
+      "path": "main/deploy/safeline/safeline.lua",
+      "lua": "safeline.lua",
+      "sha256": "d25a8fcd6763bf28de985beb8907bc0277e767c3c2691d5f4cabbcd95438c91d"
+    },
+    {
+      "kind": "deploy",
+      "id": "smtp",
+      "version": "1.0.0",
+      "name": "SMTP",
+      "path": "main/deploy/smtp/smtp.lua",
+      "lua": "smtp.lua",
+      "sha256": "fe4b27fc13d3981163a8b5a07906d4d2f058cacd97bd55a9ed04055557b0f718"
+    },
+    {
+      "kind": "deploy",
+      "id": "synology",
+      "version": "1.0.0",
+      "name": "Synology DSM",
+      "path": "main/deploy/synology/synology.lua",
+      "lua": "synology.lua",
+      "sha256": "663931ecd6a49c1c24865b65327536795111ba8c5604dce075130c7241c79c1e"
+    },
+    {
+      "kind": "deploy",
+      "id": "tencent",
+      "version": "1.0.0",
+      "name": "Tencent Cloud",
+      "path": "main/deploy/tencent/tencent.lua",
+      "lua": "tencent.lua",
+      "sha256": "3c7b1b23564972bf2d968d253095fa077d0dc0c9b9a3764a46ebfa3ee42e43a2"
+    },
+    {
+      "kind": "deploy",
+      "id": "ucloud",
+      "version": "1.0.0",
+      "name": "UCloud CDN",
+      "path": "main/deploy/ucloud/ucloud.lua",
+      "lua": "ucloud.lua",
+      "sha256": "3c1f589384002adbfeaee34d70e5e1c8ffa7401ba829d09f984673807f07a8fa"
+    },
+    {
+      "kind": "deploy",
+      "id": "upyun",
+      "version": "1.0.0",
+      "name": "UPYUN",
+      "path": "main/deploy/upyun/upyun.lua",
+      "lua": "upyun.lua",
+      "sha256": "ce3f6bf179e8e4b0ac887fbc5d6db4bfcfac4a379da942579dffc0d7743cfaa6"
+    },
+    {
+      "kind": "deploy",
+      "id": "volcengine",
+      "version": "1.0.0",
+      "name": "Volcengine CDN",
+      "path": "main/deploy/volcengine/volcengine.lua",
+      "lua": "volcengine.lua",
+      "sha256": "66b7f0ea1b7795f3b21ebf0401aec165643ce0c837e05d1b77be8e7c991a7e84"
+    },
+    {
+      "kind": "deploy",
+      "id": "webhook",
+      "version": "1.0.0",
+      "name": "Webhook",
+      "path": "main/deploy/webhook/webhook.lua",
+      "lua": "webhook.lua",
+      "sha256": "53b9fc93db9c8a259bc7b2fde64ddfff9285098934d8303e0bc8fafdd7a7e07a"
+    },
+    {
+      "kind": "dns",
+      "id": "abion",
+      "version": "1.0.0",
+      "name": "Abion",
+      "path": "main/dns/abion/abion.lua",
+      "lua": "abion.lua",
+      "sha256": "243f12ff89b50e8aea87ca9f3e6b23c7223c798b52ad2a5f0136d9ca3db404b1"
+    },
+    {
+      "kind": "dns",
+      "id": "acmedns",
+      "version": "1.0.0",
+      "name": "ACME DNS",
+      "path": "main/dns/acmedns/acmedns.lua",
+      "lua": "acmedns.lua",
+      "sha256": "7f6857de14837be66aa7dec0a566a6c7b6857f5ffb954792dfe39488b0ba87f5"
+    },
+    {
+      "kind": "dns",
+      "id": "active24",
+      "version": "1.0.0",
+      "name": "Active24",
+      "path": "main/dns/active24/active24.lua",
+      "lua": "active24.lua",
+      "sha256": "40f0ebaec7f216927d1f1374b7c4a34f8f0bd0e18e7521a36675fb73ab14a1dd"
+    },
+    {
+      "kind": "dns",
+      "id": "alidns",
+      "version": "1.0.0",
+      "name": "Alibaba Cloud DNS",
+      "path": "main/dns/alidns/alidns.lua",
+      "lua": "alidns.lua",
+      "sha256": "f471497c62db39eb70d97c27abdb650a7f35357f5c670c17333490048ae1a9ee"
+    },
+    {
+      "kind": "dns",
+      "id": "aliesa",
+      "version": "1.0.0",
+      "name": "Alibaba Cloud ESA",
+      "path": "main/dns/aliesa/aliesa.lua",
+      "lua": "aliesa.lua",
+      "sha256": "7d8d7686fd664826b65f9c3baeb2ad8884af2272c852d522794b7ed4b4f11d9e"
+    },
+    {
+      "kind": "dns",
+      "id": "allinkl",
+      "version": "1.0.0",
+      "name": "All-Inkl",
+      "path": "main/dns/allinkl/allinkl.lua",
+      "lua": "allinkl.lua",
+      "sha256": "f64c60544746cfd158cf410a551a74dec00b52558564fcaf330694551b70390e"
+    },
+    {
+      "kind": "dns",
+      "id": "alwaysdata",
+      "version": "1.0.0",
+      "name": "Alwaysdata",
+      "path": "main/dns/alwaysdata/alwaysdata.lua",
+      "lua": "alwaysdata.lua",
+      "sha256": "24a129b4f19fed0a8b967f6a9bc9df69f14f40fd1535e5277c011fdc65a29b7f"
+    },
+    {
+      "kind": "dns",
+      "id": "anexia",
+      "version": "1.0.0",
+      "name": "Anexia CloudDNS",
+      "path": "main/dns/anexia/anexia.lua",
+      "lua": "anexia.lua",
+      "sha256": "36a226d0b7b9cad7efc009c5ce31f63529a0764cb187cc27801fe367a35f27e7"
+    },
+    {
+      "kind": "dns",
+      "id": "artfiles",
+      "version": "1.0.0",
+      "name": "ArtFiles",
+      "path": "main/dns/artfiles/artfiles.lua",
+      "lua": "artfiles.lua",
+      "sha256": "96aa925e5dd43aebebaeba26f815754a2348df314852d7fdb7ba05ede54206f4"
+    },
+    {
+      "kind": "dns",
+      "id": "arvancloud",
+      "version": "1.0.0",
+      "name": "ArvanCloud",
+      "path": "main/dns/arvancloud/arvancloud.lua",
+      "lua": "arvancloud.lua",
+      "sha256": "307a649f9c06becdcb180d6c6cb6ad46bb6b0ff785cb53cd2e277b878424d5e7"
+    },
+    {
+      "kind": "dns",
+      "id": "auroradns",
+      "version": "1.0.0",
+      "name": "Aurora DNS",
+      "path": "main/dns/auroradns/auroradns.lua",
+      "lua": "auroradns.lua",
+      "sha256": "ad4d1dadd749a2bad4a45a98c59aa946deb69dd4c31f0d8af9628f0199d544bd"
+    },
+    {
+      "kind": "dns",
+      "id": "autodns",
+      "version": "1.0.0",
+      "name": "AutoDNS",
+      "path": "main/dns/autodns/autodns.lua",
+      "lua": "autodns.lua",
+      "sha256": "fde2cca51fa9a08b3a0b7fe3028d108b6f51db3708540ae39d1ef69bdf8711b9"
+    },
+    {
+      "kind": "dns",
+      "id": "axelname",
+      "version": "1.0.0",
+      "name": "Axelname",
+      "path": "main/dns/axelname/axelname.lua",
+      "lua": "axelname.lua",
+      "sha256": "f2c35b181e7bc3d35f01bab849c66f8742a28cb7ad8dfd49cb2cb288b46ea887"
+    },
+    {
+      "kind": "dns",
+      "id": "azion",
+      "version": "1.0.0",
+      "name": "Azion",
+      "path": "main/dns/azion/azion.lua",
+      "lua": "azion.lua",
+      "sha256": "c108ce10f6d1860a89af31e063ee446daa30c20d8a8b29d98dc7be1f085259eb"
+    },
+    {
+      "kind": "dns",
+      "id": "azuredns",
+      "version": "1.0.0",
+      "name": "Azure DNS",
+      "path": "main/dns/azuredns/azuredns.lua",
+      "lua": "azuredns.lua",
+      "sha256": "4062858eac5d030eb49784eb0134cf5e05e7d7f266f5bc1ec5db2b19d35e9609"
+    },
+    {
+      "kind": "dns",
+      "id": "baiducloud",
+      "version": "1.0.0",
+      "name": "Baidu AI Cloud DNS",
+      "path": "main/dns/baiducloud/baiducloud.lua",
+      "lua": "baiducloud.lua",
+      "sha256": "36f57d72bfe0faba997e1966b2851963245e7e4eade0128f32098492da37441d"
+    },
+    {
+      "kind": "dns",
+      "id": "beget",
+      "version": "1.0.0",
+      "name": "Beget.com",
+      "path": "main/dns/beget/beget.lua",
+      "lua": "beget.lua",
+      "sha256": "80477b5ff8ca08c2e475078a558c6f505eac6e0ed569275be84e3ae1c046df34"
+    },
+    {
+      "kind": "dns",
+      "id": "binarylane",
+      "version": "1.0.0",
+      "name": "Binary Lane",
+      "path": "main/dns/binarylane/binarylane.lua",
+      "lua": "binarylane.lua",
+      "sha256": "5f4f2e8217d68b45d9a7a40261dfd40271e4f5d797721675e3879ad37c094057"
+    },
+    {
+      "kind": "dns",
+      "id": "bindman",
+      "version": "1.0.0",
+      "name": "Bindman",
+      "path": "main/dns/bindman/bindman.lua",
+      "lua": "bindman.lua",
+      "sha256": "c2a3915f85e1b1eb375ee3ae7a97d1ff78e7e91f8d6357a5f6ea88bb3997d7f4"
+    },
+    {
+      "kind": "dns",
+      "id": "bluecat",
+      "version": "1.0.0",
+      "name": "Bluecat",
+      "path": "main/dns/bluecat/bluecat.lua",
+      "lua": "bluecat.lua",
+      "sha256": "9f057716c6181217e32f229b17f684cec7765ae2727693de97c519ca3dc518c6"
+    },
+    {
+      "kind": "dns",
+      "id": "bluecatv2",
+      "version": "1.0.0",
+      "name": "Bluecat v2",
+      "path": "main/dns/bluecatv2/bluecatv2.lua",
+      "lua": "bluecatv2.lua",
+      "sha256": "65a16069eccb0b727660e97cee9c518374148b59f64974651d2cbcac85d6c9ef"
+    },
+    {
+      "kind": "dns",
+      "id": "bookmyname",
+      "version": "1.0.0",
+      "name": "BookMyName",
+      "path": "main/dns/bookmyname/bookmyname.lua",
+      "lua": "bookmyname.lua",
+      "sha256": "319e7f7be99179eede1e228e2d964802865c8495ea1ae00e3005fce4bef2aa44"
+    },
+    {
+      "kind": "dns",
+      "id": "bunny",
+      "version": "1.0.0",
+      "name": "Bunny",
+      "path": "main/dns/bunny/bunny.lua",
+      "lua": "bunny.lua",
+      "sha256": "855a5ce18afef44b013f1cc36870f3201e4d279ec8b6ef8720a22673e2f982ff"
+    },
+    {
+      "kind": "dns",
+      "id": "checkdomain",
+      "version": "1.0.0",
+      "name": "Checkdomain",
+      "path": "main/dns/checkdomain/checkdomain.lua",
+      "lua": "checkdomain.lua",
+      "sha256": "41ed03242b61839dd7569421d85557c564fa38a925a425f8523e943692cd28ff"
+    },
+    {
+      "kind": "dns",
+      "id": "civo",
+      "version": "1.0.0",
+      "name": "Civo",
+      "path": "main/dns/civo/civo.lua",
+      "lua": "civo.lua",
+      "sha256": "20b11bcb0cf73a62a501bf8948a7ce59806ec51bf2c2b299924852e65aa58418"
+    },
+    {
+      "kind": "dns",
+      "id": "clouddns",
+      "version": "1.0.0",
+      "name": "CloudDNS",
+      "path": "main/dns/clouddns/clouddns.lua",
+      "lua": "clouddns.lua",
+      "sha256": "ca505940e40cbd3c57f3fe2437eb7f98fdceb1d01445a21e9c9e9e5b18b3131e"
+    },
+    {
+      "kind": "dns",
+      "id": "cloudflare",
+      "version": "1.0.0",
+      "name": "Cloudflare",
+      "path": "main/dns/cloudflare/cloudflare.lua",
+      "lua": "cloudflare.lua",
+      "sha256": "8b8fc367711fb304197b3a1a95f317a8aac8b5bff4ad6a0c46f79e1897ac5579"
+    },
+    {
+      "kind": "dns",
+      "id": "cloudns",
+      "version": "1.0.0",
+      "name": "ClouDNS",
+      "path": "main/dns/cloudns/cloudns.lua",
+      "lua": "cloudns.lua",
+      "sha256": "3b4cfb14440b8c7c6a74119070469e65314480d19d752f5838552d6a76c44343"
+    },
+    {
+      "kind": "dns",
+      "id": "cloudpress",
+      "version": "1.0.0",
+      "name": "CloudPress",
+      "path": "main/dns/cloudpress/cloudpress.lua",
+      "lua": "cloudpress.lua",
+      "sha256": "1a5948c70d30d8961e0cdc28bb3d73548169124900ffed9d60d8fdd1f9fabea6"
+    },
+    {
+      "kind": "dns",
+      "id": "cloudru",
+      "version": "1.0.0",
+      "name": "cloud.ru",
+      "path": "main/dns/cloudru/cloudru.lua",
+      "lua": "cloudru.lua",
+      "sha256": "1d30550221b59ce004a438b7572cf126379e34b2209e9835bcb3f816deb1ec1b"
+    },
+    {
+      "kind": "dns",
+      "id": "com35",
+      "version": "1.0.0",
+      "name": "35.com/三五互联",
+      "path": "main/dns/com35/com35.lua",
+      "lua": "com35.lua",
+      "sha256": "e963cd83cf47675e85eacdd10402229dc044a24bba4aae58f3019167bc7d7bc0"
+    },
+    {
+      "kind": "dns",
+      "id": "connbyte",
+      "version": "1.0.0",
+      "name": "Connbyte",
+      "path": "main/dns/connbyte/connbyte.lua",
+      "lua": "connbyte.lua",
+      "sha256": "b680cb3517019f31ab68aff2b20889b63eb951a4f1a2515674510734b7517f2c"
+    },
+    {
+      "kind": "dns",
+      "id": "conoha",
+      "version": "1.0.0",
+      "name": "ConoHa",
+      "path": "main/dns/conoha/conoha.lua",
+      "lua": "conoha.lua",
+      "sha256": "c269d9627f10f8acb1a379d3550f6457651ecc53100938bab5c493a13d8d2d9c"
+    },
+    {
+      "kind": "dns",
+      "id": "conohav3",
+      "version": "1.0.0",
+      "name": "ConoHa V3",
+      "path": "main/dns/conohav3/conohav3.lua",
+      "lua": "conohav3.lua",
+      "sha256": "0a30db4cdfa35ae78527fbd02837dc8178cde4b45596cf4e54bb045375e0f5d0"
+    },
+    {
+      "kind": "dns",
+      "id": "constellix",
+      "version": "1.0.0",
+      "name": "Constellix",
+      "path": "main/dns/constellix/constellix.lua",
+      "lua": "constellix.lua",
+      "sha256": "68db282a27bda3ea09f4d9103a2b6aaf59d86f6e3631cd013920f5dee38924c0"
+    },
+    {
+      "kind": "dns",
+      "id": "corenetworks",
+      "version": "1.0.0",
+      "name": "Core-Networks",
+      "path": "main/dns/corenetworks/corenetworks.lua",
+      "lua": "corenetworks.lua",
+      "sha256": "c63abc6f9013bc1cbee53fc0991fe337c02dc9d49e26a8480b198a6bf78d17db"
+    },
+    {
+      "kind": "dns",
+      "id": "cpanel",
+      "version": "1.0.0",
+      "name": "cPanel",
+      "path": "main/dns/cpanel/cpanel.lua",
+      "lua": "cpanel.lua",
+      "sha256": "0f4e06b3db5574377227f4bc78018a55e5b527995a2379fff58b92ae04711b5d"
+    },
+    {
+      "kind": "dns",
+      "id": "curanet",
+      "version": "1.0.0",
+      "name": "Curanet",
+      "path": "main/dns/curanet/curanet.lua",
+      "lua": "curanet.lua",
+      "sha256": "c4857154a91c545b70541f111aeb9ee9814ba40c0389706c258eb2e19eaf75d1"
+    },
+    {
+      "kind": "dns",
+      "id": "czechia",
+      "version": "1.0.0",
+      "name": "Czechia",
+      "path": "main/dns/czechia/czechia.lua",
+      "lua": "czechia.lua",
+      "sha256": "687378d5db69d3f2309ea03311a2de9b7269f91c4f9f37e3f4555325b8862d20"
+    },
+    {
+      "kind": "dns",
+      "id": "dandomain",
+      "version": "1.0.0",
+      "name": "DanDomain",
+      "path": "main/dns/dandomain/dandomain.lua",
+      "lua": "dandomain.lua",
+      "sha256": "7fc1818b8b73eef266a56b8efc1fad6ba0b4e9a0f80aba100ceb4d0fece15c1d"
+    },
+    {
+      "kind": "dns",
+      "id": "ddnss",
+      "version": "1.0.0",
+      "name": "DDNSS",
+      "path": "main/dns/ddnss/ddnss.lua",
+      "lua": "ddnss.lua",
+      "sha256": "c5c365396062f5a9fa3dae8b0f13b4206a024157d2fd0efe3211fd881eade753"
+    },
+    {
+      "kind": "dns",
+      "id": "derak",
+      "version": "1.0.0",
+      "name": "Derak Cloud",
+      "path": "main/dns/derak/derak.lua",
+      "lua": "derak.lua",
+      "sha256": "634380931c4da09c938685550619a2cfd824017d25d7374606da29f5fd50487a"
+    },
+    {
+      "kind": "dns",
+      "id": "desec",
+      "version": "1.0.0",
+      "name": "DeSEC DNS",
+      "path": "main/dns/desec/desec.lua",
+      "lua": "desec.lua",
+      "sha256": "015e2315d1d16fc2a1594934ae2b26c5bb0988565c7e13ffe86dcc28079c055f"
+    },
+    {
+      "kind": "dns",
+      "id": "designate",
+      "version": "1.0.0",
+      "name": "Designate DNSaaS for Openstack",
+      "path": "main/dns/designate/designate.lua",
+      "lua": "designate.lua",
+      "sha256": "097f2aa419096f798fc2a27038a46cb3684e963e7bc2b147aae7d87597aefdc4"
+    },
+    {
+      "kind": "dns",
+      "id": "digitalocean",
+      "version": "1.0.0",
+      "name": "DigitalOcean",
+      "path": "main/dns/digitalocean/digitalocean.lua",
+      "lua": "digitalocean.lua",
+      "sha256": "70fbd046b13925fe3d36d6158e02dfc0883f38e4480768173b8fe08121d11ccc"
+    },
+    {
+      "kind": "dns",
+      "id": "dinahosting",
+      "version": "1.0.0",
+      "name": "Dinahosting",
+      "path": "main/dns/dinahosting/dinahosting.lua",
+      "lua": "dinahosting.lua",
+      "sha256": "4340999a1c069eb4a3546cffe58af8ed9866386c4d43bf536e44b561f8df680f"
+    },
+    {
+      "kind": "dns",
+      "id": "directadmin",
+      "version": "1.0.0",
+      "name": "DirectAdmin",
+      "path": "main/dns/directadmin/directadmin.lua",
+      "lua": "directadmin.lua",
+      "sha256": "f880ac6b161b54289abd938d07b98fe11abd317e568b5982fc07f1522320b449"
+    },
+    {
+      "kind": "dns",
+      "id": "dns51",
+      "version": "1.0.0",
+      "name": "51DNS",
+      "path": "main/dns/dns51/dns51.lua",
+      "lua": "dns51.lua",
+      "sha256": "37c145cebb106e71d8fef387f01c185c5c2375d6730014ed1ada83f483aa8d13"
+    },
+    {
+      "kind": "dns",
+      "id": "dnscale",
+      "version": "1.0.0",
+      "name": "DNScale",
+      "path": "main/dns/dnscale/dnscale.lua",
+      "lua": "dnscale.lua",
+      "sha256": "9d7aa22be87ebad6c1261e114ef5466bcad2769d719538f908487fbfcc252d8c"
+    },
+    {
+      "kind": "dns",
+      "id": "dnsexit",
+      "version": "1.0.0",
+      "name": "DNSExit",
+      "path": "main/dns/dnsexit/dnsexit.lua",
+      "lua": "dnsexit.lua",
+      "sha256": "f7da7daf1287359aad9019d72a6bcbde6dc6f0b2be878a6ebdebba55c7919c75"
+    },
+    {
+      "kind": "dns",
+      "id": "dnshomede",
+      "version": "1.0.0",
+      "name": "dnsHome.de",
+      "path": "main/dns/dnshomede/dnshomede.lua",
+      "lua": "dnshomede.lua",
+      "sha256": "e585387ce4254ec606377e209a3c9c4934817409c36a9ee6961172d27ec7347d"
+    },
+    {
+      "kind": "dns",
+      "id": "dnsimple",
+      "version": "1.0.0",
+      "name": "DNSimple",
+      "path": "main/dns/dnsimple/dnsimple.lua",
+      "lua": "dnsimple.lua",
+      "sha256": "e5f37730ce4e56ac550f874488295f005113cc520c2b8b2f32655a435ecf7d44"
+    },
+    {
+      "kind": "dns",
+      "id": "dnsla",
+      "version": "1.0.0",
+      "name": "dns.la",
+      "path": "main/dns/dnsla/dnsla.lua",
+      "lua": "dnsla.lua",
+      "sha256": "1a9e3d7b5856bf36bf5e6fed0170abdbc10bbc0ed7120b1e879879cfd030d10f"
+    },
+    {
+      "kind": "dns",
+      "id": "dnsmadeeasy",
+      "version": "1.0.0",
+      "name": "DNS Made Easy",
+      "path": "main/dns/dnsmadeeasy/dnsmadeeasy.lua",
+      "lua": "dnsmadeeasy.lua",
+      "sha256": "fbfa1aeee915d18bbf3cfc57aa73463d43b886b938598d3548cca44a56928872"
+    },
+    {
+      "kind": "dns",
+      "id": "dnsmint",
+      "version": "1.0.0",
+      "name": "DNSMint",
+      "path": "main/dns/dnsmint/dnsmint.lua",
+      "lua": "dnsmint.lua",
+      "sha256": "fd9d9e487d21ef1c42bacc2e84fe040ed3959a94e1c83ff08223cb0ead6d7972"
+    },
+    {
+      "kind": "dns",
+      "id": "dnspod",
+      "version": "1.0.0",
+      "name": "DNSPod",
+      "path": "main/dns/dnspod/dnspod.lua",
+      "lua": "dnspod.lua",
+      "sha256": "0dda75c9b2b1c1d50709ea534210a44cbee0b69fc516103872331d11eaedd2b6"
+    },
+    {
+      "kind": "dns",
+      "id": "dnsservices",
+      "version": "1.0.0",
+      "name": "DNS.services",
+      "path": "main/dns/dnsservices/dnsservices.lua",
+      "lua": "dnsservices.lua",
+      "sha256": "e53532225468305d905a9b7e5b80310807f26f832fa768c9e107cd3aeb6a0d72"
+    },
+    {
+      "kind": "dns",
+      "id": "dode",
+      "version": "1.0.0",
+      "name": "Domain Offensive (do.de)",
+      "path": "main/dns/dode/dode.lua",
+      "lua": "dode.lua",
+      "sha256": "fd9148686b190fda218cde7a147c205ca5381a52bd8780bf8b7c0406769478da"
+    },
+    {
+      "kind": "dns",
+      "id": "domeneshop",
+      "version": "1.0.0",
+      "name": "Domeneshop",
+      "path": "main/dns/domeneshop/domeneshop.lua",
+      "lua": "domeneshop.lua",
+      "sha256": "1925cc0d4abcd4405bddabbed504e3c4cae3f96db9aa7cf95d1e16cb7545c65c"
+    },
+    {
+      "kind": "dns",
+      "id": "dreamhost",
+      "version": "1.0.0",
+      "name": "DreamHost",
+      "path": "main/dns/dreamhost/dreamhost.lua",
+      "lua": "dreamhost.lua",
+      "sha256": "a4e4d3e6ab2072ce3bfec176db9f777683b4a93deaecbb85f250f726f7fdcfc0"
+    },
+    {
+      "kind": "dns",
+      "id": "duckdns",
+      "version": "1.0.0",
+      "name": "DuckDNS",
+      "path": "main/dns/duckdns/duckdns.lua",
+      "lua": "duckdns.lua",
+      "sha256": "2de2acf667e43c840659f36ef0b6f25c44ff02bca5ce92ef8e21c3fd89c1a0e1"
+    },
+    {
+      "kind": "dns",
+      "id": "dyn",
+      "version": "1.0.0",
+      "name": "Dyn Managed DNS",
+      "path": "main/dns/dyn/dyn.lua",
+      "lua": "dyn.lua",
+      "sha256": "da745138d0e14d07714dea84e155dd87c97ac7e9b9172235699707a8dbb7cc9d"
+    },
+    {
+      "kind": "dns",
+      "id": "dynadot",
+      "version": "1.0.0",
+      "name": "Dynadot",
+      "path": "main/dns/dynadot/dynadot.lua",
+      "lua": "dynadot.lua",
+      "sha256": "bfb0a2d6d06850fbcb289acb02742ec45f72b9ae0703ae360cbf9b034de5cb4c"
+    },
+    {
+      "kind": "dns",
+      "id": "dyndnsfree",
+      "version": "1.0.0",
+      "name": "DynDnsFree.de API",
+      "path": "main/dns/dyndnsfree/dyndnsfree.lua",
+      "lua": "dyndnsfree.lua",
+      "sha256": "ef26ed51dea7d259713235bfa082051625e4816195051dc6a8b1d88d50266734"
+    },
+    {
+      "kind": "dns",
+      "id": "dynu",
+      "version": "1.0.0",
+      "name": "Dynu DNS",
+      "path": "main/dns/dynu/dynu.lua",
+      "lua": "dynu.lua",
+      "sha256": "a1a75e7c41317ac5abe080cc4d733f259cb7ec458fa5b7bbf50d8859e8b668e6"
+    },
+    {
+      "kind": "dns",
+      "id": "easydns",
+      "version": "1.0.0",
+      "name": "EasyDNS API",
+      "path": "main/dns/easydns/easydns.lua",
+      "lua": "easydns.lua",
+      "sha256": "509274676bb78aa5d595bf240d34a4a250476375fab442a0b37c4a73d5b37164"
+    },
+    {
+      "kind": "dns",
+      "id": "edgecenter",
+      "version": "1.0.0",
+      "name": "EdgeCenter",
+      "path": "main/dns/edgecenter/edgecenter.lua",
+      "lua": "edgecenter.lua",
+      "sha256": "a0b1ec0e32d1657ffaef974a01f5dbf1503bf9427496c8e52b66960e2cb62ba9"
+    },
+    {
+      "kind": "dns",
+      "id": "edgedns",
+      "version": "1.0.0",
+      "name": "Akamai EdgeDNS",
+      "path": "main/dns/edgedns/edgedns.lua",
+      "lua": "edgedns.lua",
+      "sha256": "36cba349f22176bb3c6f221cd343dcaf886cdea022bf233d1dd0905cd683e39c"
+    },
+    {
+      "kind": "dns",
+      "id": "edgeone",
+      "version": "1.0.0",
+      "name": "Tencent EdgeOne",
+      "path": "main/dns/edgeone/edgeone.lua",
+      "lua": "edgeone.lua",
+      "sha256": "b8750b74b4dd2ed316af767c6a4213192aebf50ac3101cd03352fdf6c7d541fb"
+    },
+    {
+      "kind": "dns",
+      "id": "efficientip",
+      "version": "1.0.0",
+      "name": "Efficient IP",
+      "path": "main/dns/efficientip/efficientip.lua",
+      "lua": "efficientip.lua",
+      "sha256": "d2b2c7cb0e2819487ab68a79d5371d7546ed8f8d5c05589af4f7801602602f14"
+    },
+    {
+      "kind": "dns",
+      "id": "epik",
+      "version": "1.0.0",
+      "name": "Epik",
+      "path": "main/dns/epik/epik.lua",
+      "lua": "epik.lua",
+      "sha256": "1a36feed9cdf16b57e475d446b703320f460d15374ba503ceb6cdaecae26709b"
+    },
+    {
+      "kind": "dns",
+      "id": "eurodns",
+      "version": "1.0.0",
+      "name": "EuroDNS",
+      "path": "main/dns/eurodns/eurodns.lua",
+      "lua": "eurodns.lua",
+      "sha256": "bbd81582ba7db7d2458eef5b06706a49926ab7c62e1fcc1d9f72f6dd9372da9d"
+    },
+    {
+      "kind": "dns",
+      "id": "euserv",
+      "version": "1.0.0",
+      "name": "EUserv",
+      "path": "main/dns/euserv/euserv.lua",
+      "lua": "euserv.lua",
+      "sha256": "5e2a166c6e5a425d6bc8be70c598b85b1dcfcfabce82477294da1acaca01ba87"
+    },
+    {
+      "kind": "dns",
+      "id": "excedo",
+      "version": "1.0.0",
+      "name": "Excedo",
+      "path": "main/dns/excedo/excedo.lua",
+      "lua": "excedo.lua",
+      "sha256": "47cc0219dc1bd63713eb1e34171cf14e76598f7b5f35f42d1ff0dae5bf4e59d8"
+    },
+    {
+      "kind": "dns",
+      "id": "exoscale",
+      "version": "1.0.0",
+      "name": "Exoscale",
+      "path": "main/dns/exoscale/exoscale.lua",
+      "lua": "exoscale.lua",
+      "sha256": "379810b5e14b1e8f65d879a9864dc5ccc84f3025672c4dc62382b3ef1de23964"
+    },
+    {
+      "kind": "dns",
+      "id": "f5xc",
+      "version": "1.0.0",
+      "name": "F5 XC",
+      "path": "main/dns/f5xc/f5xc.lua",
+      "lua": "f5xc.lua",
+      "sha256": "5a1ea2405cb8a6cec2bef05344f67e5a83f757b9ab885c5cbc5f741df679e021"
+    },
+    {
+      "kind": "dns",
+      "id": "feno",
+      "version": "1.0.0",
+      "name": "FENO",
+      "path": "main/dns/feno/feno.lua",
+      "lua": "feno.lua",
+      "sha256": "4d47d7b6422754c84926708b4071a0340b4043e7c269929162522b90e3765d29"
+    },
+    {
+      "kind": "dns",
+      "id": "fornex",
+      "version": "1.0.0",
+      "name": "Fornex",
+      "path": "main/dns/fornex/fornex.lua",
+      "lua": "fornex.lua",
+      "sha256": "5457c922d4cb695498d8953c665ef472f8448e0259a6be376522e788f367103a"
+    },
+    {
+      "kind": "dns",
+      "id": "freemyip",
+      "version": "1.0.0",
+      "name": "FreeMyIP",
+      "path": "main/dns/freemyip/freemyip.lua",
+      "lua": "freemyip.lua",
+      "sha256": "0d15fed2c1e076eaada980a06409a44f0d330ef99a6ecc311d2795925d07df98"
+    },
+    {
+      "kind": "dns",
+      "id": "gandi",
+      "version": "1.0.0",
+      "name": "Gandi",
+      "path": "main/dns/gandi/gandi.lua",
+      "lua": "gandi.lua",
+      "sha256": "1b4f758094e001e02378448c9012c421c673c71f56681f6578105d1466cad68c"
+    },
+    {
+      "kind": "dns",
+      "id": "gandiv5",
+      "version": "1.0.0",
+      "name": "Gandi LiveDNS (v5)",
+      "path": "main/dns/gandiv5/gandiv5.lua",
+      "lua": "gandiv5.lua",
+      "sha256": "6df507448f451c024c1db78034549d84c359414209e3178bda55668dae4d04c1"
+    },
+    {
+      "kind": "dns",
+      "id": "gcloud",
+      "version": "1.0.0",
+      "name": "Google Cloud DNS",
+      "path": "main/dns/gcloud/gcloud.lua",
+      "lua": "gcloud.lua",
+      "sha256": "af5c7e549107e1dc8847b6dcdaf9ca951d6c1800120e2fcc65e53ab381ab7249"
+    },
+    {
+      "kind": "dns",
+      "id": "gcore",
+      "version": "1.0.0",
+      "name": "Gcore",
+      "path": "main/dns/gcore/gcore.lua",
+      "lua": "gcore.lua",
+      "sha256": "64541e53d0d6887df8adf9a6933339998def810218dc965f598369dc16694d45"
+    },
+    {
+      "kind": "dns",
+      "id": "gehirn",
+      "version": "1.0.0",
+      "name": "Gehirn",
+      "path": "main/dns/gehirn/gehirn.lua",
+      "lua": "gehirn.lua",
+      "sha256": "757391b2b39d4a203d835f7813f213dbe420673e338fa606fc710bbc0e83ee85"
+    },
+    {
+      "kind": "dns",
+      "id": "gigahostno",
+      "version": "1.0.0",
+      "name": "Gigahost.no",
+      "path": "main/dns/gigahostno/gigahostno.lua",
+      "lua": "gigahostno.lua",
+      "sha256": "23c9cf5f659d344fc363b51d0d19d6fb7f5dcd18f8b27b397cffce05f2219725"
+    },
+    {
+      "kind": "dns",
+      "id": "glesys",
+      "version": "1.0.0",
+      "name": "GleSYS",
+      "path": "main/dns/glesys/glesys.lua",
+      "lua": "glesys.lua",
+      "sha256": "edfc57a78f93a44d368905ac2136229124f16ab79bcd135e2b067cff5eab16af"
+    },
+    {
+      "kind": "dns",
+      "id": "gname",
+      "version": "1.0.0",
+      "name": "Gname",
+      "path": "main/dns/gname/gname.lua",
+      "lua": "gname.lua",
+      "sha256": "023973b7ede3455391d8b85a01825bec2af72a707e32d509d8a5dee509ca3cd2"
+    },
+    {
+      "kind": "dns",
+      "id": "godaddy",
+      "version": "1.0.0",
+      "name": "GoDaddy",
+      "path": "main/dns/godaddy/godaddy.lua",
+      "lua": "godaddy.lua",
+      "sha256": "6045625a62d4e1a56df9401749ef8ddd3dba92c493714ecf37244fba76470fe5"
+    },
+    {
+      "kind": "dns",
+      "id": "godaddyv3",
+      "version": "1.0.0",
+      "name": "Go Daddy (v3)",
+      "path": "main/dns/godaddyv3/godaddyv3.lua",
+      "lua": "godaddyv3.lua",
+      "sha256": "1c71a7d78b45f6a0cd949349e706150d30ded18464b1f83e9cccf933032c6323"
+    },
+    {
+      "kind": "dns",
+      "id": "gravity",
+      "version": "1.0.0",
+      "name": "Gravity",
+      "path": "main/dns/gravity/gravity.lua",
+      "lua": "gravity.lua",
+      "sha256": "a8c8b5a2401ab7d795f066075ee90de72043e0b3de2c7d642b99770e6f925f87"
+    },
+    {
+      "kind": "dns",
+      "id": "hetzner",
+      "version": "1.0.0",
+      "name": "Hetzner",
+      "path": "main/dns/hetzner/hetzner.lua",
+      "lua": "hetzner.lua",
+      "sha256": "9e937a417235f91e7612e7e16aafd109112a9a0dd4d0284afcb02f290b12dafc"
+    },
+    {
+      "kind": "dns",
+      "id": "hostingde",
+      "version": "1.0.0",
+      "name": "hosting.de",
+      "path": "main/dns/hostingde/hostingde.lua",
+      "lua": "hostingde.lua",
+      "sha256": "2dcb2c31d47111dc3d0b57c4e93fc1894bb7134e27a9afc9a4a7ac5e679128d5"
+    },
+    {
+      "kind": "dns",
+      "id": "hostinger",
+      "version": "1.0.0",
+      "name": "Hostinger",
+      "path": "main/dns/hostinger/hostinger.lua",
+      "lua": "hostinger.lua",
+      "sha256": "df2776980179c2c8c98b9180937be9116597a1496ad3c48b84162ea706d74085"
+    },
+    {
+      "kind": "dns",
+      "id": "hostingnl",
+      "version": "1.0.0",
+      "name": "hosting.nl",
+      "path": "main/dns/hostingnl/hostingnl.lua",
+      "lua": "hostingnl.lua",
+      "sha256": "591700a41fad1cac1239513b52dcf987d580826d44ffae8f3707abba55f37e70"
+    },
+    {
+      "kind": "dns",
+      "id": "hosttech",
+      "version": "1.0.0",
+      "name": "hosttech",
+      "path": "main/dns/hosttech/hosttech.lua",
+      "lua": "hosttech.lua",
+      "sha256": "bf6ccd4326fbe5df5e70ce26e143b037c371094fe0110688b9d36d77e8071b4b"
+    },
+    {
+      "kind": "dns",
+      "id": "hostup",
+      "version": "1.0.0",
+      "name": "HostUp",
+      "path": "main/dns/hostup/hostup.lua",
+      "lua": "hostup.lua",
+      "sha256": "b14da22010fd40f70a88a9a4d05909898e99a529d21a9dc7b618e862e4539840"
+    },
+    {
+      "kind": "dns",
+      "id": "httpnet",
+      "version": "1.0.0",
+      "name": "http.net",
+      "path": "main/dns/httpnet/httpnet.lua",
+      "lua": "httpnet.lua",
+      "sha256": "74692669fc50b2055ec0f56c953abe495a41f49a4f961db360d05c5a13d995b3"
+    },
+    {
+      "kind": "dns",
+      "id": "httpreq",
+      "version": "1.0.0",
+      "name": "HTTP Request",
+      "path": "main/dns/httpreq/httpreq.lua",
+      "lua": "httpreq.lua",
+      "sha256": "859e4b3139c4c56f6b4c158d7b993fc485a2a85092aa6a2be902fbd7229ea99d"
+    },
+    {
+      "kind": "dns",
+      "id": "huaweicloud",
+      "version": "1.0.0",
+      "name": "Huawei Cloud DNS",
+      "path": "main/dns/huaweicloud/huaweicloud.lua",
+      "lua": "huaweicloud.lua",
+      "sha256": "7069907a9ececed7f20bcab529d1736e686bbb6c18d0dca8c9e944a2e0a1c2ff"
+    },
+    {
+      "kind": "dns",
+      "id": "hurricane",
+      "version": "1.0.0",
+      "name": "Hurricane Electric",
+      "path": "main/dns/hurricane/hurricane.lua",
+      "lua": "hurricane.lua",
+      "sha256": "7a0a7a41516b406a69fe8cf97bf861650a7ab5f574be6bf5d2d26dee9dbda306"
+    },
+    {
+      "kind": "dns",
+      "id": "hyperone",
+      "version": "1.0.0",
+      "name": "HyperOne",
+      "path": "main/dns/hyperone/hyperone.lua",
+      "lua": "hyperone.lua",
+      "sha256": "09f736e46ff5344172d7b21702ad4c112a110ae25c560a9f06da97f69b62b2a3"
+    },
+    {
+      "kind": "dns",
+      "id": "ibmcloud",
+      "version": "1.0.0",
+      "name": "IBM Cloud (SoftLayer)",
+      "path": "main/dns/ibmcloud/ibmcloud.lua",
+      "lua": "ibmcloud.lua",
+      "sha256": "8fb784f5644df20bf3eb45728a99e5f5f758ae66f914287f4642f664f8c56582"
+    },
+    {
+      "kind": "dns",
+      "id": "iijdpf",
+      "version": "1.0.0",
+      "name": "IIJ DNS Platform Service",
+      "path": "main/dns/iijdpf/iijdpf.lua",
+      "lua": "iijdpf.lua",
+      "sha256": "9868a796ba58ac08019292c0a9eb620a33a68efba79f8eea188b71bcc8f41b29"
+    },
+    {
+      "kind": "dns",
+      "id": "infoblox",
+      "version": "1.0.0",
+      "name": "Infoblox",
+      "path": "main/dns/infoblox/infoblox.lua",
+      "lua": "infoblox.lua",
+      "sha256": "eb473d1812e25e8bc7c7daf365e877d555b6a7ea609e63ae6c9e571a45f036c5"
+    },
+    {
+      "kind": "dns",
+      "id": "infomaniak",
+      "version": "1.0.0",
+      "name": "Infomaniak",
+      "path": "main/dns/infomaniak/infomaniak.lua",
+      "lua": "infomaniak.lua",
+      "sha256": "0d3df81c8f142d1d04db3fc23e41d5bce2b8879a555db53036d1f505abe857f1"
+    },
+    {
+      "kind": "dns",
+      "id": "internetbs",
+      "version": "1.0.0",
+      "name": "internet.bs",
+      "path": "main/dns/internetbs/internetbs.lua",
+      "lua": "internetbs.lua",
+      "sha256": "b792c3e29ec1c6f754709cc895e1c1561b31f6cd7cbccce2f013891553baf246"
+    },
+    {
+      "kind": "dns",
+      "id": "inwx",
+      "version": "1.0.0",
+      "name": "INWX",
+      "path": "main/dns/inwx/inwx.lua",
+      "lua": "inwx.lua",
+      "sha256": "dedfb28df1792ad7faf0005693bd219ce1aa952c30d9e52aa7492f9f9992d96e"
+    },
+    {
+      "kind": "dns",
+      "id": "ionos",
+      "version": "1.0.0",
+      "name": "IONOS",
+      "path": "main/dns/ionos/ionos.lua",
+      "lua": "ionos.lua",
+      "sha256": "89bc6791142cf9e46668fde37871f85d01e6e86ceb43e5e89be548d33772f997"
+    },
+    {
+      "kind": "dns",
+      "id": "ionoscloud",
+      "version": "1.0.0",
+      "name": "IONOS Cloud",
+      "path": "main/dns/ionoscloud/ionoscloud.lua",
+      "lua": "ionoscloud.lua",
+      "sha256": "63d7b7f447efc8bb3045163b2a7bf2a499e17d565559a86a17c5e1c3c1e90aa8"
+    },
+    {
+      "kind": "dns",
+      "id": "ipv64",
+      "version": "1.0.0",
+      "name": "IPv64",
+      "path": "main/dns/ipv64/ipv64.lua",
+      "lua": "ipv64.lua",
+      "sha256": "9245e96ac1d4cf29c6e93ed0b4e3a8c64f8dd801ee90af04a991be3cda3afc87"
+    },
+    {
+      "kind": "dns",
+      "id": "ispconfig",
+      "version": "1.0.0",
+      "name": "ISPConfig 3",
+      "path": "main/dns/ispconfig/ispconfig.lua",
+      "lua": "ispconfig.lua",
+      "sha256": "163f721c4d0c54e6b341ff71b87a1c4da5425d7aa8133a270dd80ac1e6ac6303"
+    },
+    {
+      "kind": "dns",
+      "id": "ispconfigddns",
+      "version": "1.0.0",
+      "name": "ISPConfig 3 - Dynamic DNS (DDNS) Module",
+      "path": "main/dns/ispconfigddns/ispconfigddns.lua",
+      "lua": "ispconfigddns.lua",
+      "sha256": "8b7fca54a0de447758c172a1d58e15b7a686a279e6149a323a260be87b7542ff"
+    },
+    {
+      "kind": "dns",
+      "id": "jdcloud",
+      "version": "1.0.0",
+      "name": "JD Cloud",
+      "path": "main/dns/jdcloud/jdcloud.lua",
+      "lua": "jdcloud.lua",
+      "sha256": "f4be4aa416880d65d35ab91d8481a5afa44965b585a02379c409cd16bfa3687c"
+    },
+    {
+      "kind": "dns",
+      "id": "joker",
+      "version": "1.0.0",
+      "name": "Joker",
+      "path": "main/dns/joker/joker.lua",
+      "lua": "joker.lua",
+      "sha256": "7e76160a3019c34e0bbd9c59e9bdc88d0e61dbd6f38e54b4b2d6f98cbc7dca18"
+    },
+    {
+      "kind": "dns",
+      "id": "katapult",
+      "version": "1.0.0",
+      "name": "Katapult",
+      "path": "main/dns/katapult/katapult.lua",
+      "lua": "katapult.lua",
+      "sha256": "432febe13b17a867bf5599aa98c6a9b22fd72b51b6b1a4ce3073fd9917034249"
+    },
+    {
+      "kind": "dns",
+      "id": "keyhelp",
+      "version": "1.0.0",
+      "name": "KeyHelp",
+      "path": "main/dns/keyhelp/keyhelp.lua",
+      "lua": "keyhelp.lua",
+      "sha256": "2ff1ce7d70c2278304a8349faed8d9476d658c24b04b9889b56293bda34b3cd1"
+    },
+    {
+      "kind": "dns",
+      "id": "leaseweb",
+      "version": "1.0.0",
+      "name": "Leaseweb",
+      "path": "main/dns/leaseweb/leaseweb.lua",
+      "lua": "leaseweb.lua",
+      "sha256": "15b7cb3d9d0a86b575978062ecd19447bb5d2f32842885a279d0412542e20a6f"
+    },
+    {
+      "kind": "dns",
+      "id": "liara",
+      "version": "1.0.0",
+      "name": "Liara",
+      "path": "main/dns/liara/liara.lua",
+      "lua": "liara.lua",
+      "sha256": "7f4a70efd713a1596a144772062662ba60d74abf21d5a35fefeeef5a8dd310a6"
+    },
+    {
+      "kind": "dns",
+      "id": "lightsail",
+      "version": "1.0.0",
+      "name": "Amazon Lightsail",
+      "path": "main/dns/lightsail/lightsail.lua",
+      "lua": "lightsail.lua",
+      "sha256": "2cdeeb62a222cf72af4aeb4d3e6e02f06124b826f0991c3444296f4da3369d64"
+    },
+    {
+      "kind": "dns",
+      "id": "limacity",
+      "version": "1.0.0",
+      "name": "Lima-City",
+      "path": "main/dns/limacity/limacity.lua",
+      "lua": "limacity.lua",
+      "sha256": "6a71f13320df5cd61ae304d6f3068f531b3bf25511560f0f3ddb220937dd1f15"
+    },
+    {
+      "kind": "dns",
+      "id": "linode",
+      "version": "1.0.0",
+      "name": "Linode",
+      "path": "main/dns/linode/linode.lua",
+      "lua": "linode.lua",
+      "sha256": "1f057f32eae061719ea4ddcde40e5792564fa747fcb5463a044ce7cc52f609d8"
+    },
+    {
+      "kind": "dns",
+      "id": "liquidweb",
+      "version": "1.0.0",
+      "name": "Liquid Web",
+      "path": "main/dns/liquidweb/liquidweb.lua",
+      "lua": "liquidweb.lua",
+      "sha256": "0a60d06d79695ca4a57e3f31ca9d9ad5fc9d1e68d3b721132f1daa14f795be5f"
+    },
+    {
+      "kind": "dns",
+      "id": "loopia",
+      "version": "1.0.0",
+      "name": "Loopia",
+      "path": "main/dns/loopia/loopia.lua",
+      "lua": "loopia.lua",
+      "sha256": "483b893ceaa4b0b243b8dae00173aaab8b8aa84c08e141989ff04ac70c17e373"
+    },
+    {
+      "kind": "dns",
+      "id": "luadns",
+      "version": "1.0.0",
+      "name": "LuaDNS",
+      "path": "main/dns/luadns/luadns.lua",
+      "lua": "luadns.lua",
+      "sha256": "fb89cfe44a7431eb06ee352343eb6e8282441e4fc8aee19350d15d506bfb25cf"
+    },
+    {
+      "kind": "dns",
+      "id": "mailinabox",
+      "version": "1.0.0",
+      "name": "Mail-in-a-Box",
+      "path": "main/dns/mailinabox/mailinabox.lua",
+      "lua": "mailinabox.lua",
+      "sha256": "0ca2634152c08e06e7ad906df674f00c3961c35c8f7c1b6a5150be9f6bb11293"
+    },
+    {
+      "kind": "dns",
+      "id": "manageengine",
+      "version": "1.0.0",
+      "name": "ManageEngine CloudDNS",
+      "path": "main/dns/manageengine/manageengine.lua",
+      "lua": "manageengine.lua",
+      "sha256": "428150ba6434be24be61e23808cc7d309084ea7c4f4949c8dbf9f138d4e6fa8c"
+    },
+    {
+      "kind": "dns",
+      "id": "metaname",
+      "version": "1.0.0",
+      "name": "Metaname",
+      "path": "main/dns/metaname/metaname.lua",
+      "lua": "metaname.lua",
+      "sha256": "e276f9221c3062a308073416d116f1e48f7d5db66858e3666c11e41ee1fcea6e"
+    },
+    {
+      "kind": "dns",
+      "id": "metaregistrar",
+      "version": "1.0.0",
+      "name": "Metaregistrar",
+      "path": "main/dns/metaregistrar/metaregistrar.lua",
+      "lua": "metaregistrar.lua",
+      "sha256": "be1bc9e07eed4365f1f450d12c55ae02ece18c9473975edf98b34c32d0f809a1"
+    },
+    {
+      "kind": "dns",
+      "id": "mijnhost",
+      "version": "1.0.0",
+      "name": "mijn.host",
+      "path": "main/dns/mijnhost/mijnhost.lua",
+      "lua": "mijnhost.lua",
+      "sha256": "44887f7758b36fc2d789b0ac231ac84f16bd4bec74967d3ead01f451bacddbd8"
+    },
+    {
+      "kind": "dns",
+      "id": "mittwald",
+      "version": "1.0.0",
+      "name": "Mittwald",
+      "path": "main/dns/mittwald/mittwald.lua",
+      "lua": "mittwald.lua",
+      "sha256": "f84d9f16fe5d7e70fbfbd36c5e97b80f3de594f0991f3f28b95532167e77064d"
+    },
+    {
+      "kind": "dns",
+      "id": "myaddr",
+      "version": "1.0.0",
+      "name": "myaddr",
+      "path": "main/dns/myaddr/myaddr.lua",
+      "lua": "myaddr.lua",
+      "sha256": "ed7e3601b91a08b873556b044c78d3c5fbb385892bf6087d289c699f2eaf224a"
+    },
+    {
+      "kind": "dns",
+      "id": "mydnsjp",
+      "version": "1.0.0",
+      "name": "MyDNS.jp",
+      "path": "main/dns/mydnsjp/mydnsjp.lua",
+      "lua": "mydnsjp.lua",
+      "sha256": "a2b5398451220e7ea6bde75ed26d9113d2c01bc5c305b95aa8844cf5ed2d93e7"
+    },
+    {
+      "kind": "dns",
+      "id": "myra",
+      "version": "1.0.0",
+      "name": "Myra",
+      "path": "main/dns/myra/myra.lua",
+      "lua": "myra.lua",
+      "sha256": "00119c449a7659d01c5761c3a10dc755cdfd57c20d961fd50dff5e830439ca7a"
+    },
+    {
+      "kind": "dns",
+      "id": "mythicbeasts",
+      "version": "1.0.0",
+      "name": "MythicBeasts",
+      "path": "main/dns/mythicbeasts/mythicbeasts.lua",
+      "lua": "mythicbeasts.lua",
+      "sha256": "05edbbd7bda8c45f2ce84cfefc3f4a382f0ea8dd939c8fddaf3ecd9fa73dee76"
+    },
+    {
+      "kind": "dns",
+      "id": "namecheap",
+      "version": "1.0.0",
+      "name": "Namecheap",
+      "path": "main/dns/namecheap/namecheap.lua",
+      "lua": "namecheap.lua",
+      "sha256": "896dc61ec51315cf901008e63f59c028adadf6a3bfd29547183d3eba2247918a"
+    },
+    {
+      "kind": "dns",
+      "id": "namedotcom",
+      "version": "1.0.0",
+      "name": "Name.com",
+      "path": "main/dns/namedotcom/namedotcom.lua",
+      "lua": "namedotcom.lua",
+      "sha256": "ec1f6c6edd27a94336b681332b2d825dad071fb6f3eeb5891c1694f99b5017b0"
+    },
+    {
+      "kind": "dns",
+      "id": "namesilo",
+      "version": "1.0.0",
+      "name": "Namesilo",
+      "path": "main/dns/namesilo/namesilo.lua",
+      "lua": "namesilo.lua",
+      "sha256": "6d0ff7dc7db14255ff7f4d5e6de8bbc8812830a3df082bcaa7e584428cd418d1"
+    },
+    {
+      "kind": "dns",
+      "id": "namesurfer",
+      "version": "1.0.0",
+      "name": "FusionLayer NameSurfer",
+      "path": "main/dns/namesurfer/namesurfer.lua",
+      "lua": "namesurfer.lua",
+      "sha256": "7c660f0b5424dd3bc77a51ba1bcdc458ce350686f4c41841b17ddaa88dd8dba9"
+    },
+    {
+      "kind": "dns",
+      "id": "nearlyfreespeech",
+      "version": "1.0.0",
+      "name": "NearlyFreeSpeech.NET",
+      "path": "main/dns/nearlyfreespeech/nearlyfreespeech.lua",
+      "lua": "nearlyfreespeech.lua",
+      "sha256": "def3355b11a738a1a5b842a114396f5ac61516db32ffcfec720380ca0d177f26"
+    },
+    {
+      "kind": "dns",
+      "id": "nederhost",
+      "version": "1.0.0",
+      "name": "NederHost",
+      "path": "main/dns/nederhost/nederhost.lua",
+      "lua": "nederhost.lua",
+      "sha256": "ddd04babd3d4072a609c785c1cb1b4a22531aa6dbfe0bf9c5f7ad9c5a8aebeeb"
+    },
+    {
+      "kind": "dns",
+      "id": "neodigit",
+      "version": "1.0.0",
+      "name": "Neodigit",
+      "path": "main/dns/neodigit/neodigit.lua",
+      "lua": "neodigit.lua",
+      "sha256": "adda345063f320591bcfcf4d0fddbfa1d0df5509936cfe304b251c132fe09946"
+    },
+    {
+      "kind": "dns",
+      "id": "netcup",
+      "version": "1.0.0",
+      "name": "Netcup (Legacy API)",
+      "path": "main/dns/netcup/netcup.lua",
+      "lua": "netcup.lua",
+      "sha256": "03f995e9c16898ff1bb715a1296c04b8a4bb7c20114be9dbb5d2da0be5330ac7"
+    },
+    {
+      "kind": "dns",
+      "id": "netcupv1",
+      "version": "1.0.0",
+      "name": "Netcup v1",
+      "path": "main/dns/netcupv1/netcupv1.lua",
+      "lua": "netcupv1.lua",
+      "sha256": "b07feb951e55742adcf1bad4e3141d94776e5790dbae73dda9718b3ac7828749"
+    },
+    {
+      "kind": "dns",
+      "id": "netlify",
+      "version": "1.0.0",
+      "name": "Netlify",
+      "path": "main/dns/netlify/netlify.lua",
+      "lua": "netlify.lua",
+      "sha256": "770a67ef0a986b149d9bc0988c01b20c468e31bd28b6fc16431f0720b18721e3"
+    },
+    {
+      "kind": "dns",
+      "id": "netnod",
+      "version": "1.0.0",
+      "name": "Netnod",
+      "path": "main/dns/netnod/netnod.lua",
+      "lua": "netnod.lua",
+      "sha256": "4757e3b561e71fc6fd3a314e592e7eee86967204f2c37328ab447e6ab1f1cf08"
+    },
+    {
+      "kind": "dns",
+      "id": "nexdns",
+      "version": "1.0.0",
+      "name": "NexDNS",
+      "path": "main/dns/nexdns/nexdns.lua",
+      "lua": "nexdns.lua",
+      "sha256": "90860d9ae1a828b2a4d545cf077d951b51eff42d82daf55741c80640e7acea52"
+    },
+    {
+      "kind": "dns",
+      "id": "ngenix",
+      "version": "1.0.0",
+      "name": "Ngenix",
+      "path": "main/dns/ngenix/ngenix.lua",
+      "lua": "ngenix.lua",
+      "sha256": "58f6940174b1f35bc131cc291244929295621b491d32098b6a0ddfe11faa1c18"
+    },
+    {
+      "kind": "dns",
+      "id": "nicmanager",
+      "version": "1.0.0",
+      "name": "Nicmanager",
+      "path": "main/dns/nicmanager/nicmanager.lua",
+      "lua": "nicmanager.lua",
+      "sha256": "61bc2f37113f80585b3e1c9c65915314a72d5256f247b2378159b57a27eebe85"
+    },
+    {
+      "kind": "dns",
+      "id": "nicru",
+      "version": "1.0.0",
+      "name": "RU CENTER",
+      "path": "main/dns/nicru/nicru.lua",
+      "lua": "nicru.lua",
+      "sha256": "8b26f45da9668ad91e48d746ae2086426b9b24352ec9ddd678738c691b6d366c"
+    },
+    {
+      "kind": "dns",
+      "id": "nifcloud",
+      "version": "1.0.0",
+      "name": "NIFCloud",
+      "path": "main/dns/nifcloud/nifcloud.lua",
+      "lua": "nifcloud.lua",
+      "sha256": "77acef9bdf78ab38b028917e77dc8ede218f0a4edf014a73d095f05f66e5d549"
+    },
+    {
+      "kind": "dns",
+      "id": "njalla",
+      "version": "1.0.0",
+      "name": "Njalla",
+      "path": "main/dns/njalla/njalla.lua",
+      "lua": "njalla.lua",
+      "sha256": "b4c9007aaa264b02a32566cf9978766e476b00ce7a26c7768e7dfb07dac79b63"
+    },
+    {
+      "kind": "dns",
+      "id": "nodion",
+      "version": "1.0.0",
+      "name": "Nodion",
+      "path": "main/dns/nodion/nodion.lua",
+      "lua": "nodion.lua",
+      "sha256": "c32113fc23a206d15bdddf3859d906d6f3e4329616c61592bac7be94aa3685e9"
+    },
+    {
+      "kind": "dns",
+      "id": "nordname",
+      "version": "1.0.0",
+      "name": "NordName",
+      "path": "main/dns/nordname/nordname.lua",
+      "lua": "nordname.lua",
+      "sha256": "b9445c8159c4f282f7bc4572c9677289eb129c2668a6a8de56e974795ced37ae"
+    },
+    {
+      "kind": "dns",
+      "id": "ns1",
+      "version": "1.0.0",
+      "name": "NS1",
+      "path": "main/dns/ns1/ns1.lua",
+      "lua": "ns1.lua",
+      "sha256": "4d99c21e07e913fe126a75b99b479dc70a750c84a043016af864dfa79a377292"
+    },
+    {
+      "kind": "dns",
+      "id": "octenium",
+      "version": "1.0.0",
+      "name": "Octenium",
+      "path": "main/dns/octenium/octenium.lua",
+      "lua": "octenium.lua",
+      "sha256": "02a1acb98a6eda872e5a0b2222a6369a599a267eee16eaa32f8115e8f5fc73c7"
+    },
+    {
+      "kind": "dns",
+      "id": "omglol",
+      "version": "1.0.0",
+      "name": "omg.lol",
+      "path": "main/dns/omglol/omglol.lua",
+      "lua": "omglol.lua",
+      "sha256": "54ef0c2d86046b76969cc67036c9b75640fcb97967af0592cc23d5c15e4a40e4"
+    },
+    {
+      "kind": "dns",
+      "id": "onecloudru",
+      "version": "1.0.0",
+      "name": "1cloud.ru",
+      "path": "main/dns/onecloudru/onecloudru.lua",
+      "lua": "onecloudru.lua",
+      "sha256": "f10a93f32a5a741fbf7ccbad28cc37a0014fcee86cf99d45e4596a829cf5e6c8"
+    },
+    {
+      "kind": "dns",
+      "id": "onlinenet",
+      "version": "1.0.0",
+      "name": "Online.net",
+      "path": "main/dns/onlinenet/onlinenet.lua",
+      "lua": "onlinenet.lua",
+      "sha256": "379f07cf818cd098b398de99402dc58998fc7a2d452f5701fb6611796425fdce"
+    },
+    {
+      "kind": "dns",
+      "id": "openprovider",
+      "version": "1.0.0",
+      "name": "Openprovider",
+      "path": "main/dns/openprovider/openprovider.lua",
+      "lua": "openprovider.lua",
+      "sha256": "5311e3830209af4e6e218cba22bea453bc3e8f89bd8e4589234face698c4d45d"
+    },
+    {
+      "kind": "dns",
+      "id": "opusdns",
+      "version": "1.0.0",
+      "name": "OpusDNS",
+      "path": "main/dns/opusdns/opusdns.lua",
+      "lua": "opusdns.lua",
+      "sha256": "fb964545c3c8836ec3b2b955856c49b60e5a6f9b4ad93d94bba65d6e7387b4d5"
+    },
+    {
+      "kind": "dns",
+      "id": "oraclecloud",
+      "version": "1.0.0",
+      "name": "Oracle Cloud DNS",
+      "path": "main/dns/oraclecloud/oraclecloud.lua",
+      "lua": "oraclecloud.lua",
+      "sha256": "006a907f9c9406e0e211fabf1d279f059a131a34a0f60f13857fccca530e6387"
+    },
+    {
+      "kind": "dns",
+      "id": "otc",
+      "version": "1.0.0",
+      "name": "Open Telekom Cloud",
+      "path": "main/dns/otc/otc.lua",
+      "lua": "otc.lua",
+      "sha256": "7af6a2523b9754c4989f75b5f9c08d961b395f7331a87020b0c593ccf5b49c75"
+    },
+    {
+      "kind": "dns",
+      "id": "ovh",
+      "version": "1.0.0",
+      "name": "OVH",
+      "path": "main/dns/ovh/ovh.lua",
+      "lua": "ovh.lua",
+      "sha256": "8ee8d5f3923d18a48c98949f315c36c17cfcb0e7f81533e75a0b0115e2268dae"
+    },
+    {
+      "kind": "dns",
+      "id": "pdns",
+      "version": "1.0.0",
+      "name": "PowerDNS",
+      "path": "main/dns/pdns/pdns.lua",
+      "lua": "pdns.lua",
+      "sha256": "4d58491206c57b8003f5bd33d0828155f807c2a3b62041378fae4e0842fc34a3"
+    },
+    {
+      "kind": "dns",
+      "id": "plesk",
+      "version": "1.0.0",
+      "name": "Plesk",
+      "path": "main/dns/plesk/plesk.lua",
+      "lua": "plesk.lua",
+      "sha256": "c43b354a98b5f2db3af037a6880947656b4643f04a916b1e9ae21116011c95d4"
+    },
+    {
+      "kind": "dns",
+      "id": "pointdns",
+      "version": "1.0.0",
+      "name": "PointDNS/PointHQ",
+      "path": "main/dns/pointdns/pointdns.lua",
+      "lua": "pointdns.lua",
+      "sha256": "44f5fe17986941468a019f8d1abb2f82e6c4b037e1fad5bbf793168f12ab08e8"
+    },
+    {
+      "kind": "dns",
+      "id": "porkbun",
+      "version": "1.0.0",
+      "name": "Porkbun",
+      "path": "main/dns/porkbun/porkbun.lua",
+      "lua": "porkbun.lua",
+      "sha256": "c40938d18789ed1bfdd3e8c8beef7f014dc0e9791f0caba84e37d04129d56201"
+    },
+    {
+      "kind": "dns",
+      "id": "poweradmin",
+      "version": "1.0.0",
+      "name": "Poweradmin",
+      "path": "main/dns/poweradmin/poweradmin.lua",
+      "lua": "poweradmin.lua",
+      "sha256": "9258c7466c047608068860777e3c9cd0369ae67ac973666ad224192ad14b8544"
+    },
+    {
+      "kind": "dns",
+      "id": "primedns",
+      "version": "1.0.0",
+      "name": "PrimeDNS",
+      "path": "main/dns/primedns/primedns.lua",
+      "lua": "primedns.lua",
+      "sha256": "05c5d5b25a464d7378bfc24543751b62adceae705a2f6c49c1e75b6c75600189"
+    },
+    {
+      "kind": "dns",
+      "id": "rackspace",
+      "version": "1.0.0",
+      "name": "Rackspace",
+      "path": "main/dns/rackspace/rackspace.lua",
+      "lua": "rackspace.lua",
+      "sha256": "e08b1db0e8a2b72ccf4d3e84d73578333d313f85922b18dc28941082e8a96965"
+    },
+    {
+      "kind": "dns",
+      "id": "rage4",
+      "version": "1.0.0",
+      "name": "Rage4",
+      "path": "main/dns/rage4/rage4.lua",
+      "lua": "rage4.lua",
+      "sha256": "4e5f3d5610515b0506f26d41d8cdf6e78e13db2d9c2baf8bf6f825d692e5f246"
+    },
+    {
+      "kind": "dns",
+      "id": "rainyun",
+      "version": "1.0.0",
+      "name": "Rainyun DNS",
+      "path": "main/dns/rainyun/rainyun.lua",
+      "lua": "rainyun.lua",
+      "sha256": "e44f68c14c6e88c43ba07993d0b72caf2f6b94e4bad451b40f3d7717f741d744"
+    },
+    {
+      "kind": "dns",
+      "id": "rcodezero",
+      "version": "1.0.0",
+      "name": "RcodeZero Anycast network",
+      "path": "main/dns/rcodezero/rcodezero.lua",
+      "lua": "rcodezero.lua",
+      "sha256": "b73291459478779caaa8588e8a9c2f4b1ef749945fb03a09f4fcbedbfc432af1"
+    },
+    {
+      "kind": "dns",
+      "id": "regfish",
+      "version": "1.0.0",
+      "name": "Regfish",
+      "path": "main/dns/regfish/regfish.lua",
+      "lua": "regfish.lua",
+      "sha256": "75f378dca6a093cc56abfd3ad57b0554de1eccf8b359d18689a76e3bae676d8e"
+    },
+    {
+      "kind": "dns",
+      "id": "regru",
+      "version": "1.0.0",
+      "name": "reg.ru DNS",
+      "path": "main/dns/regru/regru.lua",
+      "lua": "regru.lua",
+      "sha256": "56ba120edc68af0e5d8568c7067311c49152387c795c8d96e34c6e090479a511"
+    },
+    {
+      "kind": "dns",
+      "id": "rimuhosting",
+      "version": "1.0.0",
+      "name": "RimuHosting DNS",
+      "path": "main/dns/rimuhosting/rimuhosting.lua",
+      "lua": "rimuhosting.lua",
+      "sha256": "26b2752d2d218ea320e5eadcd4acca28dd377b522c3c720066adaebd1be2dfa3"
+    },
+    {
+      "kind": "dns",
+      "id": "route53",
+      "version": "1.0.0",
+      "name": "AWS Route 53",
+      "path": "main/dns/route53/route53.lua",
+      "lua": "route53.lua",
+      "sha256": "4a4d43455672699afd267ce0b95af589a563ba14cda4c4de3a87f73effed3ca3"
+    },
+    {
+      "kind": "dns",
+      "id": "safedns",
+      "version": "1.0.0",
+      "name": "ANS SafeDNS",
+      "path": "main/dns/safedns/safedns.lua",
+      "lua": "safedns.lua",
+      "sha256": "a983346be8b1465f808979851bc7a89211f8ad348ea51efb344234635fbb9d8a"
+    },
+    {
+      "kind": "dns",
+      "id": "sakuracloud",
+      "version": "1.0.0",
+      "name": "SakuraCloud DNS",
+      "path": "main/dns/sakuracloud/sakuracloud.lua",
+      "lua": "sakuracloud.lua",
+      "sha256": "e5be1dba4de6dfe8c6992d7e3c7721fa8e23d1eebe79bd607abd46f6983a426e"
+    },
+    {
+      "kind": "dns",
+      "id": "scaleway",
+      "version": "1.0.0",
+      "name": "Scaleway Domains API",
+      "path": "main/dns/scaleway/scaleway.lua",
+      "lua": "scaleway.lua",
+      "sha256": "33d9d83a11fb088708a55b7fcc1c05622d73b6355f2fc4e8f2c21e8402fc2d56"
+    },
+    {
+      "kind": "dns",
+      "id": "scannet",
+      "version": "1.0.0",
+      "name": "ScanNet",
+      "path": "main/dns/scannet/scannet.lua",
+      "lua": "scannet.lua",
+      "sha256": "1568098740bf3e538fc0c0ed518f7dc0a06b4a168ecbbea7448bc7131070007d"
+    },
+    {
+      "kind": "dns",
+      "id": "selectel",
+      "version": "1.0.0",
+      "name": "Selectel Domains API",
+      "path": "main/dns/selectel/selectel.lua",
+      "lua": "selectel.lua",
+      "sha256": "d84de9903613ce6a5e45a8fc82d07461113716b63d8c7aa8e403c2d755fdf39c"
+    },
+    {
+      "kind": "dns",
+      "id": "selectelv2",
+      "version": "1.0.0",
+      "name": "Selectel v2",
+      "path": "main/dns/selectelv2/selectelv2.lua",
+      "lua": "selectelv2.lua",
+      "sha256": "399411bec67ca5e11d4340afe29ee768a5aabe18387522934a297e9fa1bec82d"
+    },
+    {
+      "kind": "dns",
+      "id": "selfhostde",
+      "version": "1.0.0",
+      "name": "SelfHost.(de|eu)",
+      "path": "main/dns/selfhostde/selfhostde.lua",
+      "lua": "selfhostde.lua",
+      "sha256": "244a81da5b8a3aa7b0afcb1757bbbec3cc77efd5c353c914808cc0cdbe2cc5a4"
+    },
+    {
+      "kind": "dns",
+      "id": "selfhostdev2",
+      "version": "1.0.0",
+      "name": "SelfHost.(de|eu)",
+      "path": "main/dns/selfhostdev2/selfhostdev2.lua",
+      "lua": "selfhostdev2.lua",
+      "sha256": "018c2936d400c42d4500dc1bd09e45e336451beb2b4fc0779bd351b8d3f420ae"
+    },
+    {
+      "kind": "dns",
+      "id": "servercow",
+      "version": "1.0.0",
+      "name": "Servercow",
+      "path": "main/dns/servercow/servercow.lua",
+      "lua": "servercow.lua",
+      "sha256": "968027db33190fea3232cfe2bbcde7a5bd931a50a8fd3f55072438ac2d5273d4"
+    },
+    {
+      "kind": "dns",
+      "id": "shellrent",
+      "version": "1.0.0",
+      "name": "Shellrent",
+      "path": "main/dns/shellrent/shellrent.lua",
+      "lua": "shellrent.lua",
+      "sha256": "4897b9c6faf732dd2bbe9dbdb9c982bafba96e396a2cc178bd94e8cfcf256c93"
+    },
+    {
+      "kind": "dns",
+      "id": "simply",
+      "version": "1.0.0",
+      "name": "Simply.com",
+      "path": "main/dns/simply/simply.lua",
+      "lua": "simply.lua",
+      "sha256": "d4c77a5380cd79698dfe148d6a8400ff06b5353f3c9dd9873ff833cc0b44754a"
+    },
+    {
+      "kind": "dns",
+      "id": "sonic",
+      "version": "1.0.0",
+      "name": "Sonic",
+      "path": "main/dns/sonic/sonic.lua",
+      "lua": "sonic.lua",
+      "sha256": "b71e602cc02acb07b854e13cc0a553b7cb3abfedd93d372e5b9cbaf9712ee5b4"
+    },
+    {
+      "kind": "dns",
+      "id": "spaceship",
+      "version": "1.0.0",
+      "name": "Spaceship",
+      "path": "main/dns/spaceship/spaceship.lua",
+      "lua": "spaceship.lua",
+      "sha256": "8cc6b98bb356557304f1e8fd1d0080b74ccff5b2e2ebb117d93234f3ae1eac8d"
+    },
+    {
+      "kind": "dns",
+      "id": "stackpath",
+      "version": "1.0.0",
+      "name": "Stackpath",
+      "path": "main/dns/stackpath/stackpath.lua",
+      "lua": "stackpath.lua",
+      "sha256": "723dcdb36c4c617f63287587a761b20805931650fb3b6388ab86977c29092ccf"
+    },
+    {
+      "kind": "dns",
+      "id": "syse",
+      "version": "1.0.0",
+      "name": "Syse",
+      "path": "main/dns/syse/syse.lua",
+      "lua": "syse.lua",
+      "sha256": "9767a812849bd34f8ed04936d27f0cb2f459efbc021586e84c76337ea5f4aafb"
+    },
+    {
+      "kind": "dns",
+      "id": "technitium",
+      "version": "1.0.0",
+      "name": "Technitium",
+      "path": "main/dns/technitium/technitium.lua",
+      "lua": "technitium.lua",
+      "sha256": "ec049ef912d19dc676ef5208cf7ef83e8e7cb9e6f47b8ccdd1f0c5c643668f28"
+    },
+    {
+      "kind": "dns",
+      "id": "tele3",
+      "version": "1.0.0",
+      "name": "Tele3",
+      "path": "main/dns/tele3/tele3.lua",
+      "lua": "tele3.lua",
+      "sha256": "3c6989467cdc4eadf9964253e8a2195783ef515c88c2f88701a6f2c992460adb"
+    },
+    {
+      "kind": "dns",
+      "id": "tencentcloud",
+      "version": "1.0.0",
+      "name": "Tencent Cloud DNS",
+      "path": "main/dns/tencentcloud/tencentcloud.lua",
+      "lua": "tencentcloud.lua",
+      "sha256": "c309f8ad91926a4eb79929b309f0a1b45f8ac0110406fc6338f380c36eb61505"
+    },
+    {
+      "kind": "dns",
+      "id": "timewebcloud",
+      "version": "1.0.0",
+      "name": "Timeweb Cloud",
+      "path": "main/dns/timewebcloud/timewebcloud.lua",
+      "lua": "timewebcloud.lua",
+      "sha256": "b334d93eb5d23ac6c1cb783fb5ee3effd47b6c27dc6c2c04c41d343f4c46967b"
+    },
+    {
+      "kind": "dns",
+      "id": "todaynic",
+      "version": "1.0.0",
+      "name": "TodayNIC",
+      "path": "main/dns/todaynic/todaynic.lua",
+      "lua": "todaynic.lua",
+      "sha256": "ff28207a0eb53deb907453de36b779ac8e6413aef71ac9235c61bca3173b6f82"
+    },
+    {
+      "kind": "dns",
+      "id": "transip",
+      "version": "1.0.0",
+      "name": "TransIP",
+      "path": "main/dns/transip/transip.lua",
+      "lua": "transip.lua",
+      "sha256": "fb604d742e56e3147e0e72c406fb59674bbff69d5108121ae05fc55fcc59c9df"
+    },
+    {
+      "kind": "dns",
+      "id": "ucloud",
+      "version": "1.0.0",
+      "name": "UCloud",
+      "path": "main/dns/ucloud/ucloud.lua",
+      "lua": "ucloud.lua",
+      "sha256": "880ba38c6134b29a0ded0d9559c6041bc668da1d66b0700639a26e35895942d0"
+    },
+    {
+      "kind": "dns",
+      "id": "ultradns",
+      "version": "1.0.0",
+      "name": "UltraDNS",
+      "path": "main/dns/ultradns/ultradns.lua",
+      "lua": "ultradns.lua",
+      "sha256": "1ad98daf3c3ccf3897c93299f20778caddf3e680e76991b10727b7c487725847"
+    },
+    {
+      "kind": "dns",
+      "id": "uniteddomains",
+      "version": "1.0.0",
+      "name": "United-Domains",
+      "path": "main/dns/uniteddomains/uniteddomains.lua",
+      "lua": "uniteddomains.lua",
+      "sha256": "445603faa4557bac645839a24c8f2df6c9c544af2eed59eba769dae8fcfee2c1"
+    },
+    {
+      "kind": "dns",
+      "id": "variomedia",
+      "version": "1.0.0",
+      "name": "Variomedia DNS",
+      "path": "main/dns/variomedia/variomedia.lua",
+      "lua": "variomedia.lua",
+      "sha256": "756bb8ebe7a2f2500f906ed89275d869e90dbe5ae76351fe8af34b32f92b57a4"
+    },
+    {
+      "kind": "dns",
+      "id": "veesp",
+      "version": "1.0.0",
+      "name": "Veesp",
+      "path": "main/dns/veesp/veesp.lua",
+      "lua": "veesp.lua",
+      "sha256": "9a41fe3e3df5687c74037f91c967e058a72d760145e494d021e49dc5df88392e"
+    },
+    {
+      "kind": "dns",
+      "id": "vegadns",
+      "version": "1.0.0",
+      "name": "VegaDNS",
+      "path": "main/dns/vegadns/vegadns.lua",
+      "lua": "vegadns.lua",
+      "sha256": "0b4f751cbf3efe21be71ae55a92e96e3b5a75b65a95dff599d0eba6eb8c127d8"
+    },
+    {
+      "kind": "dns",
+      "id": "vercel",
+      "version": "1.0.0",
+      "name": "Vercel",
+      "path": "main/dns/vercel/vercel.lua",
+      "lua": "vercel.lua",
+      "sha256": "2839fb94fcd4e267d75720193eb705cd0f79972911cc4eb6d8ec38dde0b92c48"
+    },
+    {
+      "kind": "dns",
+      "id": "versio",
+      "version": "1.0.0",
+      "name": "Versio DNS",
+      "path": "main/dns/versio/versio.lua",
+      "lua": "versio.lua",
+      "sha256": "ca6cee41a3397731831fa358489da357b8cbcc24d6bafb4c8197f5830cad10c9"
+    },
+    {
+      "kind": "dns",
+      "id": "vinyldns",
+      "version": "1.0.0",
+      "name": "VinylDNS",
+      "path": "main/dns/vinyldns/vinyldns.lua",
+      "lua": "vinyldns.lua",
+      "sha256": "f7e0ebe5bcf3805dc0411f75a83ee13212b5e6a157ebf1cefcff97290a9894cf"
+    },
+    {
+      "kind": "dns",
+      "id": "virtualname",
+      "version": "1.0.0",
+      "name": "Virtualname DNS",
+      "path": "main/dns/virtualname/virtualname.lua",
+      "lua": "virtualname.lua",
+      "sha256": "44c70046034ecb77aaedad52146ffb5575fc4ae9f8661ed1fa5f6d7489b7441c"
+    },
+    {
+      "kind": "dns",
+      "id": "vkcloud",
+      "version": "1.0.0",
+      "name": "VK Cloud",
+      "path": "main/dns/vkcloud/vkcloud.lua",
+      "lua": "vkcloud.lua",
+      "sha256": "736457dd81bc1745c3711bbe3d00739c1c1229cad13c97faa999320ac851e6ed"
+    },
+    {
+      "kind": "dns",
+      "id": "volcengine",
+      "version": "1.0.0",
+      "name": "Volcano Engine/火山引擎",
+      "path": "main/dns/volcengine/volcengine.lua",
+      "lua": "volcengine.lua",
+      "sha256": "11d04a51982d4531f1d61218956601d4636729eadca6bf454f3ad7c4a86b520b"
+    },
+    {
+      "kind": "dns",
+      "id": "vscale",
+      "version": "1.0.0",
+      "name": "Vscale Domains API",
+      "path": "main/dns/vscale/vscale.lua",
+      "lua": "vscale.lua",
+      "sha256": "ee8c925ce7879e5bcc0bc78c29b02e8d66e80da73b56129f5fef5819d1d87a76"
+    },
+    {
+      "kind": "dns",
+      "id": "vultr",
+      "version": "1.0.0",
+      "name": "Vultr",
+      "path": "main/dns/vultr/vultr.lua",
+      "lua": "vultr.lua",
+      "sha256": "1aa393b214b03f45098a7f4a90de695fae29d755252246205a43c76a77ec823b"
+    },
+    {
+      "kind": "dns",
+      "id": "wannafind",
+      "version": "1.0.0",
+      "name": "Wannafind",
+      "path": "main/dns/wannafind/wannafind.lua",
+      "lua": "wannafind.lua",
+      "sha256": "a69f1afec28e3c7471d44c62f324a1b467924587aa63697b7a46d87ea244748a"
+    },
+    {
+      "kind": "dns",
+      "id": "webglobe",
+      "version": "1.0.0",
+      "name": "Webglobe",
+      "path": "main/dns/webglobe/webglobe.lua",
+      "lua": "webglobe.lua",
+      "sha256": "6c1b6f1bc360a9399494778ed4ec84f05a5881b114354dc69cabdb7065982215"
+    },
+    {
+      "kind": "dns",
+      "id": "webnames",
+      "version": "1.0.0",
+      "name": "webnames.ru DNS",
+      "path": "main/dns/webnames/webnames.lua",
+      "lua": "webnames.lua",
+      "sha256": "9c0caaa0a018c316dc51082994ad148ff6f66c2fe856e2eedd5285e3f5638c59"
+    },
+    {
+      "kind": "dns",
+      "id": "webnamesca",
+      "version": "1.0.0",
+      "name": "webnames.ca",
+      "path": "main/dns/webnamesca/webnamesca.lua",
+      "lua": "webnamesca.lua",
+      "sha256": "af65fd501625525168d1cbe4663e6c205e2025c0a73629d882b73f101f0e52c4"
+    },
+    {
+      "kind": "dns",
+      "id": "websupport",
+      "version": "1.0.0",
+      "name": "Websupport",
+      "path": "main/dns/websupport/websupport.lua",
+      "lua": "websupport.lua",
+      "sha256": "89d3bb1a000517ae9faed4b9307cb52c99197751e9c0916d1bda5dee6f7028a0"
+    },
+    {
+      "kind": "dns",
+      "id": "wedos",
+      "version": "1.0.0",
+      "name": "WEDOS",
+      "path": "main/dns/wedos/wedos.lua",
+      "lua": "wedos.lua",
+      "sha256": "2540ac09dda58818a3608d9f3a1898e2644fd8cfb41bfe6a684a0d1bd54789f5"
+    },
+    {
+      "kind": "dns",
+      "id": "westcn",
+      "version": "1.0.0",
+      "name": "West.cn",
+      "path": "main/dns/westcn/westcn.lua",
+      "lua": "westcn.lua",
+      "sha256": "9014beb484c7811c6495391430b069374522bb586c6c5d9e81295f4aeea951b7"
+    },
+    {
+      "kind": "dns",
+      "id": "xinnet",
+      "version": "1.0.0",
+      "name": "Xinnet",
+      "path": "main/dns/xinnet/xinnet.lua",
+      "lua": "xinnet.lua",
+      "sha256": "d5728f269de6cd8ee31c2d237e3231b84744fd6f396410a99797ba773f4f811e"
+    },
+    {
+      "kind": "dns",
+      "id": "yandex",
+      "version": "1.0.0",
+      "name": "Yandex PDD",
+      "path": "main/dns/yandex/yandex.lua",
+      "lua": "yandex.lua",
+      "sha256": "1295474d1e2dadc58b25b69ede71fee55fa7b53049510070258e6890c7282b1b"
+    },
+    {
+      "kind": "dns",
+      "id": "yandex360",
+      "version": "1.0.0",
+      "name": "Yandex 360",
+      "path": "main/dns/yandex360/yandex360.lua",
+      "lua": "yandex360.lua",
+      "sha256": "cbc43b202ca373aadf53d28b13b4c6487d49abf1923902905825f3a0546ba74f"
+    },
+    {
+      "kind": "dns",
+      "id": "yandexcloud",
+      "version": "1.0.0",
+      "name": "Yandex Cloud",
+      "path": "main/dns/yandexcloud/yandexcloud.lua",
+      "lua": "yandexcloud.lua",
+      "sha256": "c2df1f2054f55266694cc3e2364e40bee3642dc30cf2564b94020d688c24671f"
+    },
+    {
+      "kind": "dns",
+      "id": "zilore",
+      "version": "1.0.0",
+      "name": "Zilore",
+      "path": "main/dns/zilore/zilore.lua",
+      "lua": "zilore.lua",
+      "sha256": "8e166e84312fea64a4678904a98e233f381f400ce1aba010aeb71a9959309b15"
+    },
+    {
+      "kind": "dns",
+      "id": "zoneedit",
+      "version": "1.0.0",
+      "name": "ZoneEdit",
+      "path": "main/dns/zoneedit/zoneedit.lua",
+      "lua": "zoneedit.lua",
+      "sha256": "1b57c47b62a337e98ccdbbf8a45ca12983627683668eb186f8d3349ffbe4a0cc"
+    },
+    {
+      "kind": "dns",
+      "id": "zoneee",
+      "version": "1.0.0",
+      "name": "zone.ee",
+      "path": "main/dns/zoneee/zoneee.lua",
+      "lua": "zoneee.lua",
+      "sha256": "e465c96ba38ce9320f1b7639ec90559399ab1f1b934fadd505ac0fd41af53433"
+    },
+    {
+      "kind": "dns",
+      "id": "zonomi",
+      "version": "1.0.0",
+      "name": "Zonomi DNS",
+      "path": "main/dns/zonomi/zonomi.lua",
+      "lua": "zonomi.lua",
+      "sha256": "227b2ba20fa22d3246a89984e8d53fbe8c7fb176a8cc1f3c0d9cf116b16e1873"
     },
     {
       "kind": "notify",
-      "id": "all",
-      "version": "1.0.61",
-      "tag": "bundle_notify_all",
-      "name": "通知插件包",
-      "description": "包含全部官方通知渠道实现。",
-      "bundle": true,
-      "providers": [
-        "bark",
-        "chronocat",
-        "custom",
-        "dingtalk",
-        "feishu",
-        "gocqhttp",
-        "gotify",
-        "igot",
-        "ntfy",
-        "openilink",
-        "pushdeer",
-        "pushme",
-        "pushplus",
-        "serverchan",
-        "synology_chat",
-        "telegram",
-        "wecom_app",
-        "wecom_bot",
-        "wecom_smart",
-        "weplus",
-        "wpush",
-        "wxpusher",
-        "wxpusher_spt"
-      ],
-      "source_hash": "1c046f89cc505dd573e9bd587f4edee688f19ee9da44dd66052481e41d12da1a"
+      "id": "bark",
+      "version": "1.0.0",
+      "name": "Bark",
+      "path": "main/notify/bark/bark.lua",
+      "lua": "bark.lua",
+      "sha256": "f0c5fcfa50d8c19001a6975d802214e4b9189e9923b6ff6819d6ef35e2a7fb47"
+    },
+    {
+      "kind": "notify",
+      "id": "chronocat",
+      "version": "1.0.0",
+      "name": "ChronoCat",
+      "path": "main/notify/chronocat/chronocat.lua",
+      "lua": "chronocat.lua",
+      "sha256": "94c08933d212f3d086cecea7e610d9be443f2f6742a3d2e01da7f9414c0884e5"
+    },
+    {
+      "kind": "notify",
+      "id": "custom",
+      "version": "1.0.0",
+      "name": "Custom Webhook",
+      "path": "main/notify/custom/custom.lua",
+      "lua": "custom.lua",
+      "sha256": "626fa50f3ae470fa76fb10b9b4ffb75b9e381323a5ddc342b4433fa1b62357cf"
+    },
+    {
+      "kind": "notify",
+      "id": "dingtalk",
+      "version": "1.0.0",
+      "name": "DingTalk",
+      "path": "main/notify/dingtalk/dingtalk.lua",
+      "lua": "dingtalk.lua",
+      "sha256": "aad9d02d95eb9f8d1a8519e23d2dd2d3241b18cf5f1979c46f6be7d3f79c55cd"
+    },
+    {
+      "kind": "notify",
+      "id": "feishu",
+      "version": "1.0.0",
+      "name": "Feishu",
+      "path": "main/notify/feishu/feishu.lua",
+      "lua": "feishu.lua",
+      "sha256": "8cd4b2fbb5d01b1c116a0c9c159aa1adf42d973f66ea93036821a7e48dd81339"
+    },
+    {
+      "kind": "notify",
+      "id": "gocqhttp",
+      "version": "1.0.0",
+      "name": "go-cqhttp",
+      "path": "main/notify/gocqhttp/gocqhttp.lua",
+      "lua": "gocqhttp.lua",
+      "sha256": "c006723dd8c9248d3acaaac2679f58da72d0ba268583f8e4e554676c0e124f5b"
+    },
+    {
+      "kind": "notify",
+      "id": "gotify",
+      "version": "1.0.0",
+      "name": "Gotify",
+      "path": "main/notify/gotify/gotify.lua",
+      "lua": "gotify.lua",
+      "sha256": "a10a15f15f27e098d82a81051217a479410cbe245ba61de53391108463d12d1d"
+    },
+    {
+      "kind": "notify",
+      "id": "igot",
+      "version": "1.0.0",
+      "name": "iGot",
+      "path": "main/notify/igot/igot.lua",
+      "lua": "igot.lua",
+      "sha256": "37677539b1ad29302a6e735feeb366f4aa09b13b5db06847daebbe24d52c53f8"
+    },
+    {
+      "kind": "notify",
+      "id": "ntfy",
+      "version": "1.0.0",
+      "name": "ntfy",
+      "path": "main/notify/ntfy/ntfy.lua",
+      "lua": "ntfy.lua",
+      "sha256": "83de3dd7fdb14f0f5af30164a593cdbad4d915f6fa5a90788aa60e7b2acf7557"
+    },
+    {
+      "kind": "notify",
+      "id": "openilink",
+      "version": "1.0.0",
+      "name": "Open iLink",
+      "path": "main/notify/openilink/openilink.lua",
+      "lua": "openilink.lua",
+      "sha256": "de1cafdf0e1da9b64269e80178b9b293be0bc59ac6a50863b1fe0689edf44441"
+    },
+    {
+      "kind": "notify",
+      "id": "pushdeer",
+      "version": "1.0.0",
+      "name": "PushDeer",
+      "path": "main/notify/pushdeer/pushdeer.lua",
+      "lua": "pushdeer.lua",
+      "sha256": "7c58c12f1afb2be1fbffa71b1660a36656b98fc0f9f008e213464d0bc73c41f4"
+    },
+    {
+      "kind": "notify",
+      "id": "pushme",
+      "version": "1.0.0",
+      "name": "PushMe",
+      "path": "main/notify/pushme/pushme.lua",
+      "lua": "pushme.lua",
+      "sha256": "57a4811fdad9057e239dd988a2751e7ab66e7991b5ddc8042ef24dc11e8a0467"
+    },
+    {
+      "kind": "notify",
+      "id": "pushplus",
+      "version": "1.0.0",
+      "name": "PushPlus",
+      "path": "main/notify/pushplus/pushplus.lua",
+      "lua": "pushplus.lua",
+      "sha256": "bc9dc3dbc93dce75f82f5ad3504df756d590f028f659082f0f01e0c5e6ec276d"
+    },
+    {
+      "kind": "notify",
+      "id": "serverchan",
+      "version": "1.0.0",
+      "name": "ServerChan",
+      "path": "main/notify/serverchan/serverchan.lua",
+      "lua": "serverchan.lua",
+      "sha256": "fa26813b6af2bc24ff65ce98f517ad53170d339b2085e270dc8b0df0ec58f344"
+    },
+    {
+      "kind": "notify",
+      "id": "synology_chat",
+      "version": "1.0.0",
+      "name": "Synology Chat",
+      "path": "main/notify/synology_chat/synology_chat.lua",
+      "lua": "synology_chat.lua",
+      "sha256": "851bf8fbd3574f4d5ad12690be303aabd47d41e48946e0c7b104e335fd519c3a"
+    },
+    {
+      "kind": "notify",
+      "id": "telegram",
+      "version": "1.0.0",
+      "name": "Telegram",
+      "path": "main/notify/telegram/telegram.lua",
+      "lua": "telegram.lua",
+      "sha256": "cf5160a5573c4a544e6718bc01a7706c58003c54e3d352f769218ec67529a84a"
+    },
+    {
+      "kind": "notify",
+      "id": "wecom_app",
+      "version": "1.0.0",
+      "name": "WeCom App",
+      "path": "main/notify/wecom_app/wecom_app.lua",
+      "lua": "wecom_app.lua",
+      "sha256": "1b9d4c14d2b355c9e06b76fc0b82a6c508a438b2891136adf3c3f6e9d421b909"
+    },
+    {
+      "kind": "notify",
+      "id": "wecom_bot",
+      "version": "1.0.0",
+      "name": "WeCom Bot",
+      "path": "main/notify/wecom_bot/wecom_bot.lua",
+      "lua": "wecom_bot.lua",
+      "sha256": "eeb3a1bad41c39413aa96dd37c535715f64bb7d66e26aa20ca3f5f3f6f20ea49"
+    },
+    {
+      "kind": "notify",
+      "id": "wecom_smart",
+      "version": "1.0.0",
+      "name": "WeCom Smart",
+      "path": "main/notify/wecom_smart/wecom_smart.lua",
+      "lua": "wecom_smart.lua",
+      "sha256": "82c447de2d8d8aaa1cfe376511f49fe90b813431438be99ba6497ec72eaa7c8f"
+    },
+    {
+      "kind": "notify",
+      "id": "weplus",
+      "version": "1.0.0",
+      "name": "WePlus",
+      "path": "main/notify/weplus/weplus.lua",
+      "lua": "weplus.lua",
+      "sha256": "6e390e19a2d326bb3d53f89ba55731a02bc548329278b4b5f988357b05446fe0"
+    },
+    {
+      "kind": "notify",
+      "id": "wpush",
+      "version": "1.0.0",
+      "name": "WPush",
+      "path": "main/notify/wpush/wpush.lua",
+      "lua": "wpush.lua",
+      "sha256": "cc980adc4c38737b11b2ed326a030cfb0cf82688aa89dde7ed7e6854275b5582"
+    },
+    {
+      "kind": "notify",
+      "id": "wxpusher",
+      "version": "1.0.0",
+      "name": "WxPusher",
+      "path": "main/notify/wxpusher/wxpusher.lua",
+      "lua": "wxpusher.lua",
+      "sha256": "4189a7aee6df76e3e35fb6f9d11da785efd8a94a0447985992b03d19044d24fd"
+    },
+    {
+      "kind": "notify",
+      "id": "wxpusher_spt",
+      "version": "1.0.0",
+      "name": "WxPusher SPT",
+      "path": "main/notify/wxpusher_spt/wxpusher_spt.lua",
+      "lua": "wxpusher_spt.lua",
+      "sha256": "2aafc62b9aaf2df2cac89961a73d8bdadfba44f761bc06597fefe0209f8c197b"
     }
   ]
 }
-

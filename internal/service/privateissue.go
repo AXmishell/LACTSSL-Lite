@@ -26,6 +26,9 @@ func IssuePrivateCertificate(ca *model.PrivateCA, req PrivateCertRequest) (*ACME
 	if ca == nil {
 		return nil, i18n.E("task.error.private_ca_not_found")
 	}
+	if err := validateCAIssuingPolicy(ca); err != nil {
+		return nil, err
+	}
 	if len(req.Domains) == 0 {
 		return nil, i18n.E("service.acme.domains_empty")
 	}

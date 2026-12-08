@@ -20,18 +20,20 @@ type TaskInput struct {
 	DNSAccountID int64            `json:"dns_account_id"`
 	DNSRoutes    []model.DNSRoute `json:"dns_routes"`
 	// PreservedDNSRoutes 仅供更新任务时沿用已保存的多账户快照，不来自客户端 JSON。
-	PreservedDNSRoutes []model.DNSRoute       `json:"-"`
-	CA                 string                 `json:"ca"`
-	CAPoolID           int64                  `json:"ca_pool_id"`
-	KeyType            string                 `json:"key_type"`
-	NoKeyStorage       bool                   `json:"no_key_storage"`
-	AutoRenew          bool                   `json:"auto_renew"`
-	RenewDays          int                    `json:"renew_days"`
-	DeployIDs          []int64                `json:"deploy_ids"`
-	Pipeline           []model.PipelineNode   `json:"pipeline"`
-	FlowMode           string                 `json:"flow_mode"`
-	TargetFlow         model.TargetFlowConfig `json:"target_flow"`
-	Enabled            bool                   `json:"enabled"`
+	PreservedDNSRoutes []model.DNSRoute     `json:"-"`
+	CA                 string               `json:"ca"`
+	CAPoolID           int64                `json:"ca_pool_id"`
+	KeyType            string               `json:"key_type"`
+	NoKeyStorage       bool                 `json:"no_key_storage"`
+	AutoRenew          bool                 `json:"auto_renew"`
+	RenewDays          int                  `json:"renew_days"`
+	DeployIDs          []int64              `json:"deploy_ids"`
+	Pipeline           []model.PipelineNode `json:"pipeline"`
+	FlowMode           string               `json:"flow_mode"`
+	// PublicCA 仅供目标流程预览/分组接口声明是否会使用公共 CA，不落库。
+	PublicCA   *bool                  `json:"public_ca,omitempty"`
+	TargetFlow model.TargetFlowConfig `json:"target_flow"`
+	Enabled    bool                   `json:"enabled"`
 }
 
 // TaskService 负责任务配置的校验、规范化与调度时间计算。

@@ -1031,6 +1031,7 @@
   "service.zotrus.order_stale": "タスクのドメインまたは鍵種別が変更されました。タスクを再実行して新しい ZoTrus 注文を作成してください。",
   "service.private_ca.ca_required": "プライベート CA を選択してください",
   "service.private_ca.ca_not_signing": "プライベート CA に証明書署名の用途がないため、証明書を発行できません",
+  "service.private_ca.ca_not_for_issuing": "このプライベート CA は証明書の発行に使用できない設定です。SSL 証明書は中間 CA から発行してください",
   "service.private_ca.ca_expired": "プライベート CA の有効期限が切れているため、証明書を発行できません",
   "service.private_ca.csr_required": "CSR は空にできません",
   "service.private_ca.csr_signature_invalid": "CSR 署名の検証に失敗しました: {error}",

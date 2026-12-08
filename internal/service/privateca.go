@@ -24,6 +24,7 @@ import (
 
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
+	"lactssl/internal/util"
 )
 
 // PrivateCARequest 描述生成私有 CA 所需的参数。
@@ -43,19 +44,22 @@ type PrivateCARequest struct {
 	ParentCertPEM      string
 	ParentKeyPEM       string
 	PathLen            *int
-	KeyUsage           []string
-	ExtKeyUsage        []string
-	DNSNames           []string
-	IPAddresses        []string
-	PermittedDNS       []string
-	ExcludedDNS        []string
-	PermittedIPs       []string
-	ExcludedIPs        []string
-	CRLURLs            []string
-	OCSPURLs           []string
-	IssuerURL          string
-	PolicyOIDs         []string
-	CPSURL             string
+	// NotForIssuing 仅对根 CA 生效：标记后该 CA 只作为信任锚，
+	// 不用于签发 SSL 证书，但签发中间 CA 不受限制。
+	NotForIssuing bool
+	KeyUsage      []string
+	ExtKeyUsage   []string
+	DNSNames      []string
+	IPAddresses   []string
+	PermittedDNS  []string
+	ExcludedDNS   []string
+	PermittedIPs  []string
+	ExcludedIPs   []string
+	CRLURLs       []string
+	OCSPURLs      []string
+	IssuerURL     string
+	PolicyOIDs    []string
+	CPSURL        string
 }
 
 var (
@@ -316,10 +320,12 @@ func GeneratePrivateCA(req PrivateCARequest) (*model.PrivateCA, error) {
 		ParentID:     req.ParentID,
 		CAType:       caType,
 		PathLen:      pathLen,
-		CertPEM:      string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})),
-		KeyPEM:       string(keyPEM),
-		NotBefore:    cert.NotBefore,
-		NotAfter:     cert.NotAfter,
+		// “不可用于签发证书”只约束根 CA 与 SSL 证书签发；中间 CA 不受限制。
+		NotForIssuing: parentCert == nil && req.NotForIssuing,
+		CertPEM:       string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})),
+		KeyPEM:        string(keyPEM),
+		NotBefore:     cert.NotBefore,
+		NotAfter:      cert.NotAfter,
 	}, nil
 }
 
@@ -563,26 +569,9 @@ func parseDNSNames(values []string) ([]string, error) {
 }
 
 // ValidDNSName 校验 DNS 名称，允许私有 PKI 中常见的单标签域名与通配符域名。
-// ACME 订单与私有 CA 共用同一套字符和长度规则。
+// ACME 订单与私有 CA 共用同一套字符和长度规则，具体实现由 util 统一维护。
 func ValidDNSName(value string) bool {
-	if value == "" || len(value) > 253 {
-		return false
-	}
-	name := strings.TrimPrefix(value, "*.")
-	if name == "" {
-		return false
-	}
-	for _, part := range strings.Split(name, ".") {
-		if part == "" || len(part) > 63 || strings.HasPrefix(part, "-") || strings.HasSuffix(part, "-") {
-			return false
-		}
-		for _, r := range part {
-			if !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9') && r != '-' {
-				return false
-			}
-		}
-	}
-	return true
+	return util.ValidDNSName(value)
 }
 
 func parseIPAddresses(values []string) ([]net.IP, error) {

@@ -207,7 +207,13 @@
                       <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" />
                     </el-option-group>
                     <el-option-group v-if="meta?.private_cas?.length" :label="t('tasks.privateCA')">
-                      <el-option v-for="ca in meta?.private_cas || []" :key="ca.value" :label="ca.label" :value="ca.value" />
+                      <el-option
+                        v-for="ca in meta?.private_cas || []"
+                        :key="ca.value"
+                        :label="ca.not_for_issuing ? `${ca.label} (${t('privateCA.notForIssuingTag')})` : ca.label"
+                        :value="ca.value"
+                        :disabled="ca.not_for_issuing"
+                      />
                     </el-option-group>
                   </el-select>
                 </el-form-item>
@@ -419,7 +425,13 @@
                   <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" />
                 </el-option-group>
                 <el-option-group v-if="meta?.private_cas?.length" :label="t('tasks.privateCA')">
-                  <el-option v-for="ca in meta?.private_cas || []" :key="ca.value" :label="ca.label" :value="ca.value" :disabled="isHTTP01" />
+                  <el-option
+                    v-for="ca in meta?.private_cas || []"
+                    :key="ca.value"
+                    :label="ca.not_for_issuing ? `${ca.label} (${t('privateCA.notForIssuingTag')})` : ca.label"
+                    :value="ca.value"
+                    :disabled="isHTTP01 || ca.not_for_issuing"
+                  />
                 </el-option-group>
               </el-select>
             </el-form-item>
@@ -614,8 +626,9 @@ const http01Probe = computed({
 
 // 域名输入框聚焦时暂不提示单行校验结果，避免还没输入完就被判为不合法。
 const domainsEditing = ref(false)
+// 单标签域名（如 localhost）仅在私有 CA 下允许。
 const domainInvalidLines = computed(() =>
-  !isTargetFlow.value ? invalidDomainLines(form.domainsText) : []
+  !isTargetFlow.value ? invalidDomainLines(form.domainsText, isPrivateCA.value) : []
 )
 const visibleDomainInvalidLines = computed(() => (domainsEditing.value ? [] : domainInvalidLines.value))
 
@@ -1046,7 +1059,8 @@ async function save(): Promise<void> {
   const domains = splitLines(form.domainsText)
   if (!isTargetFlow.value) {
     // 逐行校验，只提示具体不合法的行，避免整份列表一次性被判失败。
-    const invalid = invalidDomainLines(form.domainsText)
+    // 单标签域名（如 localhost）仅在私有 CA 下允许。
+    const invalid = invalidDomainLines(form.domainsText, isPrivateCA.value)
     if (invalid.length) {
       ElMessage.warning(
         invalid.map((item) => t('tasks.domainsInvalidLine', item)).join('; ')
