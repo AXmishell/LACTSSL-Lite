@@ -728,6 +728,13 @@ func (s *Store) CreatePrivateCA(c *model.PrivateCA) error {
 	return nil
 }
 
+// UpdatePrivateCA 更新私有 CA 的可编辑属性。
+// 证书内容与私钥不可修改，仅允许调整展示名称与“不可用于签发证书”策略。
+func (s *Store) UpdatePrivateCA(id int64, name string, notForIssuing bool) error {
+	_, err := s.DB.Exec(`UPDATE private_cas SET name=?,not_for_issuing=?,updated_at=? WHERE id=?`, name, notForIssuing, nowUTC(), id)
+	return err
+}
+
 // ListPrivateCAs 返回全部私有 CA，不读取证书与私钥内容。
 func (s *Store) ListPrivateCAs() ([]model.PrivateCA, error) {
 	rows, err := s.DB.Query(`SELECT c.id,c.name,c.common_name,c.organization,c.country,c.key_type,c.source,c.serial,c.parent_id,COALESCE(p.name,''),c.ca_type,c.path_len,c.not_for_issuing,c.not_before,c.not_after,c.created_at,c.updated_at

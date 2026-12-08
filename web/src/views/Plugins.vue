@@ -39,17 +39,18 @@
           <el-radio-button value="deploy">{{ t('plugins.deployTab', { count: deployers.length }) }}</el-radio-button>
           <el-radio-button value="notify">{{ t('plugins.notifyTab', { count: notifyChannels.length }) }}</el-radio-button>
         </el-radio-group>
-        <div v-if="activeHasItems" class="filter-actions">
+        <div class="filter-actions">
           <el-input
             v-model="activeFilter"
             :placeholder="activeFilterPlaceholder"
             :prefix-icon="Search"
+            :disabled="!activeHasItems"
             clearable
             class="plugin-search"
           />
           <div class="plugin-bulk">
-            <el-button size="small" :loading="activeBulkLoading" :disabled="!activeBulkEnabled" @click="bulkActive(true)">{{ t('plugins.enableAll') }}</el-button>
-            <el-button size="small" :loading="activeBulkLoading" :disabled="!activeBulkEnabled" @click="bulkActive(false)">{{ t('plugins.disableAll') }}</el-button>
+            <el-button size="small" :loading="activeBulkLoading" :disabled="!activeHasItems || !activeBulkEnabled" @click="bulkActive(true)">{{ t('plugins.enableAll') }}</el-button>
+            <el-button size="small" :loading="activeBulkLoading" :disabled="!activeHasItems || !activeBulkEnabled" @click="bulkActive(false)">{{ t('plugins.disableAll') }}</el-button>
           </div>
         </div>
       </div>
@@ -65,7 +66,6 @@
         </div>
         <div class="plugin-scroll">
           <PluginGroupTable
-            v-if="providers.length || dnsFiles.length"
             :fill="useFillLayout"
             kind="dns"
             :items="providers"
@@ -74,7 +74,7 @@
             :toggling="toggling"
             :deleting="deletingFiles"
             :file-toggling="fileToggling"
-            :empty-text="t('plugins.noMatched')"
+            :empty-text="providers.length || dnsFiles.length ? t('plugins.noMatched') : ''"
             :batch-action="batchAction"
             @toggle-items="(items, enabled) => togglePluginItems('dns', items, enabled)"
             @toggle-file="(file, enabled) => togglePluginFile('dns', file, enabled)"
@@ -96,7 +96,6 @@
         </div>
         <div class="plugin-scroll">
           <PluginGroupTable
-            v-if="deployers.length || deployFiles.length"
             :fill="useFillLayout"
             kind="deploy"
             :items="deployers"
@@ -105,7 +104,7 @@
             :toggling="togglingDeployers"
             :deleting="deletingFiles"
             :file-toggling="fileToggling"
-            :empty-text="t('plugins.noMatched')"
+            :empty-text="deployers.length || deployFiles.length ? t('plugins.noMatched') : ''"
             :batch-action="batchAction"
             @toggle-items="(items, enabled) => togglePluginItems('deploy', items, enabled)"
             @toggle-file="(file, enabled) => togglePluginFile('deploy', file, enabled)"
@@ -127,7 +126,6 @@
         </div>
         <div class="plugin-scroll">
           <PluginGroupTable
-            v-if="notifyChannels.length || notifyFiles.length"
             :fill="useFillLayout"
             kind="notify"
             :items="notifyChannels"
@@ -136,7 +134,7 @@
             :toggling="togglingNotify"
             :deleting="deletingFiles"
             :file-toggling="fileToggling"
-            :empty-text="t('plugins.noMatched')"
+            :empty-text="notifyChannels.length || notifyFiles.length ? t('plugins.noMatched') : ''"
             :batch-action="batchAction"
             @toggle-items="(items, enabled) => togglePluginItems('notify', items, enabled)"
             @toggle-file="(file, enabled) => togglePluginFile('notify', file, enabled)"
@@ -305,7 +303,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import type { UploadFile, UploadInstance } from 'element-plus'
 import { Document, Refresh, Search, Shop, UploadFilled } from '@element-plus/icons-vue'
 import { api, errorText } from '../api'
@@ -956,7 +954,15 @@ async function installRepoEntry(entry: PluginRepoEntry): Promise<void> {
     await load()
     await loadRepository()
     if (!result) return
-    ElMessage.success(result.message || t('plugins.repoInstalledMessage', { file: result.file }))
+    if (result.hash_verified) {
+      ElNotification.success({
+        title: t('plugins.repoHashVerified'),
+        message: result.message || t('plugins.repoInstalledMessage', { file: result.file }),
+        duration: 6000
+      })
+    } else {
+      ElMessage.success(result.message || t('plugins.repoInstalledMessage', { file: result.file }))
+    }
     if (result.errors?.length) ElMessage.warning(result.errors.join('；'))
   } catch (error) {
     ElMessage.error(errorText(error))

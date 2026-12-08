@@ -609,6 +609,8 @@ export interface PluginRepoInstallResult {
   items?: string[]
   errors?: string[]
   message?: string
+  hash_verified?: boolean
+  verified_files?: string[]
 }
 
 export type PipelineNodeType = 'apply' | 'deploy' | 'notify'

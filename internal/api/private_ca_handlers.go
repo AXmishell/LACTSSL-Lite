@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -168,6 +169,49 @@ func (s *Server) importPrivateCA(c *gin.Context) {
 	}
 	s.Store.AddLogKey("ca", ca.ID, "warning", "log.private_ca.imported", map[string]any{"name": ca.Name, "common_name": ca.CommonName})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.private_ca_imported", nil)})
+}
+
+func (s *Server) updatePrivateCA(c *gin.Context) {
+	id, okID := parseID(c)
+	if !okID {
+		return
+	}
+	var body struct {
+		Name          string `json:"name"`
+		NotForIssuing *bool  `json:"not_for_issuing"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	if name == "" {
+		failErr(c, http.StatusBadRequest, i18n.E("service.private_ca.name_required"))
+		return
+	}
+	if utf8.RuneCountInString(name) > 100 {
+		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
+		return
+	}
+	ca, err := s.Store.GetPrivateCA(id)
+	if err != nil {
+		failKey(c, http.StatusNotFound, "api.error.private_ca_not_found")
+		return
+	}
+	notForIssuing := ca.NotForIssuing
+	if body.NotForIssuing != nil {
+		notForIssuing = *body.NotForIssuing
+	}
+	// “不可用于签发证书”仅适用于根 CA；中间 CA 始终可用于签发。
+	if ca.CAType != "root" {
+		notForIssuing = false
+	}
+	if err := s.Store.UpdatePrivateCA(id, name, notForIssuing); err != nil {
+		failErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	s.Store.AddLogKey("ca", id, "success", "log.private_ca.updated", map[string]any{"name": name})
+	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.private_ca_updated", nil)})
 }
 
 func (s *Server) downloadPrivateCA(c *gin.Context) {

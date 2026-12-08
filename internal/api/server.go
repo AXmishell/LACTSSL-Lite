@@ -333,6 +333,7 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.GET("/private-cas", s.listPrivateCAs)
 	g.POST("/private-cas", s.createPrivateCA)
 	g.POST("/private-cas/import", s.importPrivateCA)
+	g.PUT("/private-cas/:id", s.updatePrivateCA)
 	g.GET("/private-cas/:id/download", s.downloadPrivateCA)
 	g.DELETE("/private-cas/:id", s.deletePrivateCA)
 	// 系统 TLS 信任链：导入的 CA 公钥用于目标凭据、通知与监控的 TLS 校验。

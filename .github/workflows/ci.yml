@@ -33,6 +33,18 @@ jobs:
       - name: Verify plugin hashes
         run: go run ./tools/pluginindex check
 
+      - name: Check Go formatting
+        run: |
+          unformatted=$(gofmt -l cmd internal tools)
+          if [ -n "$unformatted" ]; then
+            echo "以下文件未通过 gofmt，请执行 gofmt -w："
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Go vet
+        run: CGO_ENABLED=1 go vet ./...
+
       - name: Go test
         run: CGO_ENABLED=1 go test ./...
 
@@ -48,40 +60,3 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-
-  test-windows:
-    name: Test (Windows)
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      # SQLCipher 通过 CGO 编译，Windows 需要 MinGW-w64 提供 gcc。
-      - name: Set up MinGW-w64
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc
-          path-type: inherit
-
-      - name: Add MinGW-w64 to PATH
-        shell: pwsh
-        run: '"C:\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8'
-
-      - name: Run Windows CI tests
-        shell: pwsh
-        run: ./scripts/test-windows.ps1

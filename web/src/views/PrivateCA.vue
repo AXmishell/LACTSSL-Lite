@@ -74,8 +74,9 @@
               <span class="mono break-all">{{ row.serial }}</span>
             </template>
           </el-table-column>
-          <el-table-column width="100" align="center" header-align="center" class-name="ca-actions-cell" :label="t('privateCA.actions')" fixed="right">
+          <el-table-column width="170" align="center" header-align="center" class-name="ca-actions-cell" :label="t('privateCA.actions')" fixed="right">
             <template #default="{ row }">
+              <el-button text type="primary" size="small" @click="openEdit(row)">{{ t('common.edit') }}</el-button>
               <el-dropdown trigger="click" @command="(kind: string) => downloadCA(row, kind)">
                 <el-button text type="primary" size="small">
                   {{ t('privateCA.download') }}<el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -125,7 +126,6 @@
         </el-form-item>
         <el-form-item v-if="generateForm.ca_type === 'root'">
           <el-checkbox v-model="generateForm.not_for_issuing">{{ t('privateCA.notForIssuing') }}</el-checkbox>
-          <div class="form-help">{{ t('privateCA.notForIssuingHelp') }}</div>
         </el-form-item>
         <el-form-item v-if="generateForm.ca_type === 'intermediate'" :label="t('privateCA.parentCA')" required>
           <el-select v-model="generateForm.parent_id" style="width: 100%">
@@ -264,6 +264,22 @@
       </template>
     </el-dialog>
 
+    <!-- 编辑私有 CA -->
+    <el-dialog v-model="editVisible" :title="t('privateCA.editTitle')" width="480px" destroy-on-close>
+      <el-form :model="editForm" label-position="top">
+        <el-form-item :label="t('privateCA.name')" required>
+          <el-input v-model="editForm.name" :placeholder="t('privateCA.namePlaceholder')" maxlength="100" />
+        </el-form-item>
+        <el-form-item v-if="editForm.ca_type === 'root'">
+          <el-checkbox v-model="editForm.not_for_issuing">{{ t('privateCA.notForIssuing') }}</el-checkbox>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="submitEdit">{{ t('common.save') }}</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 导入私有 CA -->
     <el-dialog v-model="importVisible" :title="t('privateCA.importTitle')" width="640px" destroy-on-close>
       <el-alert :title="t('privateCA.importHelp')" type="info" :closable="false" show-icon style="margin-bottom: 18px" />
@@ -361,6 +377,7 @@ const selectedCAs = ref<PrivateCA[]>([])
 const showBatchBar = computed(() => selectedCAs.value.length > 0)
 const batchDeleting = ref(false)
 const generateVisible = ref(false)
+const editVisible = ref(false)
 const importVisible = ref(false)
 const advancedOpen = ref<string[]>([])
 
@@ -432,6 +449,13 @@ const generateForm = reactive<GenerateForm>(defaultGenerateForm())
 
 const importForm = reactive({ name: '', cert_pem: '', key_pem: '', parent_id: 0 })
 
+const editForm = reactive({
+  id: 0,
+  name: '',
+  ca_type: 'root',
+  not_for_issuing: false
+})
+
 function keyTypeLabel(value: string): string {
   return keyTypes.find((item) => item.value === value)?.label || value
 }
@@ -464,9 +488,41 @@ function openGenerate(type: 'root' | 'intermediate' = 'root'): void {
   generateVisible.value = true
 }
 
+function openEdit(ca: PrivateCA): void {
+  Object.assign(editForm, {
+    id: ca.id,
+    name: ca.name,
+    ca_type: ca.ca_type,
+    not_for_issuing: ca.not_for_issuing
+  })
+  editVisible.value = true
+}
+
 function openImport(): void {
   Object.assign(importForm, { name: '', cert_pem: '', key_pem: '', parent_id: 0 })
   importVisible.value = true
+}
+
+async function submitEdit(): Promise<void> {
+  if (!editForm.name.trim()) {
+    ElMessage.warning(t('privateCA.nameRequired'))
+    return
+  }
+  saving.value = true
+  try {
+    const data = await api.put<MessageResult>(`/private-cas/${editForm.id}`, {
+      name: editForm.name.trim(),
+      not_for_issuing: editForm.ca_type === 'root' && editForm.not_for_issuing
+    })
+    if (data === null) return
+    ElMessage.success(data?.message || t('privateCA.updated'))
+    editVisible.value = false
+    await load()
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    saving.value = false
+  }
 }
 
 async function submitGenerate(): Promise<void> {

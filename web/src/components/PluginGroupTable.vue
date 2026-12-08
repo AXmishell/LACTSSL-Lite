@@ -171,7 +171,7 @@ const props = withDefaults(defineProps<{
   toggling: () => ({}),
   deleting: () => ({}),
   fileToggling: () => ({}),
-  emptyText: '',
+  emptyText: undefined,
   batchAction: '',
   fill: false
 })
@@ -236,7 +236,7 @@ const visibleGroups = computed<PluginGroup[]>(() => {
   })
 })
 
-const resolvedEmptyText = computed(() => props.emptyText || t('plugins.noMatched'))
+const resolvedEmptyText = computed(() => props.emptyText ?? t('plugins.noMatched'))
 
 // 客户端分页：分组数量可能上百，分页只截取当前页，筛选条件变化时回到第一页。
 const page = ref(1)

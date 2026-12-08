@@ -486,21 +486,37 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 	}
 
 	scanErrors := s.rescanPluginKind(kind)
+	verifiedFiles := make([]string, 0, len(result.Files))
+	for name := range result.Files {
+		verifiedFiles = append(verifiedFiles, name)
+	}
+	sort.Strings(verifiedFiles)
+	companionCount := len(verifiedFiles) - 1
+	if companionCount < 0 {
+		companionCount = 0
+	}
 	s.Store.AddLogKey("settings", 0, "info", "log.settings.plugin_installed", map[string]any{
-		"kind":    kind,
-		"id":      entry.ID,
-		"version": info.version,
-		"file":    entry.Lua,
+		"kind":          kind,
+		"id":            entry.ID,
+		"version":       info.version,
+		"file":          entry.Lua,
+		"hash_verified": true,
+		"files":         len(verifiedFiles),
 	})
 	ok(c, gin.H{
-		"kind":    kind,
-		"id":      entry.ID,
-		"file":    entry.Lua,
-		"version": info.version,
-		"sha256":  info.digest,
-		"items":   info.items,
-		"errors":  scanErrors,
-		"message": i18n.T(locale(c), "api.ok.plugin_repo_installed", map[string]any{"file": entry.Lua}),
+		"kind":           kind,
+		"id":             entry.ID,
+		"file":           entry.Lua,
+		"version":        info.version,
+		"sha256":         info.digest,
+		"items":          info.items,
+		"errors":         scanErrors,
+		"hash_verified":  true,
+		"verified_files": verifiedFiles,
+		"message": i18n.T(locale(c), "api.ok.plugin_repo_installed", map[string]any{
+			"file":  entry.Lua,
+			"count": companionCount,
+		}),
 	})
 }
 

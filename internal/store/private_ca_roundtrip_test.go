@@ -60,4 +60,15 @@ func TestPrivateCANotForIssuingRoundTrip(t *testing.T) {
 	if got.KeyPEM != "key-pem" {
 		t.Fatalf("GetPrivateCA KeyPEM = %q, want %q", got.KeyPEM, "key-pem")
 	}
+
+	if err := s.UpdatePrivateCA(ca.ID, "renamed", false); err != nil {
+		t.Fatalf("UpdatePrivateCA returned error: %v", err)
+	}
+	updated, err := s.GetPrivateCA(ca.ID)
+	if err != nil {
+		t.Fatalf("GetPrivateCA after update returned error: %v", err)
+	}
+	if updated.Name != "renamed" || updated.NotForIssuing {
+		t.Fatalf("updated CA = %#v, want renamed with NotForIssuing=false", updated)
+	}
 }
