@@ -63,6 +63,8 @@ type Server struct {
 	TrustedProxies []string
 	// ClientIPMode 为 auto（默认）或 cloudflare；cloudflare 模式下可信代理优先使用 CF-Connecting-IP。
 	ClientIPMode string
+	// clientIPPref 是设置页保存的来源偏好，仅调整可信来源之间的优先级。
+	clientIPPref atomic.Value
 	// trustedOnce 在首次请求时编译可信代理列表，避免每个请求重复解析。
 	trustedOnce sync.Once
 	trustedSet  netutil.TrustedSet

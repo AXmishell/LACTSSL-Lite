@@ -265,6 +265,7 @@
   "log.settings.test_serverchan_sent": "已发送 Server酱 测试消息",
   "log.settings.test_channel_sent": "已发送 {channel} 测试消息",
   "log.settings.entry_changed": "门禁入口已修改为 /{entry}/",
+  "log.settings.client_ip_preference_changed": "IP 地址获取方式已从 {from} 修改为 {to}",
   "log.settings.backup_downloaded": "已生成并下载系统备份",
   "log.settings.plugins_rescanned": "已重扫 DNS 插件：{scripts} 个插件脚本 / {providers} 个服务商，{errors} 个错误",
   "log.settings.deploy_plugins_rescanned": "已重扫部署插件：{scripts} 个插件脚本 / {deployers} 个部署目标，{errors} 个错误",

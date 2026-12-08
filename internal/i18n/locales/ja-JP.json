@@ -264,6 +264,7 @@
   "log.settings.test_serverchan_sent": "ServerChan のテストメッセージを送信しました",
   "log.settings.test_channel_sent": "{channel} のテストメッセージを送信しました",
   "log.settings.entry_changed": "セキュアエントリを /{entry}/ に変更しました",
+  "log.settings.client_ip_preference_changed": "IP アドレスの取得方法を {from} から {to} に変更しました",
   "log.settings.backup_downloaded": "システムバックアップを生成してダウンロードしました",
   "log.settings.plugins_rescanned": "DNS プラグインを再スキャンしました: スクリプト {scripts} 件 / プロバイダー {providers} 件、エラー {errors} 件",
   "log.settings.deploy_plugins_rescanned": "デプロイプラグインを再スキャンしました: スクリプト {scripts} 件 / ターゲット {deployers} 件、エラー {errors} 件",

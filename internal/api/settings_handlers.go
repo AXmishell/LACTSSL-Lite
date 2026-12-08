@@ -11,6 +11,7 @@ import (
 
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
+	"lactssl/internal/netutil"
 	"lactssl/internal/ratelimit"
 	"lactssl/internal/service"
 	"lactssl/internal/util"
@@ -141,6 +142,11 @@ func (s *Server) getSettings(c *gin.Context) {
 		"session_policy":      s.loadSessionPolicy(),
 		"client_ip":           s.clientIP(c),
 		"client_ip_source":    string(s.clientIPResult(c).Source),
+		// client_ip_source 是本次请求实际采用的来源；client_ip_preference 是
+		// 管理员在设置页保存的偏好，仅影响可信来源之间的尝试顺序。
+		"client_ip_preference":   string(s.clientIPPreference()),
+		"client_ip_peer_trusted": s.isTrustedRequest(c),
+		"client_ip_candidates":   s.clientIPCandidatesJSON(c),
 	}
 	ok(c, resp)
 }
@@ -173,6 +179,8 @@ type settingsUpdateBody struct {
 	NotifyChannels map[string]service.NotifyChannelConfig `json:"notify_channels"`
 	SecurityNotify *service.SecurityNotifyPolicy          `json:"security_notify"`
 	SessionPolicy  *model.SessionPolicy                   `json:"session_policy"`
+	// ClientIPPreference 只调整可信来源之间的优先级，不会让不可信对端伪造 IP。
+	ClientIPPreference *string `json:"client_ip_preference"`
 }
 
 // touchesOutbound 判断本次更新是否会影响邮件/通知的出站目标或通道。
@@ -199,6 +207,21 @@ func (s *Server) updateSettings(c *gin.Context) {
 	// 同样要求当前会话处于再认证有效期内，且必须早于任何写库。
 	if body.SessionPolicy != nil && !s.requireReauthElevated(c) {
 		return
+	}
+	// 来源偏好会影响会话 IP 绑定、登录限流与审计日志，按安全敏感配置处理。
+	if body.ClientIPPreference != nil && !s.requireReauthElevated(c) {
+		return
+	}
+	clientIPPreferenceValue := ""
+	if body.ClientIPPreference != nil {
+		clientIPPreferenceValue = strings.ToLower(strings.TrimSpace(*body.ClientIPPreference))
+		if clientIPPreferenceValue == "" {
+			clientIPPreferenceValue = string(netutil.SourceAuto)
+		}
+		if !validClientIPPreferences[clientIPPreferenceValue] {
+			failKey(c, http.StatusBadRequest, "api.error.invalid_params")
+			return
+		}
 	}
 	if body.SecurityNotify != nil {
 		if err := service.ValidateSecurityNotifyPolicy(*body.SecurityNotify); err != nil {
@@ -337,6 +360,20 @@ func (s *Server) updateSettings(c *gin.Context) {
 	}
 	if sessionPolicy != nil {
 		s.applySessionPolicy(c, *sessionPolicy)
+	}
+	if body.ClientIPPreference != nil {
+		previous := string(s.clientIPPreference())
+		if err := s.Store.SetSetting(clientIPPreferenceKey, clientIPPreferenceValue); err != nil {
+			failErr(c, http.StatusInternalServerError, err)
+			return
+		}
+		s.setClientIPPreference(clientIPPreferenceValue)
+		if previous != clientIPPreferenceValue {
+			s.Store.AddLogKey("settings", 0, "info", "log.settings.client_ip_preference_changed", map[string]any{
+				"from": previous,
+				"to":   clientIPPreferenceValue,
+			})
+		}
 	}
 	s.Store.AddLogKey("settings", 0, "info", "log.settings.updated", nil)
 	if user != nil {

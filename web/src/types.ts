@@ -265,6 +265,14 @@ export interface Meta {
   deploy_types?: ProviderDef[]
 }
 
+export interface ClientIPCandidate {
+  source: 'x-forwarded-for' | 'x-real-ip' | 'remote'
+  ip: string
+  available: boolean
+  selected: boolean
+  reason?: string
+}
+
 export interface Settings {
   entry?: string
   session_policy?: {
@@ -275,6 +283,9 @@ export interface Settings {
   }
   client_ip?: string
   client_ip_source?: string
+  client_ip_preference?: 'auto' | 'x-forwarded-for' | 'x-real-ip' | 'remote'
+  client_ip_peer_trusted?: boolean
+  client_ip_candidates?: ClientIPCandidate[]
   passkey_enabled?: boolean
   passkey_count?: number
   language?: string

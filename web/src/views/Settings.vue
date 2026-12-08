@@ -211,6 +211,68 @@
             </div>
           </div>
 
+          <!-- IP 地址获取设置 -->
+          <div class="settings-section">
+            <div class="section-head">
+              <h3>{{ t('settings.clientIPTitle') }}</h3>
+              <div class="sub">{{ t('settings.clientIPSub') }}</div>
+            </div>
+
+            <div class="setting-row" style="align-items: flex-start; flex-wrap: wrap">
+              <div>
+                <div class="setting-name">{{ t('settings.clientIPPreferenceLabel') }}</div>
+                <div class="muted setting-hint">{{ t('settings.clientIPPreferenceHint') }}</div>
+              </div>
+              <el-select
+                v-model="clientIPPreference"
+                style="width: 100%; max-width: 540px"
+                :placeholder="t('settings.clientIPPreferencePlaceholder')"
+              >
+                <el-option
+                  :value="'auto'"
+                  :label="t('settings.clientIPAuto')"
+                />
+                <el-option
+                  v-for="(item, index) in clientIPCandidates"
+                  :key="item.source"
+                  :value="item.source"
+                  :label="clientIPOptionLabel(item, index)"
+                  :disabled="!item.available && item.source !== 'remote'"
+                />
+              </el-select>
+            </div>
+
+            <div class="ip-source-help">
+              <div>{{ t('settings.clientIPHelpIntro') }}</div>
+              <div>X_FORWARDED_FOR: {{ t('settings.clientIPHelpXForwardedFor') }}</div>
+              <div>X_REAL_IP: {{ t('settings.clientIPHelpXRealIP') }}</div>
+              <div>REMOTE_ADDR: {{ t('settings.clientIPHelpRemote') }}</div>
+              <div class="ip-source-help-emphasis">{{ t('settings.clientIPHelpChoose') }}</div>
+            </div>
+            <div class="form-help">{{ t('settings.clientIPChangeWarning') }}</div>
+
+            <el-alert
+              v-if="settings && !settings.client_ip_peer_trusted"
+              :title="t('settings.clientIPPeerUntrusted')"
+              type="warning"
+              :closable="false"
+              show-icon
+              style="margin-top: 12px"
+            />
+            <div v-else class="form-help" style="margin-top: 10px">
+              {{ t('settings.clientIPPeerTrustedHint') }}
+            </div>
+
+            <div class="flex gap-10" style="margin-top: 14px">
+              <el-button type="primary" :loading="savingClientIP" @click="saveClientIPPreference">
+                {{ t('settings.clientIPSave') }}
+              </el-button>
+              <span class="muted" style="align-self: center; font-size: 12px">
+                {{ t('settings.clientIPCurrent', { ip: settings?.client_ip || t('common.none'), source: clientIPSourceText }) }}
+              </span>
+            </div>
+          </div>
+
           <!-- 门禁入口 -->
           <div class="settings-section">
             <div class="section-head">
@@ -1271,6 +1333,7 @@ import { formatDate, apiErrorMessage } from '../utils'
 import type {
   AuthResult,
   BackupInfo,
+  ClientIPCandidate,
   DNSAccount,
   MessageResult,
   Meta,
@@ -1337,6 +1400,9 @@ const savingEntry = ref(false)
 const savingAccount = ref(false)
 const savingSecurity = ref(false)
 const savingSessionPolicy = ref(false)
+const savingClientIP = ref(false)
+const clientIPPreference = ref<'auto' | 'x-forwarded-for' | 'x-real-ip' | 'remote'>('auto')
+const clientIPCandidates = computed<ClientIPCandidate[]>(() => settings.value?.client_ip_candidates || [])
 const sessionPolicy = reactive({
   mode: 'multi' as 'multi' | 'single',
   ip_policy: 'off' as 'off' | 'strict' | 'guarded',
@@ -1381,6 +1447,23 @@ const clientIPSourceText = computed(() => {
       return source || t('settings.clientIPSourceUnknown')
   }
 })
+
+// 候选来源使用截图中的大写风格，例如 0_X_FORWARDED_FOR - 1.2.3.4。
+const clientIPSourceNames: Record<string, string> = {
+  'x-forwarded-for': 'X_FORWARDED_FOR',
+  'x-real-ip': 'X_REAL_IP',
+  remote: 'REMOTE_ADDR'
+}
+
+function clientIPOptionLabel(item: ClientIPCandidate, index: number): string {
+  const name = clientIPSourceNames[item.source] || item.source
+  const ip = item.ip || t('settings.clientIPNotDetected')
+  let label = `${index}_${name} - ${ip}`
+  if (!item.available) {
+    label += ` (${item.reason === 'peer_untrusted' ? t('settings.clientIPNeedTrustedProxy') : t('settings.clientIPUnavailable')})`
+  }
+  return label
+}
 
 const securityChannelOptions = computed(() => {
   const options = [{ value: 'mail', label: t('notifications.channelMail') }]
@@ -1651,6 +1734,10 @@ function applySettings(data: AppSettings): void {
   sessionPolicy.ip_window_seconds = session?.ip_window_seconds || 300
   sessionPolicy.ipv6_prefix = session?.ipv6_prefix || 64
 
+  const preference = data.client_ip_preference
+  clientIPPreference.value =
+    preference === 'x-forwarded-for' || preference === 'x-real-ip' || preference === 'remote' ? preference : 'auto'
+
   const policy = data.security_notify
   Object.assign(security, {
     enabled: policy?.enabled !== false,
@@ -1812,6 +1899,19 @@ async function saveSessionPolicy(): Promise<void> {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     savingSessionPolicy.value = false
+  }
+}
+
+async function saveClientIPPreference(): Promise<void> {
+  savingClientIP.value = true
+  try {
+    await api.put('/settings', { client_ip_preference: clientIPPreference.value })
+    ElMessage.success(t('settings.clientIPSaved'))
+    applySettings(await loadSettings(true))
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    savingClientIP.value = false
   }
 }
 
@@ -3058,6 +3158,19 @@ onUnmounted(() => {
 .setting-name {
   font-weight: 600;
   font-size: 14px;
+}
+.ip-source-help {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f7f8fa;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.ip-source-help-emphasis {
+  font-weight: 600;
+  color: #0f172a;
 }
 .entry-form {
   max-width: 520px;

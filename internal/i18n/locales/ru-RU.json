@@ -264,6 +264,7 @@
   "log.settings.test_serverchan_sent": "Тестовое сообщение ServerChan отправлено",
   "log.settings.test_channel_sent": "Тестовое сообщение в {channel} отправлено",
   "log.settings.entry_changed": "Защищённый вход изменён на /{entry}/",
+  "log.settings.client_ip_preference_changed": "Способ получения IP-адреса изменён с {from} на {to}",
   "log.settings.backup_downloaded": "Резервная копия системы создана и скачана",
   "log.settings.plugins_rescanned": "Повторное сканирование плагинов DNS: скриптов — {scripts}, провайдеров — {providers}, ошибок — {errors}",
   "log.settings.deploy_plugins_rescanned": "Повторное сканирование плагинов развёртывания: скриптов — {scripts}, целей — {deployers}, ошибок — {errors}",

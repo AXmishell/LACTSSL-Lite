@@ -264,6 +264,7 @@
   "log.settings.test_serverchan_sent": "已傳送 Server醬 測試訊息",
   "log.settings.test_channel_sent": "已傳送 {channel} 測試訊息",
   "log.settings.entry_changed": "門禁入口已修改為 /{entry}/",
+  "log.settings.client_ip_preference_changed": "IP 位址取得方式已從 {from} 修改為 {to}",
   "log.settings.backup_downloaded": "已生成並下載系統備份",
   "log.settings.plugins_rescanned": "已重掃 DNS 外掛：{scripts} 個外掛腳本 / {providers} 個服務商，{errors} 個錯誤",
   "log.settings.deploy_plugins_rescanned": "已重掃部署外掛：{scripts} 個外掛腳本 / {deployers} 個部署目標，{errors} 個錯誤",

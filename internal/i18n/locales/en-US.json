@@ -265,6 +265,7 @@
   "log.settings.test_serverchan_sent": "ServerChan test message sent",
   "log.settings.test_channel_sent": "{channel} test message sent",
   "log.settings.entry_changed": "Secure entry changed to /{entry}/",
+  "log.settings.client_ip_preference_changed": "IP address acquisition method changed from {from} to {to}",
   "log.settings.backup_downloaded": "System backup generated and downloaded",
   "log.settings.plugins_rescanned": "DNS plugins rescanned: {scripts} script(s) / {providers} provider(s), {errors} error(s)",
   "log.settings.deploy_plugins_rescanned": "Deploy plugins rescanned: {scripts} script(s) / {deployers} target(s), {errors} error(s)",
