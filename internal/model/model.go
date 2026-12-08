@@ -33,11 +33,19 @@ type Passkey struct {
 // Session 是一次登录对应的服务端会话记录。
 // ID 与 JWT 的 jti 对应，撤销后该令牌立即失效。
 type Session struct {
-	ID         string `json:"id"`
-	UserID     int64  `json:"-"`
-	IP         string `json:"ip"`
-	UserAgent  string `json:"user_agent"`
-	StrongAuth bool   `json:"-"`
+	ID     string `json:"id"`
+	UserID int64  `json:"-"`
+	// IP 是会话当前有效 IP。guarded 策略切换后更新，strict 下始终等于登录 IP。
+	IP string `json:"ip"`
+	// LoginIP 始终保留登录时使用的 IP，便于审计与策略回显。
+	LoginIP string `json:"login_ip"`
+	// PreviousIP / IPSwitchedAt 用于 guarded 策略的并发窗口检测。
+	PreviousIP   string     `json:"previous_ip,omitempty"`
+	IPSwitchedAt *time.Time `json:"ip_switched_at,omitempty"`
+	// RevokedReason 记录撤销原因，用于区分普通失效与被策略强制退出。
+	RevokedReason string `json:"revoked_reason,omitempty"`
+	UserAgent     string `json:"user_agent"`
+	StrongAuth    bool   `json:"-"`
 	// ReauthUntil 是本次会话最近一次敏感操作再认证的有效期。
 	// 为空或已过期时，敏感操作需要重新验证密码/TOTP。
 	ReauthUntil *time.Time `json:"-"`

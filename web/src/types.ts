@@ -30,6 +30,9 @@ export interface Session {
   last_seen_at: string
   expires_at: string
   current: boolean
+  login_ip?: string
+  previous_ip?: string
+  ip_switched_at?: string | null
 }
 
 export interface FieldOption {
@@ -264,6 +267,14 @@ export interface Meta {
 
 export interface Settings {
   entry?: string
+  session_policy?: {
+    mode: 'multi' | 'single'
+    ip_policy: 'off' | 'strict' | 'guarded'
+    ip_window_seconds: number
+    ipv6_prefix: number
+  }
+  client_ip?: string
+  client_ip_source?: string
   passkey_enabled?: boolean
   passkey_count?: number
   language?: string

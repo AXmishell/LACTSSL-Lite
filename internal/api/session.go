@@ -263,6 +263,15 @@ func sessionIDForToken(claims *auth.Claims, token string) string {
 // errSessionInvalid 表示会话已撤销、过期或不属于当前用户。
 var errSessionInvalid = errors.New("session invalid")
 
+// errSessionIPChanged 表示 strict 策略下会话 IP 发生变化，会话已被撤销。
+var errSessionIPChanged = errors.New("session ip changed")
+
+// errSessionConcurrentIP 表示 guarded 策略检测到并发多 IP。
+var errSessionConcurrentIP = errors.New("session concurrent ip")
+
+// errSessionReplaced 表示会话被单会话策略或重新登录替换。
+var errSessionReplaced = errors.New("session replaced")
+
 // ensureSession 校验令牌对应的服务端会话，必要时补登记旧版令牌。
 func (s *Server) ensureSession(c *gin.Context, claims *auth.Claims, token string) (string, *model.Session, error) {
 	id := sessionIDForToken(claims, token)
@@ -278,10 +287,19 @@ func (s *Server) ensureSession(c *gin.Context, claims *auth.Claims, token string
 		if claims.ExpiresAt == nil {
 			return "", nil, errSessionInvalid
 		}
+		ip := s.clientIP(c)
+		if policy := s.loadSessionPolicy(); policy.IPPolicy != model.SessionIPPolicyOff {
+			ip = normalizeSessionIP(ip, policy.IPv6Prefix)
+			if ip == "" {
+				// 策略开启时必须能确定客户端 IP，否则补登记出的会话无法绑定。
+				return "", nil, errSessionInvalid
+			}
+		}
 		created := &model.Session{
 			ID:         id,
 			UserID:     claims.UserID,
-			IP:         s.clientIP(c),
+			IP:         ip,
+			LoginIP:    ip,
 			UserAgent:  c.Request.UserAgent(),
 			CreatedAt:  now,
 			LastSeenAt: now,
@@ -295,8 +313,14 @@ func (s *Server) ensureSession(c *gin.Context, claims *auth.Claims, token string
 	if err != nil {
 		return "", nil, err
 	}
-	if session.UserID != claims.UserID || session.RevokedAt != nil || !now.Before(session.ExpiresAt) {
+	if session.UserID != claims.UserID || !now.Before(session.ExpiresAt) {
 		return "", nil, errSessionInvalid
+	}
+	if session.RevokedAt != nil {
+		return "", nil, sessionRevokedError(session.RevokedReason)
+	}
+	if err := s.checkSessionIP(c, session, s.loadSessionPolicy(), now); err != nil {
+		return "", nil, err
 	}
 	_ = s.Store.TouchSession(id, now, now.Add(-time.Minute))
 	return id, session, nil
@@ -324,9 +348,9 @@ func (s *Server) sessionUser(c *gin.Context) *model.User {
 	if err != nil || user.TokenVersion != claims.Version {
 		return nil
 	}
-	// 页面级鉴权同样需要尊重服务端会话撤销，避免已撤销令牌仍能加载控制台外壳。
-	session, err := s.Store.GetSession(sessionIDForToken(claims, token))
-	if err != nil || session.UserID != user.ID || session.RevokedAt != nil || !time.Now().UTC().Before(session.ExpiresAt) {
+	// 页面级鉴权同样需要尊重服务端会话撤销与 IP 策略，避免已撤销令牌
+	// 仍能加载控制台外壳或绕过 strict/guarded 校验。
+	if _, _, err := s.ensureSession(c, claims, token); err != nil {
 		return nil
 	}
 	return user

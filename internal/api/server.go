@@ -619,11 +619,27 @@ func (s *Server) authenticate(c *gin.Context) bool {
 		return false
 	}
 	sessionID, session, err := s.ensureSession(c, claims, token)
-	if errors.Is(err, errSessionInvalid) {
+	switch {
+	case errors.Is(err, errSessionIPChanged):
+		// 强制退出类错误同时清理会话与 CSRF Cookie，避免浏览器反复携带已撤销会话。
+		s.clearSessionCookie(c)
+		s.clearCSRFCookie(c)
+		failKey(c, http.StatusUnauthorized, "api.error.session_ip_changed")
+		return false
+	case errors.Is(err, errSessionConcurrentIP):
+		s.clearSessionCookie(c)
+		s.clearCSRFCookie(c)
+		failKey(c, http.StatusUnauthorized, "api.error.session_ip_concurrent")
+		return false
+	case errors.Is(err, errSessionReplaced):
+		s.clearSessionCookie(c)
+		s.clearCSRFCookie(c)
+		failKey(c, http.StatusUnauthorized, "api.error.session_replaced")
+		return false
+	case errors.Is(err, errSessionInvalid):
 		failKey(c, http.StatusUnauthorized, "api.error.session_expired")
 		return false
-	}
-	if err != nil {
+	case err != nil:
 		failErr(c, http.StatusInternalServerError, err)
 		return false
 	}

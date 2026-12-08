@@ -138,6 +138,9 @@ func (s *Server) getSettings(c *gin.Context) {
 		"notify_channels":     s.Manager.NotifyChannelsForUI(),
 		"notify_channel_defs": s.Manager.NotifyChannelDefinitions(),
 		"security_notify":     s.Manager.LoadSecurityNotifyPolicy(user.ID),
+		"session_policy":      s.loadSessionPolicy(),
+		"client_ip":           s.clientIP(c),
+		"client_ip_source":    string(s.clientIPResult(c).Source),
 	}
 	ok(c, resp)
 }
@@ -169,6 +172,7 @@ type settingsUpdateBody struct {
 	NotifyTo       *string                                `json:"notify_to"`
 	NotifyChannels map[string]service.NotifyChannelConfig `json:"notify_channels"`
 	SecurityNotify *service.SecurityNotifyPolicy          `json:"security_notify"`
+	SessionPolicy  *model.SessionPolicy                   `json:"session_policy"`
 }
 
 // touchesOutbound 判断本次更新是否会影响邮件/通知的出站目标或通道。
@@ -191,8 +195,19 @@ func (s *Server) updateSettings(c *gin.Context) {
 	if body.touchesOutbound() && !s.requireReauthElevated(c) {
 		return
 	}
+	// 会话安全策略决定谁能继续使用现有会话，属于安全敏感配置，
+	// 同样要求当前会话处于再认证有效期内，且必须早于任何写库。
+	if body.SessionPolicy != nil && !s.requireReauthElevated(c) {
+		return
+	}
 	if body.SecurityNotify != nil {
 		if err := service.ValidateSecurityNotifyPolicy(*body.SecurityNotify); err != nil {
+			failErr(c, http.StatusBadRequest, err)
+			return
+		}
+	}
+	if body.SessionPolicy != nil {
+		if err := validateSessionPolicy(*body.SessionPolicy); err != nil {
 			failErr(c, http.StatusBadRequest, err)
 			return
 		}
@@ -310,6 +325,18 @@ func (s *Server) updateSettings(c *gin.Context) {
 			failErr(c, http.StatusInternalServerError, err)
 			return
 		}
+	}
+	var sessionPolicy *model.SessionPolicy
+	if body.SessionPolicy != nil {
+		policy := normalizeSessionPolicy(*body.SessionPolicy)
+		_ = s.Store.SetSetting(sessionPolicyModeKey, policy.Mode)
+		_ = s.Store.SetSetting(sessionPolicyIPPolicyKey, policy.IPPolicy)
+		_ = s.Store.SetSetting(sessionPolicyWindowKey, strconv.Itoa(policy.IPWindowSeconds))
+		_ = s.Store.SetSetting(sessionPolicyPrefixKey, strconv.Itoa(policy.IPv6Prefix))
+		sessionPolicy = &policy
+	}
+	if sessionPolicy != nil {
+		s.applySessionPolicy(c, *sessionPolicy)
 	}
 	s.Store.AddLogKey("settings", 0, "info", "log.settings.updated", nil)
 	if user != nil {

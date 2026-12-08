@@ -22,6 +22,16 @@
         </el-alert>
 
         <el-alert
+          v-if="sessionNotice && !needsSetup"
+          :title="sessionNotice"
+          type="warning"
+          closable
+          show-icon
+          style="margin-bottom: 16px"
+          @close="sessionNotice = ''"
+        />
+
+        <el-alert
           v-if="lockedNotice && !needsSetup"
           :title="t('auth.lockedTitle')"
           type="warning"
@@ -140,7 +150,7 @@ import { onMounted, ref, nextTick, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { api, installPath } from '../api'
+import { api, installPath, sessionNoticeStorageKey } from '../api'
 import { state, loadUser, loadCryptoStatus } from '../store'
 import { beginLoading, endLoading } from '../loading'
 import { isPasskeyCancelled, loginWithPasskey, passkeySecureContext, passkeySupported } from '../passkeys'
@@ -172,6 +182,8 @@ const errorMessage = ref('')
 const totpNotice = ref(false)
 const needsSetup = ref(false)
 const lockedNotice = ref(false)
+// 被服务端强制退出时写入的提示，只在本次登录页展示一次。
+const sessionNotice = ref('')
 // 加密状态查询完成前不渲染登录表单，避免先闪出随后会被锁定提示替代的控件。
 const cryptoChecked = ref(false)
 const totpInput = ref<{ focus: () => void } | null>(null)
@@ -179,6 +191,17 @@ const totpInput = ref<{ focus: () => void } | null>(null)
 const form = ref({ email: '', password: '', totp: '' })
 
 onMounted(async () => {
+  // 服务端因 IP 变化、并发登录或被顶替而强制退出时，会把原因写入
+  // sessionStorage；这里读取后立即清除，确保只提示一次。
+  try {
+    const notice = window.sessionStorage.getItem(sessionNoticeStorageKey)
+    if (notice) {
+      sessionNotice.value = notice
+      window.sessionStorage.removeItem(sessionNoticeStorageKey)
+    }
+  } catch (_) {
+    sessionNotice.value = ''
+  }
   // 会话在 HttpOnly Cookie 中，直接向服务端确认是否已登录。
   try {
     await loadUser(true)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 )
 
@@ -22,17 +23,36 @@ func (s *Server) issueSessionStrong(c *gin.Context, user *model.User, strong boo
 		return time.Time{}, err
 	}
 	now := time.Now().UTC()
+	policy := s.loadSessionPolicy()
+	clientIP := s.clientIP(c)
+	if policy.IPPolicy != model.SessionIPPolicyOff {
+		clientIP = normalizeSessionIP(clientIP, policy.IPv6Prefix)
+		if clientIP == "" {
+			// 策略开启却无法确定客户端 IP 时拒绝签发，避免创建无法绑定 IP 的会话。
+			return time.Time{}, i18n.E("api.error.session_policy_invalid")
+		}
+	}
 	session := &model.Session{
 		ID:         id,
 		UserID:     user.ID,
-		IP:         s.clientIP(c),
+		IP:         clientIP,
+		LoginIP:    clientIP,
 		UserAgent:  c.Request.UserAgent(),
 		StrongAuth: strong,
 		CreatedAt:  now,
 		LastSeenAt: now,
 		ExpiresAt:  expire.UTC(),
 	}
-	if err := s.Store.CreateSession(session); err != nil {
+	if policy.Mode == model.SessionModeSingle {
+		revoked, err := s.Store.CreateSessionExclusive(session)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if revoked > 0 {
+			s.Store.AddLogKey("auth", user.ID, "info", "log.auth.sessions_replaced",
+				map[string]any{"count": revoked})
+		}
+	} else if err := s.Store.CreateSession(session); err != nil {
 		return time.Time{}, err
 	}
 	s.setSessionCookie(c, token, expire)
@@ -87,7 +107,7 @@ func (s *Server) revokeSession(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.cannot_revoke_current")
 		return
 	}
-	found, err := s.Store.RevokeSession(user.ID, id)
+	found, err := s.Store.RevokeSession(user.ID, id, "manual")
 	if err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return
@@ -103,7 +123,7 @@ func (s *Server) revokeSession(c *gin.Context) {
 // revokeOtherSessions 撤销除当前会话外的所有会话。
 func (s *Server) revokeOtherSessions(c *gin.Context) {
 	user := getUser(c)
-	count, err := s.Store.RevokeOtherSessions(user.ID, currentSessionID(c))
+	count, err := s.Store.RevokeOtherSessions(user.ID, currentSessionID(c), "manual")
 	if err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return

@@ -31,9 +31,17 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column width="150" :label="t('sessions.ip')">
+          <el-table-column width="150" :label="t('sessions.currentIP')">
             <template #default="{ row }">
               <span class="mono">{{ row.ip || t('common.none') }}</span>
+              <div v-if="row.ip_switched_at" class="muted" style="margin-top: 2px; font-size: 12px">
+                {{ t('sessions.ipSwitchedAt', { time: formatDate(row.ip_switched_at) }) }}
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column width="150" :label="t('sessions.loginIP')">
+            <template #default="{ row }">
+              <span class="mono">{{ row.login_ip || row.ip || t('common.none') }}</span>
             </template>
           </el-table-column>
           <el-table-column width="170" :label="t('sessions.loginAt')">

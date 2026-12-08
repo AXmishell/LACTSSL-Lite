@@ -111,6 +111,106 @@
             </div>
           </div>
 
+          <!-- 会话安全 -->
+          <div class="settings-section">
+            <div class="section-head">
+              <h3>{{ t('settings.sessionSecurityTitle') }}</h3>
+              <div class="sub">{{ t('settings.sessionSecuritySub') }}</div>
+            </div>
+
+            <div class="setting-row" style="align-items: flex-start">
+              <div>
+                <div class="setting-name">{{ t('settings.sessionModeLabel') }}</div>
+              </div>
+              <div>
+                <el-radio-group v-model="sessionPolicy.mode">
+                  <el-radio value="multi">{{ t('settings.sessionModeMulti') }}</el-radio>
+                  <el-radio value="single">{{ t('settings.sessionModeSingle') }}</el-radio>
+                </el-radio-group>
+                <div v-if="sessionPolicy.mode === 'single'" class="form-help">
+                  {{ t('settings.sessionModeSingleHint') }}
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" style="align-items: flex-start">
+              <div>
+                <div class="setting-name">{{ t('settings.ipPolicyLabel') }}</div>
+              </div>
+              <el-radio-group
+                v-model="sessionPolicy.ip_policy"
+                style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px"
+              >
+                <div>
+                  <el-radio value="off">{{ t('settings.ipPolicyOff') }}</el-radio>
+                </div>
+                <div>
+                  <el-radio value="strict">{{ t('settings.ipPolicyStrict') }}</el-radio>
+                  <div class="form-help" style="margin-top: 0">{{ t('settings.ipPolicyStrictHint') }}</div>
+                </div>
+                <div>
+                  <el-radio value="guarded">{{ t('settings.ipPolicyGuarded') }}</el-radio>
+                  <div class="form-help" style="margin-top: 0">{{ t('settings.ipPolicyGuardedHint') }}</div>
+                </div>
+              </el-radio-group>
+            </div>
+
+            <div v-if="sessionPolicy.ip_policy === 'guarded'" class="setting-row">
+              <div>
+                <div class="setting-name">{{ t('settings.ipWindowLabel') }}</div>
+                <div class="muted setting-hint">{{ t('settings.ipWindowHint') }}</div>
+              </div>
+              <el-input-number
+                v-model="sessionPolicy.ip_window_seconds"
+                :min="30"
+                :max="86400"
+                :step="30"
+                style="width: 180px"
+              />
+            </div>
+
+            <div v-if="sessionPolicy.ip_policy !== 'off'" class="setting-row">
+              <div>
+                <div class="setting-name">{{ t('settings.ipv6PrefixLabel') }}</div>
+                <div class="muted setting-hint">{{ t('settings.ipv6PrefixHint') }}</div>
+              </div>
+              <el-input-number v-model="sessionPolicy.ipv6_prefix" :min="32" :max="128" :step="1" style="width: 180px" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">{{ t('settings.clientIPLabel') }}</div>
+                <div class="muted setting-hint">
+                  {{ t('settings.clientIPSourceLabel') }}: {{ clientIPSourceText }}
+                </div>
+              </div>
+              <span class="mono">{{ settings?.client_ip || t('common.none') }}</span>
+            </div>
+
+            <el-alert
+              v-if="sessionPolicy.ip_policy !== 'off' && !settings?.client_ip"
+              :title="t('settings.clientIPMissing')"
+              type="warning"
+              :closable="false"
+              show-icon
+              style="margin-top: 12px"
+            />
+            <el-alert
+              v-if="sessionPolicy.ip_policy === 'strict' || sessionPolicy.ip_policy === 'guarded'"
+              :title="t('settings.ipPolicyWarning')"
+              type="warning"
+              :closable="false"
+              show-icon
+              style="margin-top: 12px"
+            />
+
+            <div class="flex gap-10" style="margin-top: 14px">
+              <el-button type="primary" :loading="savingSessionPolicy" @click="saveSessionPolicy">
+                {{ t('settings.sessionPolicySave') }}
+              </el-button>
+            </div>
+          </div>
+
           <!-- 门禁入口 -->
           <div class="settings-section">
             <div class="section-head">
@@ -1236,6 +1336,13 @@ const passkeyUsable = computed(() => passkeySupported() && passkeySecureContext(
 const savingEntry = ref(false)
 const savingAccount = ref(false)
 const savingSecurity = ref(false)
+const savingSessionPolicy = ref(false)
+const sessionPolicy = reactive({
+  mode: 'multi' as 'multi' | 'single',
+  ip_policy: 'off' as 'off' | 'strict' | 'guarded',
+  ip_window_seconds: 300,
+  ipv6_prefix: 64
+})
 const testingSecurity = ref(false)
 const securityEventsVisible = ref(false)
 const securityEventsLoading = ref(false)
@@ -1254,6 +1361,25 @@ const security = reactive({
   max_per_hour: 10,
   last_error: '',
   last_delivered_at: '' as string | null
+})
+
+// 客户端 IP 来源由反向代理请求头决定，这里只做展示映射。
+const clientIPSourceText = computed(() => {
+  const source = (settings.value?.client_ip_source || '').trim()
+  switch (source.toLowerCase()) {
+    case 'remote':
+      return t('settings.clientIPSourceRemote')
+    case 'x-forwarded-for':
+      return t('settings.clientIPSourceXForwardedFor')
+    case 'x-real-ip':
+      return t('settings.clientIPSourceXRealIP')
+    case 'forwarded':
+      return t('settings.clientIPSourceForwarded')
+    case 'cf-connecting-ip':
+      return t('settings.clientIPSourceCFConnectingIP')
+    default:
+      return source || t('settings.clientIPSourceUnknown')
+  }
 })
 
 const securityChannelOptions = computed(() => {
@@ -1519,6 +1645,12 @@ function applySettings(data: AppSettings): void {
   // 默认填入当前入口，便于直接编辑。
   entryForm.entry = data.entry || ''
 
+  const session = data.session_policy
+  sessionPolicy.mode = session?.mode === 'single' ? 'single' : 'multi'
+  sessionPolicy.ip_policy = session?.ip_policy === 'strict' || session?.ip_policy === 'guarded' ? session.ip_policy : 'off'
+  sessionPolicy.ip_window_seconds = session?.ip_window_seconds || 300
+  sessionPolicy.ipv6_prefix = session?.ipv6_prefix || 64
+
   const policy = data.security_notify
   Object.assign(security, {
     enabled: policy?.enabled !== false,
@@ -1667,6 +1799,19 @@ async function issuePanelTLS(): Promise<void> {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     panelTLSIssuing.value = false
+  }
+}
+
+async function saveSessionPolicy(): Promise<void> {
+  savingSessionPolicy.value = true
+  try {
+    await api.put('/settings', { session_policy: { ...sessionPolicy } })
+    ElMessage.success(t('settings.sessionPolicySaved'))
+    applySettings(await loadSettings(true))
+  } catch (error: unknown) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    savingSessionPolicy.value = false
   }
 }
 

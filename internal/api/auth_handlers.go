@@ -270,7 +270,7 @@ func (s *Server) handleLogout(c *gin.Context) {
 	// 退出时同步撤销服务端会话，令牌在 Cookie 清除后也不会再被复用。
 	if token := s.sessionToken(c); token != "" {
 		if claims, err := s.Auth.Parse(token); err == nil {
-			_, _ = s.Store.RevokeSession(claims.UserID, sessionIDForToken(claims, token))
+			_, _ = s.Store.RevokeSession(claims.UserID, sessionIDForToken(claims, token), "logout")
 		}
 	}
 	s.clearSessionCookie(c)

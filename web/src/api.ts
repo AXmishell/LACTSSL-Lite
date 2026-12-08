@@ -165,6 +165,24 @@ http.interceptors.response.use(
   }
 )
 
+// 会话被服务端强制退出（IP 变化、并发登录或被顶替）时，把原因暂存到
+// sessionStorage，登录页读取并展示一次，避免用户被静默跳转后不明所以。
+export const sessionNoticeStorageKey = 'lactssl.sessionNotice'
+const sessionNoticeCodes = [
+  'api.error.session_ip_changed',
+  'api.error.session_ip_concurrent',
+  'api.error.session_replaced'
+]
+
+function rememberSessionNotice(message: string): void {
+  if (!message) return
+  try {
+    window.sessionStorage.setItem(sessionNoticeStorageKey, message)
+  } catch (_) {
+    // 隐私模式下 sessionStorage 可能不可用，忽略即可。
+  }
+}
+
 // makeApiError 把 axios 错误转换为统一的 ApiError，供拦截器与重试逻辑复用。
 function makeApiError(data: unknown, error: AxiosError, fallback?: string, overrideMessage = false): ApiError {
   const body = isRecord(data) ? data : null
@@ -187,11 +205,18 @@ function makeApiError(data: unknown, error: AxiosError, fallback?: string, overr
     // 全局兜底：任何敏感接口在锁定时都统一引导到解锁页，保留当前地址用于回跳。
     window.dispatchEvent(new Event('lactssl:locked'))
   }
-  // /auth/me 是登录状态探测，401 属于正常结果，不应触发跳转。
-  if (!locked && error.response?.status === 401 && !url.includes('/auth/login') && !url.includes('/auth/me')) {
-    window.dispatchEvent(new Event('lactssl:unauthorized'))
-    if (window.location.pathname !== loginPath) {
-      window.location.assign(loginPath)
+  if (!locked && error.response?.status === 401) {
+    // 即使 /auth/me 不触发跳转，也要记录被服务端强制退出的原因，
+    // 供登录页在路由守卫或登录状态探测后展示一次。
+    if (body && sessionNoticeCodes.includes(stringField(body, 'code'))) {
+      rememberSessionNotice(serverMessage)
+    }
+    // /auth/me 是登录状态探测，401 属于正常结果，不应触发跳转。
+    if (!url.includes('/auth/login') && !url.includes('/auth/me')) {
+      window.dispatchEvent(new Event('lactssl:unauthorized'))
+      if (window.location.pathname !== loginPath) {
+        window.location.assign(loginPath)
+      }
     }
   }
   const err = new Error(message) as ApiError

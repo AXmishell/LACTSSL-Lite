@@ -88,7 +88,11 @@ func sqliteStatements() []string {
 			created_at DATETIME NOT NULL,
 			last_seen_at DATETIME NOT NULL,
 			expires_at DATETIME NOT NULL,
-			revoked_at DATETIME
+			revoked_at DATETIME,
+			login_ip TEXT NOT NULL DEFAULT '',
+			previous_ip TEXT NOT NULL DEFAULT '',
+			ip_switched_at DATETIME,
+			revoked_reason TEXT NOT NULL DEFAULT ''
 		)`,
 		`CREATE TABLE IF NOT EXISTS security_events (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
