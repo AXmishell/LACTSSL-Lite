@@ -7,16 +7,13 @@
       <div class="page-actions">
         <el-button :icon="Refresh" circle :loading="loading" @click="load" />
         <el-button :icon="Shop" @click="openRepository">{{ t('plugins.repository') }}</el-button>
-        <el-dropdown trigger="click" @command="openUploadFromMenu">
-          <el-button :icon="UploadFilled">{{ t('plugins.upload') }}</el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="dns" :disabled="!plugins?.enabled">{{ t('plugins.dnsTitle') }}</el-dropdown-item>
-              <el-dropdown-item command="deploy" :disabled="!plugins?.deploy?.enabled">{{ t('plugins.deployTitle') }}</el-dropdown-item>
-              <el-dropdown-item command="notify" :disabled="!plugins?.notify?.enabled">{{ t('plugins.notifyTitle') }}</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <el-button
+          :icon="UploadFilled"
+          :disabled="!plugins || (!plugins.enabled && !plugins.deploy?.enabled && !plugins.notify?.enabled)"
+          @click="openUpload"
+        >
+          {{ t('plugins.upload') }}
+        </el-button>
         <el-button
           type="primary"
           plain
@@ -146,27 +143,11 @@
       </div>
     </div>
 
-    <el-dialog v-model="uploadVisible" :title="uploadTitle" width="560px" @closed="resetUpload">
-      <el-alert
-        v-if="uploadKind === 'deploy'"
-        :title="t('plugins.uploadDeployWarning')"
-        type="warning"
-        show-icon
-        :closable="false"
-        style="margin-bottom: 16px"
-      />
-      <el-alert
-        v-else-if="uploadKind === 'notify'"
-        :title="t('plugins.uploadNotifyWarning')"
-        type="warning"
-        show-icon
-        :closable="false"
-        style="margin-bottom: 16px"
-      />
+    <el-dialog v-model="uploadVisible" :title="t('plugins.uploadTitle')" width="560px" @closed="resetUpload">
       <el-upload
         ref="uploadRef"
         drag
-        accept=".lua"
+        accept=".zip"
         :auto-upload="false"
         :show-file-list="false"
         :on-change="onPluginFileChange"
@@ -183,14 +164,6 @@
         <span class="sub">{{ formatSize(uploadFile.size) }}</span>
       </div>
       <el-form label-position="top" style="margin-top: 16px">
-        <el-form-item :label="t('plugins.uploadName')">
-          <el-input
-            v-model="uploadName"
-            maxlength="128"
-            :placeholder="t('plugins.uploadNamePlaceholder')"
-          />
-          <div class="form-help">{{ t('plugins.uploadNameHelp') }}</div>
-        </el-form-item>
         <el-form-item>
           <el-checkbox v-model="uploadOverwrite">{{ t('plugins.uploadOverwrite') }}</el-checkbox>
           <div class="form-help">{{ t('plugins.uploadOverwriteHelp') }}</div>
@@ -205,28 +178,25 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="repoVisible" :title="t('plugins.repositoryTitle')" width="860px" append-to-body>
+    <el-dialog
+      v-model="repoVisible"
+      :title="t('plugins.repositoryTitle')"
+      width="860px"
+      class="repo-dialog"
+      append-to-body
+    >
       <div class="repo-subtitle sub">{{ t('plugins.repositorySubtitle') }}</div>
-      <el-alert
-        v-if="repoWarning"
-        :title="t('plugins.repoWarning')"
-        :description="repoWarning"
-        type="warning"
-        show-icon
-        :closable="false"
-        class="repo-alert"
-      />
-      <el-form label-position="top" class="repo-settings">
+      <el-form label-position="left" label-width="132px" class="repo-settings">
         <div class="repo-form-row">
           <el-form-item :label="t('plugins.repositoryIndexUrl')">
-            <el-input v-model="repoIndexUrl" placeholder="https://example.com/plugins/index.json" clearable />
+            <el-input v-model="repoIndexUrl" placeholder="https://github.com/AXmishell/LACTSSL-Lite/raw/refs/heads/main/plugins/plugins.json" clearable />
           </el-form-item>
           <el-form-item :label="t('plugins.repositoryDownloadUrls')">
             <el-input
               v-model="repoDownloadText"
               type="textarea"
               :rows="3"
-              placeholder="https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins/"
+              placeholder="https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins"
             />
             <div class="form-help">{{ t('plugins.repositoryDownloadHelp') }}</div>
           </el-form-item>
@@ -337,10 +307,8 @@ const deployerFilter = ref('')
 const bulkDeployLoading = ref(false)
 const togglingDeployers = ref<Record<string, boolean>>({})
 const uploadVisible = ref(false)
-const uploadKind = ref<'dns' | 'deploy' | 'notify'>('dns')
 const uploadRef = ref<UploadInstance>()
 const uploadFile = ref<File | null>(null)
-const uploadName = ref('')
 const uploadOverwrite = ref(false)
 const uploading = ref(false)
 const notifyFilter = ref('')
@@ -356,7 +324,6 @@ const repoSaving = ref(false)
 const repoIndexUrl = ref('')
 // 下载地址每行一个，提交时拆分为列表。
 const repoDownloadText = ref('')
-const repoWarning = ref('')
 const repoEntries = ref<PluginRepoEntry[]>([])
 const repoKeyword = ref('')
 const repoKindFilter = ref<'all' | 'dns' | 'deploy' | 'notify'>('all')
@@ -375,12 +342,6 @@ function snapshotEnabled(targets: Array<{ enabled: boolean }>): EnabledSnapshot[
 function restoreEnabled(snapshot: EnabledSnapshot[]): void {
   for (const entry of snapshot) entry.target.enabled = entry.enabled
 }
-
-const uploadTitle = computed(() => {
-  if (uploadKind.value === 'dns') return t('plugins.uploadDnsTitle')
-  if (uploadKind.value === 'deploy') return t('plugins.uploadDeployTitle')
-  return t('plugins.uploadNotifyTitle')
-})
 
 // 仓库条目按类型计数，供筛选标签展示。
 const repoCounts = computed(() => {
@@ -799,20 +760,12 @@ async function rescan(): Promise<void> {
   }
 }
 
-function openUpload(kind: 'dns' | 'deploy' | 'notify'): void {
-  uploadKind.value = kind
+function openUpload(): void {
   uploadVisible.value = true
-}
-
-function openUploadFromMenu(command: string | number | object): void {
-  if (command === 'dns' || command === 'deploy' || command === 'notify') {
-    openUpload(command)
-  }
 }
 
 function resetUpload(): void {
   uploadFile.value = null
-  uploadName.value = ''
   uploadOverwrite.value = false
   uploadRef.value?.clearFiles()
 }
@@ -820,22 +773,19 @@ function resetUpload(): void {
 function onPluginFileChange(file: UploadFile): void {
   const raw = file.raw
   if (!raw) return
-  if (!raw.name.toLowerCase().endsWith('.lua')) {
-    ElMessage.warning(t('plugins.uploadLuaOnly'))
+  if (!raw.name.toLowerCase().endsWith('.zip')) {
+    ElMessage.warning(t('plugins.uploadZipOnly'))
     uploadRef.value?.clearFiles()
     uploadFile.value = null
-    uploadName.value = ''
     return
   }
-  if (raw.size > 2 * 1024 * 1024) {
-    ElMessage.warning(t('plugins.uploadTooLarge'))
+  if (raw.size > 32 * 1024 * 1024) {
+    ElMessage.warning(t('plugins.uploadArchiveTooLarge'))
     uploadRef.value?.clearFiles()
     uploadFile.value = null
-    uploadName.value = ''
     return
   }
   uploadFile.value = raw
-  uploadName.value = raw.name
 }
 
 async function submitUpload(): Promise<void> {
@@ -844,14 +794,7 @@ async function submitUpload(): Promise<void> {
     return
   }
   const form = new FormData()
-  form.append('kind', uploadKind.value)
   form.append('file', uploadFile.value, uploadFile.value.name)
-  const name = uploadName.value.trim()
-  if (name && !name.toLowerCase().endsWith('.lua')) {
-    ElMessage.warning(t('plugins.uploadLuaOnly'))
-    return
-  }
-  if (name) form.append('name', name)
   form.append('overwrite', uploadOverwrite.value ? 'true' : 'false')
   uploading.value = true
   try {
@@ -860,7 +803,12 @@ async function submitUpload(): Promise<void> {
     if (!result) return
     uploadVisible.value = false
     await load()
-    ElMessage.success(result.message || t('plugins.uploaded', { file: result.file }))
+    ElMessage.success(
+      result.message ||
+        (result.plugins && result.plugins.length > 1
+          ? t('plugins.uploadedMulti', { count: result.installed ?? result.plugins.length })
+          : t('plugins.uploaded', { file: result.file }))
+    )
     if (result.errors?.length) ElMessage.warning(result.errors.join('；'))
   } catch (error) {
     ElMessage.error(errorText(error))
@@ -893,7 +841,6 @@ async function loadRepository(refresh = false): Promise<void> {
     if (!status) return
     repoIndexUrl.value = status.index_url || ''
     repoDownloadText.value = (status.download_urls || []).join('\n')
-    repoWarning.value = status.warning || ''
     repoEntries.value = status.plugins || []
   } catch (error) {
     ElMessage.error(errorText(error))
@@ -910,7 +857,7 @@ function repoDownloadURLs(): string[] {
     .filter(Boolean)
 }
 
-// 保存索引地址与下载地址；后端会立即同步索引并在失败时回退内置索引。
+// 保存索引地址与下载地址；后端会立即同步索引，失败时返回错误。
 async function saveRepository(): Promise<void> {
   repoSaving.value = true
   try {
@@ -1085,25 +1032,36 @@ onUnmounted(() => {
   flex: none;
   gap: 8px;
 }
+/* 仓库弹窗固定高度：标题栏和底部按钮不动，设置区与表格在弹窗内滚动。 */
+:global(.el-dialog.repo-dialog) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 15vh - 50px);
+}
+:global(.el-dialog.repo-dialog .el-dialog__header),
+:global(.el-dialog.repo-dialog .el-dialog__footer) {
+  flex: none;
+}
+:global(.el-dialog.repo-dialog .el-dialog__body) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 /* 仓库弹窗：设置区、筛选行与表格沿用插件的紧凑布局。 */
 .repo-subtitle {
   margin-bottom: 12px;
   line-height: 1.6;
 }
-.repo-alert {
-  margin-bottom: 12px;
-}
 .repo-settings {
   margin-bottom: 4px;
 }
+/* 仓库设置：两个设置项竖向排列，每项内部“标签在左、控件在右”。 */
 .repo-form-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
+  flex-direction: column;
 }
 .repo-form-row :deep(.el-form-item) {
-  flex: 1 1 280px;
-  min-width: 220px;
+  width: 100%;
   margin-bottom: 12px;
 }
 .repo-settings-actions {
@@ -1111,6 +1069,19 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+/* 窄屏（弹窗按 92% 收缩）时退回标签在上的排版，避免控件被压得过窄。 */
+@media (max-width: 560px) {
+  .repo-settings :deep(.el-form-item) {
+    display: block;
+  }
+  .repo-settings :deep(.el-form-item__label) {
+    display: block;
+    width: auto !important;
+    height: auto;
+    line-height: 22px;
+    margin-bottom: 4px;
+  }
 }
 .repo-toolbar {
   display: flex;

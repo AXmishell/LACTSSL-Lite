@@ -586,13 +586,27 @@ export interface PluginStatus {
   notify?: NotifyPluginStatus
 }
 
-export interface PluginUploadResult {
+export interface PluginUploadItem {
   kind: 'dns' | 'deploy' | 'notify'
+  plugin_id: string
+  dir?: string
   file: string
   name?: string
   version?: string
   sha256?: string
   items: string[]
+}
+
+export interface PluginUploadResult {
+  // ZIP 上传返回 plugins 列表；单插件包同时返回顶层 kind/items 兼容字段。
+  kind?: 'dns' | 'deploy' | 'notify'
+  file: string
+  name?: string
+  version?: string
+  sha256?: string
+  items?: string[]
+  plugins?: PluginUploadItem[]
+  installed?: number
   errors?: string[]
   message?: string
 }
@@ -617,7 +631,6 @@ export interface PluginRepositoryStatus {
   index_url: string
   download_urls: string[]
   schema: number
-  warning?: string
   plugins: PluginRepoEntry[]
 }
 

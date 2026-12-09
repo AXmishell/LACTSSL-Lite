@@ -550,9 +550,6 @@ func DefaultRepoIndexURL() string { return repoimpl.DefaultIndexURL }
 // DefaultRepoDownloadURL 返回官方插件文件的默认下载基地址。
 func DefaultRepoDownloadURL() string { return repoimpl.DefaultDownloadURL }
 
-// EmbeddedRepoIndex 解析编译进主程序的官方索引。
-func EmbeddedRepoIndex() (RepoIndex, error) { return repoimpl.Embedded() }
-
 // ParseRepoIndex 解析并校验插件仓库索引。
 func ParseRepoIndex(data []byte) (RepoIndex, error) { return repoimpl.Parse(data) }
 

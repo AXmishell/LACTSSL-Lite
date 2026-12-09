@@ -219,7 +219,7 @@ func newAPIServer(cfg *config.Config, st *store.Store, authManager *auth.Manager
 	server.NotifyPluginMemoryLimitMB = cfg.NotifyPlugins.MemoryLimitMB
 	server.NotifyPluginTimeout = cfg.NotifyPlugins.Timeout
 	server.NotifyPluginMaxOutputKB = cfg.NotifyPlugins.MaxOutputKB
-	// 启动后后台同步一次插件索引；失败时回退内置索引，不阻塞监听。
+	// 启动后后台同步一次插件索引；失败时只记录日志，不阻塞监听。
 	server.StartPluginRepositorySync()
 	return server
 }

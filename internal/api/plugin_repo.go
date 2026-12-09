@@ -67,89 +67,74 @@ func (s *Server) pluginRepoDownloadURLs() []string {
 }
 
 // StartPluginRepositorySync 在程序启动后后台同步一次插件索引。
-// 同步失败时回退到编译进程序的内置索引，不阻塞 HTTP 服务启动。
+// 同步失败只记录日志，不阻塞 HTTP 服务启动；后续请求会重新拉取。
 func (s *Server) StartPluginRepositorySync() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		warning, err := s.syncPluginRepositoryIndex(ctx, true)
-		if err != nil {
+		if err := s.syncPluginRepositoryIndex(ctx, true); err != nil {
 			if s.Logger != nil {
 				s.Logger.Warn("同步插件仓库索引失败", "error", service.SafeError(err))
 			}
-			return
-		}
-		if warning != "" && s.Logger != nil {
-			s.Logger.Warn("远程插件索引不可用，已使用内置索引", "error", warning)
 		}
 	}()
 }
 
-// syncPluginRepositoryIndex 拉取远程索引；失败时解析内置索引并返回警告。
+// syncPluginRepositoryIndex 拉取远程索引并写入缓存。
 // force 为 false 且已有缓存时直接返回缓存。
-func (s *Server) syncPluginRepositoryIndex(ctx context.Context, force bool) (string, error) {
+func (s *Server) syncPluginRepositoryIndex(ctx context.Context, force bool) error {
 	s.pluginRepoSyncMu.Lock()
 	defer s.pluginRepoSyncMu.Unlock()
 
 	if !force {
 		s.pluginRepoMu.RLock()
 		if s.pluginRepoIndexLoaded {
-			warning := s.pluginRepoIndexWarning
 			s.pluginRepoMu.RUnlock()
-			return warning, nil
+			return nil
 		}
 		s.pluginRepoMu.RUnlock()
 	}
 
 	indexURL := s.repoIndexURL()
-	index, fetchErr := pluginapi.FetchRepoIndex(ctx, indexURL)
-	warning := ""
-	if fetchErr != nil {
-		embedded, embeddedErr := pluginapi.EmbeddedRepoIndex()
-		if embeddedErr != nil {
-			return "", embeddedErr
-		}
-		index = embedded
-		warning = service.SanitizeErrorText(fetchErr.Error())
+	index, err := pluginapi.FetchRepoIndex(ctx, indexURL)
+	if err != nil {
+		return err
 	}
 
 	s.pluginRepoMu.Lock()
 	s.pluginRepoIndex = index
 	s.pluginRepoIndexURL = indexURL
-	s.pluginRepoIndexWarning = warning
 	s.pluginRepoIndexLoaded = true
 	s.pluginRepoMu.Unlock()
-	return warning, nil
+	return nil
 }
 
 // pluginRepoSnapshot 返回当前缓存的索引；首次使用时同步，refresh 为真时强制刷新。
-func (s *Server) pluginRepoSnapshot(ctx context.Context, refresh bool) (pluginapi.RepoIndex, string, string, error) {
+func (s *Server) pluginRepoSnapshot(ctx context.Context, refresh bool) (pluginapi.RepoIndex, string, error) {
 	s.pluginRepoMu.RLock()
 	if s.pluginRepoIndexLoaded && !refresh {
 		index := s.pluginRepoIndex
 		indexURL := s.pluginRepoIndexURL
-		warning := s.pluginRepoIndexWarning
 		s.pluginRepoMu.RUnlock()
-		return index, indexURL, warning, nil
+		return index, indexURL, nil
 	}
 	s.pluginRepoMu.RUnlock()
 
-	warning, err := s.syncPluginRepositoryIndex(ctx, refresh)
-	if err != nil {
-		return pluginapi.RepoIndex{}, "", "", err
+	if err := s.syncPluginRepositoryIndex(ctx, refresh); err != nil {
+		return pluginapi.RepoIndex{}, "", err
 	}
 	s.pluginRepoMu.RLock()
 	index := s.pluginRepoIndex
 	indexURL := s.pluginRepoIndexURL
 	s.pluginRepoMu.RUnlock()
-	return index, indexURL, warning, nil
+	return index, indexURL, nil
 }
 
 // listPluginRepository 返回插件仓库索引与本地安装状态。
 // ?refresh=1 会强制重新拉取远程索引。
 func (s *Server) listPluginRepository(c *gin.Context) {
 	refresh := queryBool(c.Query("refresh"))
-	index, indexURL, warning, err := s.pluginRepoSnapshot(c.Request.Context(), refresh)
+	index, indexURL, err := s.pluginRepoSnapshot(c.Request.Context(), refresh)
 	if err != nil {
 		failKey(c, http.StatusInternalServerError, "api.error.plugin_repo_fetch_failed",
 			"error", service.SanitizeErrorText(err.Error()))
@@ -194,11 +179,6 @@ func (s *Server) listPluginRepository(c *gin.Context) {
 		"download_urls": s.pluginRepoDownloadURLs(),
 		"schema":        index.Schema,
 		"plugins":       plugins,
-	}
-	if warning != "" {
-		payload["warning"] = i18n.T(locale(c), "api.error.plugin_repo_fetch_failed", map[string]any{
-			"error": warning,
-		})
 	}
 	ok(c, payload)
 }
@@ -256,22 +236,15 @@ func (s *Server) updatePluginRepository(c *gin.Context) {
 		"downloads": len(downloadURLs),
 	})
 
-	warning, err := s.syncPluginRepositoryIndex(c.Request.Context(), true)
-	if err != nil {
+	if err := s.syncPluginRepositoryIndex(c.Request.Context(), true); err != nil {
 		failKey(c, http.StatusInternalServerError, "api.error.plugin_repo_fetch_failed",
 			"error", service.SanitizeErrorText(err.Error()))
 		return
 	}
-	payload := gin.H{
+	ok(c, gin.H{
 		"index_url":     indexURL,
 		"download_urls": downloadURLs,
-	}
-	if warning != "" {
-		payload["warning"] = i18n.T(locale(c), "api.error.plugin_repo_fetch_failed", map[string]any{
-			"error": warning,
-		})
-	}
-	ok(c, payload)
+	})
 }
 
 // installPluginRepository 从当前缓存的插件索引安装单个插件。
@@ -321,7 +294,7 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 		return
 	}
 
-	index, indexURL, _, err := s.pluginRepoSnapshot(c.Request.Context(), false)
+	index, indexURL, err := s.pluginRepoSnapshot(c.Request.Context(), false)
 	if err != nil {
 		failKey(c, http.StatusInternalServerError, "api.error.plugin_repo_fetch_failed",
 			"error", service.SanitizeErrorText(err.Error()))
@@ -590,7 +563,7 @@ func normalizeRepoIndexURL(raw string) (string, error) {
 }
 
 // normalizeRepoDownloadURLs 校验并规范化下载基地址列表。
-// 空列表恢复默认下载地址；自动补全末尾斜杠并去重。
+// 空列表恢复默认下载地址；保留用户书写的末尾斜杠，并忽略斜杠差异去重。
 func normalizeRepoDownloadURLs(input []string) ([]string, error) {
 	if len(input) > pluginRepoMaxDownloads {
 		return nil, fmt.Errorf("下载地址数量不能超过 %d 个", pluginRepoMaxDownloads)
@@ -615,14 +588,12 @@ func normalizeRepoDownloadURLs(input []string) ([]string, error) {
 		if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 			return nil, fmt.Errorf("下载地址不能包含凭据、查询或片段")
 		}
-		if !strings.HasSuffix(u.Path, "/") {
-			u.Path += "/"
-		}
 		value := u.String()
-		if seen[value] {
+		key := strings.TrimSuffix(value, "/")
+		if seen[key] {
 			continue
 		}
-		seen[value] = true
+		seen[key] = true
 		out = append(out, value)
 	}
 	if len(out) == 0 {

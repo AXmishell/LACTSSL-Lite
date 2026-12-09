@@ -54,9 +54,9 @@ func pluginLuaDirID(filename string) string {
 }
 
 // resolvePluginLuaPath 把 Lua 文件名解析为插件根目录中的实际路径。
-// 运行时布局为 <root>/<id>/<name>.lua；上传时用户文件名可能与插件 ID
-// 不一致，因此再扫描一层直接子目录。优先返回已存在的普通文件；都不存在
-// 时返回按文件名推导的默认路径，交由调用方处理“文件不存在”。
+// 运行时布局为 <root>/<id>/<name>.lua；ZIP 上传时插件目录名可能与
+// manifest ID 不一致，因此再扫描一层直接子目录。优先返回已存在的普通
+// 文件；都不存在时返回按文件名推导的默认路径，交由调用方处理“文件不存在”。
 func resolvePluginLuaPath(root, filename string) (string, error) {
 	root = strings.TrimSpace(root)
 	if _, err := pluginapi.SafePluginPath(root, filename); err != nil {

@@ -21,14 +21,13 @@ import (
 	"time"
 
 	"lactssl/internal/i18n"
-	"lactssl/plugins"
 )
 
 const (
 	// DefaultIndexURL 是官方插件仓库索引地址。
 	DefaultIndexURL = "https://github.com/AXmishell/LACTSSL-Lite/raw/refs/heads/main/plugins/plugins.json"
 	// DefaultDownloadURL 是官方插件文件的默认下载基地址。
-	DefaultDownloadURL = "https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins/"
+	DefaultDownloadURL = "https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins"
 	// Schema 是当前支持的索引版本。
 	Schema = 3
 	// FilesCommentPrefix 是 Lua 首行配套文件哈希注释前缀。
@@ -90,11 +89,6 @@ type DownloadResult struct {
 	Files   map[string][]byte // 文件名（含 lua）-> 内容
 	LuaFile string
 	BaseURL string
-}
-
-// Embedded 解析编译进主程序的官方索引。
-func Embedded() (Index, error) {
-	return Parse(plugins.IndexJSON)
 }
 
 // Parse 解析并校验索引内容。
