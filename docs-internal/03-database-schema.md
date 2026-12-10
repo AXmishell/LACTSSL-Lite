@@ -329,8 +329,6 @@ SM2 双证书订单的附加材料，`order_id` 主键；签名/加密两套
 索引按 `category` 前缀设计：`(category,created_at,id)`、
 `(category,id)`、`(category,source,created_at)`、`(category,level,created_at)`。
 
-> 旧版本的 `system_logs` 表不再创建也不读写；已有库中的旧表不会被自动删除。
-
 ## 9. 插件状态表
 
 | 表 | 用途 |

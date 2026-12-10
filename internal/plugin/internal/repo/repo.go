@@ -26,12 +26,24 @@ import (
 
 const (
 	// DefaultIndexURL 是官方插件仓库索引地址。
-	DefaultIndexURL = "https://github.com/AXmishell/LACTSSL-Lite/raw/refs/heads/main/plugins/plugins.json"
-	// DefaultDownloadURL 是官方插件文件的默认下载基地址。
-	DefaultDownloadURL = "https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins"
+	DefaultIndexURL = "https://mirrors.gpcn.cc/LACTSSL/plugins.json"
+	// DefaultDownloadURL 是官方插件文件的首选下载基地址。
+	DefaultDownloadURL = "https://mirrors.gpcn.cc/LACTSSL"
 	// Schema 是当前支持的索引版本。
 	Schema = 3
 )
+
+// defaultDownloadURLs 是未配置下载地址时按顺序尝试的官方下载基地址。
+// 镜像排在首位，jsDelivr 作为备用地址。
+var defaultDownloadURLs = []string{
+	DefaultDownloadURL,
+	"https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins",
+}
+
+// DefaultDownloadURLs 返回一份官方默认下载基地址列表副本。
+func DefaultDownloadURLs() []string {
+	return append([]string(nil), defaultDownloadURLs...)
+}
 
 const (
 	// maxIndexBytes 限制索引大小，避免误拉大文件耗尽内存。

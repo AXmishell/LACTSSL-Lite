@@ -20,8 +20,6 @@ const cryptoKeysActiveIndexDDL = `CREATE UNIQUE INDEX IF NOT EXISTS idx_crypto_k
 // sqliteStatements 是基础表结构与索引定义。
 //
 // 操作日志与进程日志统一存放在 logs 表，用 category='operation'|'runtime' 区分。
-// 旧版本的 system_logs 表不再创建：Lite 版不做历史数据迁移，已有库中的旧表
-// 与其索引不会被自动删除或改写，新代码也不再读写这张表。
 func sqliteStatements() []string {
 	return []string{
 		`CREATE TABLE IF NOT EXISTS users (

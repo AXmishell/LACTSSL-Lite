@@ -79,7 +79,7 @@ func (s *Server) repoIndexSHA256(indexURL string) string {
 // 旧版 plugins.repo.cdn 会在首次读取时迁移为单项列表。
 func (s *Server) pluginRepoDownloadURLs() []string {
 	if s.Store == nil {
-		return []string{pluginapi.DefaultRepoDownloadURL()}
+		return pluginapi.DefaultRepoDownloadURLs()
 	}
 	if raw := strings.TrimSpace(s.setting(pluginRepoDownloadsSetting, "")); raw != "" {
 		var list []string
@@ -94,7 +94,7 @@ func (s *Server) pluginRepoDownloadURLs() []string {
 			return normalized
 		}
 	}
-	return []string{pluginapi.DefaultRepoDownloadURL()}
+	return pluginapi.DefaultRepoDownloadURLs()
 }
 
 // StartPluginRepositorySync 在程序启动后后台同步一次插件索引。
@@ -175,6 +175,12 @@ func (s *Server) listPluginRepository(c *gin.Context) {
 	if s.Store != nil {
 		if records, err := s.Store.ListPluginInstallations(); err == nil {
 			for _, record := range records {
+				// 管理员可能直接在插件目录中删除插件，安装记录不会随之消失。
+				// 仓库状态必须回到磁盘确认，否则删掉的插件仍显示「已安装」。
+				if !s.pluginInstallationOnDisk(record) {
+					s.dropMissingPluginInstallation(record)
+					continue
+				}
 				installed[record.Kind+"/"+record.ID] = record
 			}
 		}
@@ -568,6 +574,57 @@ func (s *Server) failPluginRepoDownload(c *gin.Context, err error) {
 	failErr(c, http.StatusBadGateway, err)
 }
 
+// pluginInstallationOnDisk 判断安装记录对应的 Lua 脚本是否仍在插件目录中。
+// 插件直接删除目录后安装记录仍留在数据库里，展示状态前必须回磁盘确认。
+func (s *Server) pluginInstallationOnDisk(record model.PluginInstallation) bool {
+	path, ok := s.pluginInstallationPath(record)
+	if !ok {
+		return false
+	}
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// pluginInstallationPath 把安装记录解析为插件脚本的实际路径。
+// 插件目录未配置或文件名非法时返回 false，调用方不应据此清理记录。
+func (s *Server) pluginInstallationPath(record model.PluginInstallation) (string, bool) {
+	dir, _ := s.pluginKindDir(record.Kind)
+	filename := strings.TrimSpace(record.Filename)
+	if strings.TrimSpace(dir) == "" || filename == "" {
+		return "", false
+	}
+	path, err := resolvePluginLuaPath(dir, filename)
+	if err != nil {
+		return "", false
+	}
+	return path, true
+}
+
+// dropMissingPluginInstallation 清理确认已从磁盘删除的安装记录。
+// 删除前重新读取记录并比对更新时间：安装/升级会刷新 updated_at，
+// 若记录已被并发更新则保留，避免误删刚写入的安装记录。
+func (s *Server) dropMissingPluginInstallation(record model.PluginInstallation) {
+	if s.Store == nil {
+		return
+	}
+	current, found, err := s.Store.GetPluginInstallation(record.Kind, record.ID)
+	if err != nil || !found || !current.UpdatedAt.Equal(record.UpdatedAt) {
+		return
+	}
+	path, ok := s.pluginInstallationPath(current)
+	if !ok {
+		return
+	}
+	if info, statErr := os.Lstat(path); statErr == nil && info.Mode().IsRegular() {
+		return
+	}
+	if err := s.Store.DeletePluginInstallation(record.Kind, record.ID); err != nil {
+		if s.Logger != nil {
+			s.Logger.Warn("清理失效插件安装记录失败", "kind", record.Kind, "id", record.ID, "error", service.SafeError(err))
+		}
+	}
+}
+
 // dropStalePluginInstallations 删除同一文件名但 ID 已变化的旧安装记录。
 func (s *Server) dropStalePluginInstallations(kind, id, filename string) {
 	if s.Store == nil {
@@ -661,7 +718,7 @@ func normalizeRepoDownloadURLs(input []string) ([]string, error) {
 		out = append(out, value)
 	}
 	if len(out) == 0 {
-		return []string{pluginapi.DefaultRepoDownloadURL()}, nil
+		return pluginapi.DefaultRepoDownloadURLs(), nil
 	}
 	return out, nil
 }

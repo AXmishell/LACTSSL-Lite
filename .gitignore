@@ -5,6 +5,8 @@
 *.db-shm
 *.db-wal
 
+/plugins/*.zip
+
 .env
 .env.*
 !.env.example

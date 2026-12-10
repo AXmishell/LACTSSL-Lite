@@ -189,7 +189,7 @@
       <el-form label-position="left" label-width="132px" class="repo-settings">
         <div class="repo-form-row">
           <el-form-item :label="t('plugins.repositoryIndexUrl')">
-            <el-input v-model="repoIndexUrl" placeholder="https://github.com/AXmishell/LACTSSL-Lite/raw/refs/heads/main/plugins/plugins.json" clearable />
+            <el-input v-model="repoIndexUrl" placeholder="https://mirrors.gpcn.cc/LACTSSL/plugins.json" clearable />
           </el-form-item>
           <el-form-item :label="t('plugins.repositoryIndexHash')">
             <el-input
@@ -204,7 +204,7 @@
               v-model="repoDownloadText"
               type="textarea"
               :rows="3"
-              placeholder="https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins"
+              placeholder="https://mirrors.gpcn.cc/LACTSSL"
             />
             <div class="form-help">{{ t('plugins.repositoryDownloadHelp') }}</div>
           </el-form-item>
@@ -921,14 +921,16 @@ async function installRepoEntry(entry: PluginRepoEntry): Promise<void> {
     await load()
     await loadRepository()
     if (!result) return
+    const installedMessage = t('plugins.repoInstalledMessage', { file: result.file })
     if (result.hash_verified) {
       ElNotification.success({
         title: t('plugins.repoHashVerified'),
-        message: result.message || t('plugins.repoInstalledMessage', { file: result.file }),
-        duration: 6000
+        message: installedMessage,
+        duration: 4500,
+        customClass: 'plugin-install-notification'
       })
     } else {
-      ElMessage.success(result.message || t('plugins.repoInstalledMessage', { file: result.file }))
+      ElMessage.success(installedMessage)
     }
     if (result.errors?.length) ElMessage.warning(result.errors.join('；'))
   } catch (error) {
@@ -1051,6 +1053,10 @@ onUnmounted(() => {
   display: flex;
   flex: none;
   gap: 8px;
+}
+/* 插件安装通知：内容较短，适当加宽避免文件名换行。 */
+:global(.plugin-install-notification.el-notification) {
+  width: min(520px, calc(100vw - 32px));
 }
 /* 仓库弹窗固定高度：标题栏和底部按钮不动，设置区与表格在弹窗内滚动。 */
 :global(.el-dialog.repo-dialog) {

@@ -506,6 +506,9 @@ TLS 最低 1.2，响应体受全局与 `max_response_bytes` 限制。
 当前完整性模型是「HTTPS + 内置/可选索引文件哈希 + Lua SHA-256」，**没有索引
 签名/公钥验签**；`IndexRevision/IndexDigest/EntryDigest` 字段当前未使用。
 
+仓库页的「已安装」状态以磁盘为准：安装记录存在但对应 Lua 已被手工删除时，
+按未安装展示，并在读取仓库列表时清理失效的安装记录。
+
 ### 7.4 启停粒度
 
 - 类别总开关：配置 `plugins.enabled` / `deploy_plugins.enabled` / `notify_plugins.enabled`。

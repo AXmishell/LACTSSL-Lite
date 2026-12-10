@@ -1906,10 +1906,6 @@ func (s *Store) MaxLogID(category string) (int64, error) {
 
 // ExportLogs 按 ID 游标倒序读取日志，避免导出时长时间持有结果集。
 // maxID 固定快照上界，beforeID 为上一批最后一条日志的 ID（0 表示从 maxID 开始）。
-//
-// 这里仍按 id 排序和分页，前提是“没有迁移历史数据，id 与时间基本同序”。
-// 如果将来把旧 system_logs 数据搬迁进本表，必须改为 (created_at, id) 游标，
-// 否则混入的记录会出现导出顺序与分页重复/漏行。
 func (s *Store) ExportLogs(filter LogFilter, maxID, beforeID int64, limit int) ([]model.LogEntry, error) {
 	if limit <= 0 || limit > 2000 {
 		limit = 1000

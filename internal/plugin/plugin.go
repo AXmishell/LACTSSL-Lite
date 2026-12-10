@@ -550,8 +550,11 @@ func DefaultRepoIndexURL() string { return repoimpl.DefaultIndexURL }
 // DefaultRepoIndexSHA256 返回构建时写入的官方索引哈希；未嵌入或非法时为空。
 func DefaultRepoIndexSHA256() string { return repoimpl.DefaultIndexSHA256() }
 
-// DefaultRepoDownloadURL 返回官方插件文件的默认下载基地址。
+// DefaultRepoDownloadURL 返回官方插件文件的首选下载基地址。
 func DefaultRepoDownloadURL() string { return repoimpl.DefaultDownloadURL }
+
+// DefaultRepoDownloadURLs 返回官方插件文件的默认下载基地址列表，按尝试顺序排列。
+func DefaultRepoDownloadURLs() []string { return repoimpl.DefaultDownloadURLs() }
 
 // ParseRepoIndex 解析并校验插件仓库索引。
 func ParseRepoIndex(data []byte) (RepoIndex, error) { return repoimpl.Parse(data) }
