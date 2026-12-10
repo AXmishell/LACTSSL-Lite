@@ -32,6 +32,8 @@
         <el-select v-model="notifyLevel" :placeholder="t('logs.allLevels')" style="width: 140px" @change="reload">
           <el-option v-for="item in levels" :key="item.value" :label="t(item.label)" :value="item.value" />
         </el-select>
+        <!-- 通知日志没有组件筛选，保留等宽空位，使搜索框等控件与其它页签保持同一位置。 -->
+        <div class="logs-actions-placeholder" aria-hidden="true" />
       </template>
       <el-input
         v-model="activeQuery"
@@ -77,6 +79,10 @@
         @click="clearAll"
       >
         {{ t(tab === 'operation' ? 'logs.clear' : 'systemLogs.clear') }}
+      </el-button>
+      <!-- 通知日志不支持清空，用隐藏按钮占位，避免切换页签时刷新按钮等横移。 -->
+      <el-button v-else class="logs-actions-placeholder-btn" type="danger" plain :icon="Delete" disabled aria-hidden="true">
+        {{ t('logs.clear') }}
       </el-button>
     </div>
 
@@ -529,6 +535,19 @@ onUnmounted(() => {
 .logs-actions {
   justify-content: flex-end;
   margin-bottom: 14px;
+}
+
+/* 页签间控件数量不同时用空位补齐，切换页签时工具栏不横移。 */
+.logs-actions-placeholder {
+  width: 140px;
+  height: 32px;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+.logs-actions-placeholder-btn {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .logs-foot-actions {

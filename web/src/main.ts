@@ -6,6 +6,7 @@ import 'element-plus/dist/index.css'
 import './styles.css'
 import App from './App.vue'
 import router from './router'
+import { unlockLocation } from './api'
 import { i18n } from './i18n'
 import { installConsoleEasterEgg } from './consoleEasterEgg'
 import { installFeedback } from './feedback'
@@ -30,7 +31,7 @@ window.addEventListener('lactssl:locked', () => {
   const current = router.currentRoute.value
   if (!current || current.path === '/unlock' || current.path === '/recover') return
   const redirect = current.fullPath || '/dashboard'
-  void router.replace({ path: '/unlock', query: { redirect } })
+  void router.replace(unlockLocation(redirect))
 })
 
 // 首屏路由与登录态检查完成后再淡出启动层，避免白屏或页面未就绪时闪现。

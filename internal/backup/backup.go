@@ -29,11 +29,8 @@ import (
 	"sync"
 	"time"
 
-	"gopkg.in/yaml.v3"
-
 	"lactssl/internal/config"
 	"lactssl/internal/db"
-	"lactssl/internal/util"
 )
 
 const (
@@ -42,7 +39,7 @@ const (
 	// ConfigName 是备份包内配置文件的固定名称。
 	ConfigName = "config.yaml"
 	// KeyName 是备份包内的 SQLCipher 密钥文件名称。
-	// 恢复时用它把加密库带到新实例，不依赖 security.salt。
+	// 恢复时用它把加密库带到新实例。
 	KeyName = "db.key"
 	// ManifestName 是备份包内元数据文件的固定名称。
 	ManifestName = "manifest.json"
@@ -226,9 +223,9 @@ func (m *Manager) Export(password string) (string, string, func(), error) {
 }
 
 // writePlainArchive 生成包含数据库、配置、密钥和元数据的普通 ZIP。
-// 备份包内附带 db.key，使加密备份可以在没有 security.salt 的新实例上恢复。
+// 备份包内附带 db.key，使加密备份可以在新实例上恢复。
 // 未加密的普通备份 ZIP 中密钥是明文，但这类备份本来就包含 config.yaml
-// 里的 security.salt 等敏感信息，安全边界没有变化。
+// 里的 jwt_secret 等敏感信息，安全边界没有变化。
 func writePlainArchive(target, dbSnapshot, configFile, cipherKey string, meta manifest) error {
 	archive, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -606,9 +603,6 @@ func (m *Manager) Stage(source io.Reader, _ string, password string) error {
 		if err := validateConfig(configPath); err != nil {
 			return err
 		}
-		if err := verifyBackupKeyPair(dbPath, configPath, cipherKey); err != nil {
-			return err
-		}
 	}
 	// 只有备份内 db.key 就是实际打开数据库的密钥时才随恢复安装，
 	// 避免归档携带的过期密钥覆盖当前实例正在使用的密钥。
@@ -821,8 +815,7 @@ func openBackupDB(filePath, cipherKey string) (backupQueryer, error) {
 }
 
 // resolveBackupCipherKey 为 SQLCipher 备份选择可用密钥。
-// 候选依次为当前实例密钥与备份包内的 db.key；后者让备份可以在没有
-// security.salt 的新实例上恢复。
+// 候选依次为当前实例密钥与备份包内的 db.key；后者让备份可以在新实例上恢复。
 func resolveBackupCipherKey(dbPath, keyPath, current string) (string, error) {
 	encrypted, err := db.IsSQLCipherFile(dbPath)
 	if err != nil {
@@ -893,82 +886,12 @@ func validateDatabase(filePath, cipherKey string) error {
 	return nil
 }
 
-// verifyBackupKeyPair 用配置文件中的 security.salt 试解数据库里的密文字段，
-// 避免恢复后 TOTP、凭据、证书/CA 私钥全部无法解密却提示成功。
-func verifyBackupKeyPair(dbPath, configPath, cipherKey string) error {
-	raw, err := os.ReadFile(configPath)
-	if err != nil {
-		return err
-	}
-	var cfg struct {
-		Security struct {
-			Salt string `yaml:"salt"`
-		} `yaml:"security"`
-	}
-	if err := yaml.Unmarshal(raw, &cfg); err != nil {
-		return ErrInvalidConfig
-	}
-	salt := strings.TrimSpace(cfg.Security.Salt)
-	if salt == "" {
-		return ErrKeyMismatch
-	}
-	cipher, err := util.NewCipher([]byte(salt))
-	if err != nil {
-		return err
-	}
-	key := strings.TrimSpace(cipherKey)
-	conn, err := openBackupDB(dbPath, key)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	// v2 密文使用数据库 crypto_keys 中包装的 DEK，恢复前无法仅凭 security.salt
-	// 校验；这类备份恢复后会保持锁定，由 /crypto/unlock 或 /crypto/recover 验证。
-	checks := []string{
-		`SELECT totp_secret FROM users WHERE totp_secret LIKE 'enc:v1:%' LIMIT 1`,
-		`SELECT key_pem FROM certificates WHERE key_pem LIKE 'enc:v1:%' LIMIT 1`,
-		`SELECT key_pem FROM private_cas WHERE key_pem LIKE 'enc:v1:%' LIMIT 1`,
-		`SELECT config FROM dns_accounts WHERE config LIKE 'enc:v1:%' LIMIT 1`,
-		`SELECT config FROM deploy_accounts WHERE config LIKE 'enc:v1:%' LIMIT 1`,
-		`SELECT eab_hmac FROM acme_cas WHERE eab_hmac LIKE 'enc:v1:%' LIMIT 1`,
-	}
-	for _, query := range checks {
-		var value string
-		if err := conn.QueryRow(query).Scan(&value); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				continue
-			}
-			return err
-		}
-		if _, err := cipher.Decrypt(value); err != nil {
-			return ErrKeyMismatch
-		}
-	}
-	return nil
-}
-
 // validateConfig 确认恢复的配置可以被安全加载。
 // 除了格式与必填密钥外，还会校验监听地址、门禁入口、TLS/mTLS 组合等，
 // 避免非法配置写入 restore-pending 后导致下次启动反复失败。
 func validateConfig(filePath string) error {
 	if err := config.ValidateFile(filePath); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidConfig, err)
-	}
-	// 恢复包必须携带数据库加密盐，否则新生成的盐会让旧数据库中的密文无法解密。
-	raw, err := os.ReadFile(filePath)
-	if err != nil {
-		return err
-	}
-	var doc struct {
-		Security struct {
-			Salt string `yaml:"salt"`
-		} `yaml:"security"`
-	}
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidConfig, err)
-	}
-	if strings.TrimSpace(doc.Security.Salt) == "" {
-		return fmt.Errorf("%w: 缺少 security.salt", ErrInvalidConfig)
 	}
 	return nil
 }

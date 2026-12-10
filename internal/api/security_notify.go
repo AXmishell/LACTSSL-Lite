@@ -26,7 +26,7 @@ func (s *Server) securityEvent(c *gin.Context, userID int64, kind string, detail
 		IP:        s.clientIP(c),
 		UserAgent: sanitizeSecurityUserAgent(c.Request.UserAgent()),
 		Detail:    detail,
-		Link:      strings.TrimSpace(s.PublicURL),
+		Link:      strings.TrimSpace(s.resolvedPublicURL()),
 		CreatedAt: time.Now().UTC(),
 		// 核心凭据变更不能被每小时上限吞掉；限流只针对登录/失败提醒等高频噪音。
 		BypassRateLimit: model.IsSecurityNotifyEventKind(kind),

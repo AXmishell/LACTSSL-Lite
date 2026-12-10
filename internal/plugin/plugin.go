@@ -547,6 +547,9 @@ type RepoDownloadResult = repoimpl.DownloadResult
 // DefaultRepoIndexURL 返回官方插件仓库索引地址。
 func DefaultRepoIndexURL() string { return repoimpl.DefaultIndexURL }
 
+// DefaultRepoIndexSHA256 返回构建时写入的官方索引哈希；未嵌入或非法时为空。
+func DefaultRepoIndexSHA256() string { return repoimpl.DefaultIndexSHA256() }
+
 // DefaultRepoDownloadURL 返回官方插件文件的默认下载基地址。
 func DefaultRepoDownloadURL() string { return repoimpl.DefaultDownloadURL }
 
@@ -558,17 +561,18 @@ func FetchRepoIndex(ctx context.Context, indexURL string) (RepoIndex, error) {
 	return repoimpl.Fetch(ctx, indexURL)
 }
 
+// FetchRepoIndexVerified 拉取并解析插件仓库索引，并校验索引文件哈希。
+// expectedSHA256 为空时等同于 FetchRepoIndex。
+func FetchRepoIndexVerified(ctx context.Context, indexURL, expectedSHA256 string) (RepoIndex, error) {
+	return repoimpl.FetchVerified(ctx, indexURL, expectedSHA256)
+}
+
 // FindRepoEntry 按 kind/id 查找索引条目。
 func FindRepoEntry(index RepoIndex, kind, id string) (RepoEntry, bool) {
 	return repoimpl.Find(index, kind, id)
 }
 
-// ExtractRepoCompanionHashes 解析 Lua 首行配套文件哈希注释。
-func ExtractRepoCompanionHashes(lua []byte) (map[string]string, error) {
-	return repoimpl.ExtractFiles(lua)
-}
-
-// DownloadRepoPlugin 下载并校验仓库插件的 Lua 与配套文件。
+// DownloadRepoPlugin 下载并校验仓库插件的 Lua，并尝试下载配套文件。
 func DownloadRepoPlugin(ctx context.Context, entry RepoEntry, opts RepoDownloadOptions) (RepoDownloadResult, error) {
 	return repoimpl.Download(ctx, entry, opts)
 }

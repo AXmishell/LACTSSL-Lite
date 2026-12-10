@@ -202,7 +202,7 @@
                   </div>
                 </el-form-item>
                 <el-form-item v-else :label="t('tasks.caLabel')">
-                  <el-select v-model="form.ca" style="width: 100%" @change="onCAValueChange">
+                  <el-select v-model="form.ca" style="width: 100%" popper-class="ca-select-popper" @change="onCAValueChange">
                     <el-option-group :label="t('tasks.publicCA')">
                       <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" />
                     </el-option-group>
@@ -248,20 +248,23 @@
             <template v-else-if="selectedNode.type === 'deploy'">
               <el-form-item :label="t('tasks.deployTarget')" required>
                 <el-select
-                  v-model="selectedNode.config.deploy_account_id"
+                  v-model="deployTargetKey"
                   :placeholder="t('tasks.deployPlaceholder')"
                   style="width: 100%"
-                  @change="onDeployAccountChange"
                 >
+                  <el-option :label="localDeployLabel" :value="LOCAL_DEPLOY_KEY" />
                   <el-option
                     v-for="item in deployAccounts"
                     :key="item.id"
                     :label="`${item.name} · ${deployLabel(item.type)}`"
-                    :value="item.id"
+                    :value="`account:${item.id}`"
                   />
                 </el-select>
                 <div v-if="!deployAccounts.length" class="form-help warn">
                   {{ t('tasks.noDeploy') }}
+                </div>
+                <div v-else-if="isLocalDeployNode(selectedNode)" class="form-help">
+                  {{ t('tasks.localDeployHint') }}
                 </div>
               </el-form-item>
               <div v-if="form.key_type === 'sm2'" class="form-help" style="margin-bottom: 12px">
@@ -269,7 +272,7 @@
               </div>
               <DeployConfigFields
                 v-if="selectedDeployAccount"
-                :key="selectedNode.id"
+                :key="`${selectedNode.id}:${selectedNode.config.deploy_type || 'account'}`"
                 :account-type="selectedDeployAccount.type"
                 :account-id="selectedDeployAccount.id"
                 :match-domains="matchDeployDomains"
@@ -280,12 +283,14 @@
                 <el-button
                   size="small"
                   :loading="verifyingNode"
-                  :disabled="!selectedNode.config.deploy_account_id"
+                  :disabled="!canVerifySelectedNode"
                   @click="verifySelectedNode"
                 >
                   {{ t('tasks.verifyTarget') }}
                 </el-button>
-                <span class="muted" style="align-self: center; font-size: 12px">{{ t('tasks.verifyTargetHint') }}</span>
+                <span class="muted" style="align-self: center; font-size: 12px">
+                  {{ isLocalDeployNode(selectedNode) ? t('tasks.localVerifyHint') : t('tasks.verifyTargetHint') }}
+                </span>
               </div>
               <el-alert
                 v-if="nodeVerifyResult"
@@ -420,7 +425,7 @@
               </div>
             </el-form-item>
             <el-form-item v-else :label="t('tasks.caLabel')">
-              <el-select v-model="form.ca" style="width: 100%" @change="onCAValueChange">
+              <el-select v-model="form.ca" style="width: 100%" popper-class="ca-select-popper" @change="onCAValueChange">
                 <el-option-group :label="t('tasks.publicCA')">
                   <el-option v-for="ca in meta?.cas || []" :key="ca.value" :label="ca.label" :value="ca.value" />
                 </el-option-group>
@@ -539,7 +544,7 @@ import {
   type ReuseContext
 } from '../../taskDefaults'
 import { apiErrorMessage, fieldVisible, invalidDomainLines, shortDomains, splitLines } from '../../utils'
-import { deployLabel as deployLabelOf, deployTypeDef as deployTypeDefOf, normalizeDeployConfig as normalizeDeployConfigOf } from '../../deployConfig'
+import { deployLabel as deployLabelOf, deployTypeDef as deployTypeDefOf, isLocalDeployConfig, localDeployAccount, normalizeDeployConfig as normalizeDeployConfigOf } from '../../deployConfig'
 import {
   buildTaskPayload,
   clonePipeline,
@@ -691,9 +696,54 @@ const { draggingId, settling, itemShiftStyle, selectNode, onHandlePointerDown } 
 })
 
 const selectedNode = computed(() => form.pipeline.find((node) => node.id === selectedNodeId.value) || null)
-const selectedDeployAccount = computed(() =>
-  deployAccounts.value.find((item) => item.id === selectedNode.value?.config.deploy_account_id) || null
-)
+
+// 部署目标下拉用字符串 key 区分“本地文件”和凭据，避免 0 既表示未选择又表示 local。
+const LOCAL_DEPLOY_KEY = 'local'
+const localDeployLabel = computed(() => deployLabel('local') || t('common.localFile'))
+
+function isLocalDeployNode(node?: PipelineNode | null): boolean {
+  return isLocalDeployConfig(node?.config)
+}
+
+const deployTargetKey = computed({
+  get: () => {
+    const config = selectedNode.value?.config
+    if (!config) return ''
+    if (isLocalDeployConfig(config)) return LOCAL_DEPLOY_KEY
+    return config.deploy_account_id ? `account:${config.deploy_account_id}` : ''
+  },
+  set: (value: string) => {
+    if (selectedNode.value) applyDeployTarget(selectedNode.value, value)
+  }
+})
+
+// 切换目标时重置 deploy_config：本地文件与凭据型目标的字段集合不同。
+function applyDeployTarget(node: PipelineNode, key: string): void {
+  resetNodeVerify()
+  if (key === LOCAL_DEPLOY_KEY) {
+    node.config.deploy_type = 'local'
+    node.config.deploy_account_id = 0
+    node.config.deploy_config = normalizeDeployConfig('local', {})
+    return
+  }
+  const accountID = Number(key.replace(/^account:/, '')) || 0
+  const account = deployAccounts.value.find((item) => item.id === accountID)
+  node.config.deploy_type = ''
+  node.config.deploy_account_id = account?.id || 0
+  node.config.deploy_config = normalizeDeployConfig(account?.type, {})
+}
+
+const selectedDeployAccount = computed<DeployAccount | null>(() => {
+  const config = selectedNode.value?.config
+  if (!config) return null
+  if (isLocalDeployConfig(config)) return localDeployAccount(localDeployLabel.value)
+  return deployAccounts.value.find((item) => item.id === config.deploy_account_id) || null
+})
+const canVerifySelectedNode = computed(() => {
+  const config = selectedNode.value?.config
+  if (!config) return false
+  return isLocalDeployConfig(config) || !!config.deploy_account_id
+})
 // 标准流程的证书域名同时用于部署节点自动匹配网站名称；目标流程 Beta 由预览选择站点。
 const matchDeployDomains = computed(() =>
   !isTargetFlow.value ? [...new Set(splitLines(form.domainsText))] : []
@@ -799,35 +849,34 @@ function normalizeDeployConfig(type: string | undefined, current: Record<string,
   return normalizeDeployConfigOf(type, current)
 }
 
-function onDeployAccountChange(): void {
-  if (!selectedNode.value) return
-  resetNodeVerify()
-  selectedNode.value.config.deploy_config = normalizeDeployConfig(
-    selectedDeployAccount.value?.type,
-    selectedNode.value.config.deploy_config
-  )
-}
-
 function resetNodeVerify(): void {
   nodeVerifyResult.value = null
 }
 
-// 验证具体部署节点：把 account_id 与该节点的 deploy_config 一起提交，
-// 用于确认“新增的站点/目录/桶/域名”是否真的有权限。
+// 验证具体部署节点：凭据型目标带上 account_id，本地文件走无凭据的 /deploy/verify。
+// 两者都把该节点的 deploy_config 一起提交，用于确认路径/站点/目录是否真的可写。
 async function verifySelectedNode(): Promise<void> {
   const node = selectedNode.value
-  const accountID = node?.config.deploy_account_id
-  if (!node || !accountID) {
+  if (!node) return
+  const local = isLocalDeployNode(node)
+  const accountID = node.config.deploy_account_id
+  if (!local && !accountID) {
     ElMessage.warning(t('tasks.verifyTargetRequired'))
     return
   }
   verifyingNode.value = true
   nodeVerifyResult.value = null
   try {
-    const data = await api.post<VerifyResult>(`/deploy-accounts/${accountID}/verify`, {
-      deploy_config: node.config.deploy_config || {},
-      mode: 'auto'
-    })
+    const data = local
+      ? await api.post<VerifyResult>('/deploy/verify', {
+          deploy_type: 'local',
+          deploy_config: node.config.deploy_config || {},
+          mode: 'auto'
+        })
+      : await api.post<VerifyResult>(`/deploy-accounts/${accountID}/verify`, {
+          deploy_config: node.config.deploy_config || {},
+          mode: 'auto'
+        })
     if (data === null) return
     nodeVerifyResult.value = data
     if (data.ok) ElMessage.success(t('tasks.verifyPassed'))
@@ -858,6 +907,14 @@ function nodeSummary(node: PipelineNode): string {
     return `${domains.length ? shortDomains(domains, 2) : t('tasks.notSetDomains')} · ${ca}${keyMode}`
   }
   if (node.type === 'deploy') {
+    if (isLocalDeployNode(node)) {
+      const path =
+        node.config.deploy_config?.cert_path ||
+        node.config.deploy_config?.key_path ||
+        node.config.deploy_config?.sm2_sign_cert_path ||
+        ''
+      return path ? `${localDeployLabel.value} · ${path}` : localDeployLabel.value
+    }
     const account = deployAccounts.value.find((item) => item.id === node.config.deploy_account_id)
     if (!account) return t('tasks.notSelected')
     const path = node.config.deploy_config?.cert_path || node.config.deploy_config?.key_path || node.config.deploy_config?.domains || ''
@@ -1006,11 +1063,16 @@ async function openEdit(row: Task): Promise<void> {
       node.config.notify_channels = []
     }
     if (node.type === 'deploy') {
-      const account = deployAccounts.value.find((item) => item.id === node.config.deploy_account_id)
-      node.config.deploy_config = normalizeDeployConfig(
-        account?.type,
-        node.config.deploy_config || account?.config
-      )
+      if (isLocalDeployNode(node)) {
+        node.config.deploy_account_id = 0
+        node.config.deploy_config = normalizeDeployConfig('local', node.config.deploy_config || {})
+      } else {
+        const account = deployAccounts.value.find((item) => item.id === node.config.deploy_account_id)
+        node.config.deploy_config = normalizeDeployConfig(
+          account?.type,
+          node.config.deploy_config || account?.config
+        )
+      }
     }
   }
   const applyConfig = pipeline.find((node) => node.type === 'apply')?.config
@@ -1138,7 +1200,9 @@ async function save(): Promise<void> {
   for (const node of form.pipeline) {
     if (isTargetFlow.value) continue
     if (node.type !== 'deploy' || !node.enabled) continue
-    const account = deployAccounts.value.find((item) => item.id === node.config.deploy_account_id)
+    const account = isLocalDeployNode(node)
+      ? localDeployAccount(localDeployLabel.value)
+      : deployAccounts.value.find((item) => item.id === node.config.deploy_account_id)
     if (!account) {
       ElMessage.warning(t('tasks.deployRequired'))
       selectedNodeId.value = node.id

@@ -18,14 +18,25 @@ LACTSSL-Lite 是一个**自托管的 SSL/TLS 证书生命周期管理平台**：
 首次启动会在当前目录生成 `config.yaml` 与 `data/`
 
 
-在 Windows 上从源码构建（需要 PowerShell 7、Go、Node.js 与 MinGW-w64）：
+在 Windows 上从源码构建（需要 Python 3、Go、Node.js 与 MinGW-w64）：
 
-```powershell
-pwsh -File scripts/build-windows.ps1
-# 或直接运行
-scripts\build-windows.cmd
-# 或快速构建并启动（Windows）
-.\scripts\build-windows.ps1;.\dist\lactssl.exe -config config.yaml
+```cmd
+python scripts\build.py
+:: 构建 arm64（需要 aarch64-w64-mingw32-gcc）
+python scripts\build.py --arch arm64
+```
+
+在 Linux 上构建（需要 Python 3、Go、Node.js 与 CGO 工具链）：
+
+```bash
+python3 scripts/build.py                     # 构建当前系统
+python3 scripts/build.py --target windows    # 交叉构建 Windows（需 mingw-w64）
+```
+
+本地 CI 检查（gofmt、go vet、go test 与前端构建）：
+
+```bash
+python3 scripts/test.py
 ```
 
 
@@ -35,73 +46,35 @@ scripts\build-windows.cmd
 
 ## 首次初始化
 
-1. 访问 `/install`，创建管理员邮箱与密码。
-2. 设置**加密口令**：用于解锁数据库字段加密；同时会生成一次性恢复密钥，请离线保存。
-3. 登录后进入**通知推送**配置 SMTP、通知渠道与对外地址。
-4. 在**DNS账户**添加上游DNS凭据配置，在**证书申请**创建证书任务。
-5. 可选：在**目标凭据**添加部署目标，在**监控中心**添加外部证书监控。
+1. 访问 `/install`，创建管理员邮箱与密码
+2. 设置**加密口令**：用于解锁数据库字段加密；同时会生成一次性恢复密钥，请离线保存
+3. 登录后进入**通知推送**配置 SMTP、通知渠道与对外地址
+4. 在**DNS账户**添加上游DNS凭据配置，在**证书申请**创建证书任务
+5. 可选：在**目标凭据**添加部署目标，在**监控中心**添加外部证书监控
 
 
 ## 配置
 
-配置来自 `config.yaml`（可用 `-config` 指定路径），首次启动会直接复制出 `config.yaml`。主要配置项：
+`config.yaml`（可用 `-config` 指定路径）只保留打开数据库前必须确定的引导配置；
+首次启动会直接复制出模板。数据目录固定为 `data/`，数据库固定为 `data/lactssl.db`。
 
 ```yaml
 server:
   port: 8080
-  trusted_proxies: []      # 反向代理 CIDR；留空表示不信任任何代理头
   tls: {cert: "", key: ""}
 
+log:
+  level: info
+  format: text
+  file: ""                 # 留空只输出 stdout
+
 security:
-  entry: ""                # 门禁路径；留空则随机生成
-  public_url: ""           # 对外地址，用于邮件链接与 passkey
-  session_persistence: true
   jwt_secret: ""           # 留空自动生成
-  salt: ""                 # 旧版字段加密盐；留空自动生成
-
-plugins:
-  enabled: true
-  sandbox: strict
-
-deploy_plugins:
-  enabled: true
-
-notify_plugins:
-  enabled: true
 ```
 
-修改 YAML 后需重启服务。数据库内的设置（SMTP、通知渠道等）可直接在界面修改，立即生效。
-
-## 目录结构
-
-```
-cmd/server/          入口、启动流程、数据库打开与恢复
-internal/acme/       ACME 客户端、内置 CA 服务端与 zotrus（SM2）客户端
-internal/api/        HTTP 路由、中间件、处理器
-internal/auth/       登录认证与 Passkey
-internal/backup/     数据备份与恢复
-internal/caref/      CA 参考数据（速率限制等）
-internal/certcrypto/ 证书密钥与加解密
-internal/config/     配置加载与初始化（含 config.yaml.example）
-internal/db/         SQLCipher 连接与表结构
-internal/i18n/       多语言资源与加载
-internal/keyring/    加密口令、密钥环与保险库
-internal/logging/    日志采集、轮转与输出
-internal/model/      数据模型
-internal/netutil/    客户端 IP 解析与 PROXY protocol
-internal/paneltls/   面板 HTTPS 证书、热加载与自动续期
-internal/plugin/     插件运行时、沙箱、协议与开发 SDK
-internal/ratelimit/  限流
-internal/service/    业务逻辑（ACME、DNS 路由、部署、监控、通知）
-internal/store/      数据访问
-internal/truststore/ 系统信任库读写
-internal/util/       通用工具
-internal/webui/      前端产物嵌入
-plugins/             官方 Lua 插件源码（不参与构建，可按需部署到插件目录）
-scripts/             Windows 构建脚本与版本工具
-docker/              Release 镜像与入口脚本
-web/                 Vue 前端
-```
+运行配置（门禁入口、对外地址、会话保持、限流、插件、系统日志）已迁移到数据库，
+通过「设置 → 运行配置」修改；旧版 `config.yaml` 中的同名字段会在首次升级时自动导入。
+修改 YAML 后需重启服务；数据库内的设置按页面提示立即生效或重启生效。
 
 ## 许可证
 

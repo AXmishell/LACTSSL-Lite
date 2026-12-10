@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"fmt"
 	"log"
 	"log/slog"
@@ -86,13 +85,10 @@ func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, e
 //  2. 设置页保存的面板 TLS 证书（支持 GetCertificate 热加载）
 //
 // 返回的 bool 表示本次监听是否启用 TLS，用于启动横幅与运行状态。
-func newHTTPRuntime(cfg *config.Config, handler http.Handler, trustedProxies netutil.TrustedSet, panelTLS *paneltls.Manager) (net.Listener, *http.Server, *tls.Config, bool, error) {
+func newHTTPRuntime(cfg *config.Config, handler http.Handler, panelTLS *paneltls.Manager) (net.Listener, *http.Server, *tls.Config, bool, error) {
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return nil, nil, nil, false, fmt.Errorf("%s: %w", cliText("cli.error.http_start"), err)
-	}
-	if cfg.ProxyProtocol {
-		listener = netutil.NewProxyProtoListener(listener, trustedProxies)
 	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -111,51 +107,39 @@ func newHTTPRuntime(cfg *config.Config, handler http.Handler, trustedProxies net
 		if panelTLSActive {
 			tlsConfig.GetCertificate = panelTLS.GetCertificate
 		}
-		if cfg.ServerTLS.ProxyClientCA != "" {
-			pool := x509.NewCertPool()
-			data, readErr := os.ReadFile(cfg.ServerTLS.ProxyClientCA)
-			if readErr != nil {
-				_ = listener.Close()
-				return nil, nil, nil, false, fmt.Errorf("读取 mTLS 代理客户端 CA 失败: %w", readErr)
-			}
-			if !pool.AppendCertsFromPEM(data) {
-				_ = listener.Close()
-				return nil, nil, nil, false, fmt.Errorf("mTLS 代理客户端 CA 中没有有效证书")
-			}
-			tlsConfig.ClientCAs = pool
-			tlsConfig.ClientAuth = tls.VerifyClientCertIfGiven
-		}
+	}
+	tlsEnabled := fileTLS || panelTLSActive
+	if tlsEnabled {
+		// 同一端口嗅探协议：TLS 连接交给 ServeTLS，明文 HTTP 直接返回
+		// 到 HTTPS 的跳转，避免浏览器收到 ERR_CONNECTION_RESET。
+		listener = netutil.NewTLSRedirectListener(listener)
 	}
 	if panelTLS != nil {
 		panelTLS.SetActive(panelTLSActive)
 	}
-	return listener, srv, tlsConfig, fileTLS || panelTLSActive, nil
+	return listener, srv, tlsConfig, tlsEnabled, nil
 }
 
-// initStore 初始化加密组件、SQLCipher 数据库、密钥环与系统日志接收器。
-// 返回的 systemSink 由调用方负责 Close；数据库句柄同样由调用方关闭。
-func initStore(cfg *config.Config, logger *slog.Logger) (*db.Handle, *store.Store, *keyring.Vault, *logging.DBSink, error) {
-	cipher, err := util.NewCipher(cfg.EncryptionKey)
-	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("%s: %w", cliText("cli.error.init_crypto"), err)
-	}
+// initStore 初始化 SQLCipher 数据库、密钥环与数据访问层。
+// 运行配置需要等数据库打开后再从 settings 读取，因此系统日志接收器由调用方挂载。
+func initStore(cfg *config.Config, logger *slog.Logger) (*db.Handle, *store.Store, *keyring.Vault, error) {
 	dbKey, err := resolveDatabaseCipherKey(cfg)
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("数据库加密密钥配置无效: %w", err)
+		return nil, nil, nil, fmt.Errorf("数据库加密密钥配置无效: %w", err)
 	}
 	cfg.DatabaseCipherKey = dbKey
 	conn, err := openConfiguredDB(cfg)
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("%s: %w", cliText("cli.error.init_db"), err)
+		return nil, nil, nil, fmt.Errorf("%s: %w", cliText("cli.error.init_db"), err)
 	}
 	logger.Info("SQLCipher 全库加密已启用")
 
-	// v2 密钥环：未初始化时保持旧版 v1 兼容写入，初始化后写入 enc:v2。
+	// v2 密钥环：v1（security.salt）兼容已完全移除，首次初始化即建立 v2 密钥。
 	// 口令与恢复密钥不落配置，解锁状态只存在于当前进程内存中。
-	vault, err := keyring.New(conn, cipher)
+	vault, err := keyring.New(conn)
 	if err != nil {
 		_ = conn.Close()
-		return nil, nil, nil, nil, fmt.Errorf("%s: %w", cliText("cli.error.init_crypto"), err)
+		return nil, nil, nil, fmt.Errorf("%s: %w", cliText("cli.error.init_crypto"), err)
 	}
 	// 自动化部署可通过环境变量自动解锁；日志只记录成功/失败，绝不输出口令。
 	if passphrase := os.Getenv("LACTSSL_LITE_ENCRYPTION_PASSPHRASE"); passphrase != "" {
@@ -169,23 +153,12 @@ func initStore(cfg *config.Config, logger *slog.Logger) (*db.Handle, *store.Stor
 	}
 
 	st := store.New(conn, vault)
-	// 系统日志落库使用独立异步接收器，避免 SQLite 写入阻塞请求。
-	// 日志表在 db.Open 的迁移中已经创建，此时可以安全挂载接收器。
-	st.SystemLogRetentionDays = cfg.Log.SystemRetentionDays
-	st.SystemLogMaxRows = cfg.Log.SystemMaxRows
-	var systemSink *logging.DBSink
-	if cfg.Log.SystemEnabled {
-		systemSink = logging.NewDBSink(st, logging.DBSinkOptions{
-			MinLevel:      logging.Level(cfg.Log.SystemLevel),
-			IncludeAccess: cfg.Log.SystemAccess,
-		})
-	}
-	return conn, st, vault, systemSink, nil
+	return conn, st, vault, nil
 }
 
 // newAPIServer 构造 API 服务并写入插件、日志与安全相关配置。
 func newAPIServer(cfg *config.Config, st *store.Store, authManager *auth.Manager, manager *service.Manager, entry string, vault *keyring.Vault, logger *slog.Logger) *api.Server {
-	server := api.New(st, authManager, manager, entry, webui.Assets(), cfg.TrustedProxies, cfg.RateLimit)
+	server := api.New(st, authManager, manager, entry, webui.Assets(), cfg.RateLimit)
 	// 锁定门禁与 /crypto/* 接口依赖密钥环；未初始化时保持旧版兼容行为。
 	server.Keys = vault
 	if os.Getenv("LACTSSL_LITE_DEV_ORIGIN") == "1" {
@@ -195,8 +168,6 @@ func newAPIServer(cfg *config.Config, st *store.Store, authManager *auth.Manager
 	server.AccessLog = cfg.Log.AccessLog
 	server.Logger = logging.Component("http")
 	server.SystemLogEnabled = cfg.Log.SystemEnabled
-	server.PublicURL = cfg.PublicURL
-	server.ClientIPMode = cfg.ClientIPMode
 	server.ConfigTLSCert = cfg.ServerTLS.Cert
 	// 官方插件源码已合并进主仓库，默认注册内置实现；
 	// 仍可通过类别开关与条目白名单按需启用。

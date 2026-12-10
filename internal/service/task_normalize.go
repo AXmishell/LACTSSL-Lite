@@ -260,6 +260,10 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 		}
 	}
 	for _, id := range body.DeployIDs {
+		// 0 表示无凭据直连目标（如 local），由任务流程节点自行表达。
+		if id <= 0 {
+			continue
+		}
 		if _, err := s.store.GetDeployAccount(id); err != nil {
 			return i18n.E("task.error.deploy_target_missing")
 		}
@@ -269,12 +273,7 @@ func (s *TaskService) normalizeTask(body *TaskInput) error {
 		return err
 	}
 	body.Pipeline = pipeline
-	body.DeployIDs = make([]int64, 0)
-	for _, node := range pipeline {
-		if node.Type == model.PipelineDeploy && node.Enabled {
-			body.DeployIDs = append(body.DeployIDs, node.Config.DeployAccountID)
-		}
-	}
+	body.DeployIDs = pipelineDeployIDs(pipeline)
 	return nil
 }
 
@@ -395,6 +394,10 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		def, found := DeployTypeInfo(account.Type)
 		if !found {
 			return i18n.E("api.error.deploy_type_unsupported")
+		}
+		if def.Credentialless {
+			// local 等无凭据目标没有站点清单能力，不能作为目标流程来源。
+			return i18n.E("task.error.target_flow_plan_unsupported", "name", account.Name)
 		}
 		if http01 && !hasDeployInterface(def.Interfaces, pluginapi.InterfaceChallenger) {
 			return i18n.E("task.error.http01_source_unsupported", "name", account.Name)
@@ -724,6 +727,43 @@ func (s *TaskService) normalizePipeline(body *TaskInput) ([]model.PipelineNode, 
 
 // normalizeDeployNode 校验部署节点并整理部署参数。
 func (s *TaskService) normalizeDeployNode(node *model.PipelineNode, current i18n.Locale) error {
+	deployType := strings.ToLower(strings.TrimSpace(node.Config.DeployType))
+	// 显式声明部署类型时先按类型解析。无凭据目标（如 local）不查询也不写入
+	// 目标凭据表，部署参数直接保存在节点上。
+	if deployType != "" {
+		def, found := DeployTypeInfo(deployType)
+		if !found {
+			return i18n.E("api.error.deploy_type_unsupported")
+		}
+		if def.Credentialless {
+			if node.Config.DeployAccountID != 0 {
+				return i18n.E("task.error.deploy_target_conflict")
+			}
+			node.Config.DeployType = def.Value
+			node.Config.DeployAccountID = 0
+			deployCfg := FilterDeployConfig(def, node.Config.DeployConfig)
+			node.Config.DeployConfig = deployCfg
+			if node.Enabled {
+				return validateFields(def.DeployFields, deployCfg, current)
+			}
+			return nil
+		}
+		if node.Config.DeployAccountID <= 0 {
+			if node.Enabled {
+				return i18n.E("task.error.deploy_node_no_target")
+			}
+			return nil
+		}
+		account, err := s.store.GetDeployAccount(node.Config.DeployAccountID)
+		if err != nil {
+			return i18n.E("task.error.deploy_target_missing")
+		}
+		if !strings.EqualFold(strings.TrimSpace(account.Type), def.Value) {
+			return i18n.E("task.error.deploy_type_mismatch")
+		}
+		return s.normalizeDeployAccountNode(node, account, def, current)
+	}
+
 	if node.Config.DeployAccountID <= 0 {
 		if node.Enabled {
 			return i18n.E("task.error.deploy_node_no_target")
@@ -738,6 +778,28 @@ func (s *TaskService) normalizeDeployNode(node *model.PipelineNode, current i18n
 	if !found {
 		return i18n.E("task.error.deploy_target_missing")
 	}
+	if def.Credentialless {
+		// 历史 local 凭据：自动转换为直连 local 节点，后续执行不再需要凭据。
+		// 节点已有参数优先，否则从凭据历史配置中兜底，保证旧任务平滑迁移。
+		deployCfg := FilterDeployConfig(def, node.Config.DeployConfig)
+		if len(deployCfg) == 0 {
+			deployCfg = ExtractDeployConfig(def, account.Config)
+		}
+		node.Config.DeployType = def.Value
+		node.Config.DeployAccountID = 0
+		node.Config.DeployConfig = FilterDeployConfig(def, deployCfg)
+		if node.Enabled {
+			return validateFields(def.DeployFields, node.Config.DeployConfig, current)
+		}
+		return nil
+	}
+	return s.normalizeDeployAccountNode(node, account, def, current)
+}
+
+// normalizeDeployAccountNode 校验凭据型部署节点并整理部署参数。
+func (s *TaskService) normalizeDeployAccountNode(node *model.PipelineNode, account *model.DeployAccount, def ProviderDef, current i18n.Locale) error {
+	// 凭据型目标不保存 DeployType，统一由 DeployAccountID 表达。
+	node.Config.DeployType = ""
 	deployCfg := FilterDeployConfig(def, node.Config.DeployConfig)
 	// 兼容旧客户端与旧数据：部署节点未提供参数时，从凭据历史配置中补全。
 	if len(deployCfg) == 0 {

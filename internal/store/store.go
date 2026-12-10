@@ -449,6 +449,29 @@ func (s *Store) SetSetting(key, value string) error {
 	return err
 }
 
+// SetSettings 在同一事务中写入多项设置。
+// 运行配置按段保存，必须保证校验通过后一次性落库，避免出现半套配置。
+func (s *Store) SetSettings(values map[string]string) error {
+	if len(values) == 0 {
+		return nil
+	}
+	keyColumn := s.DB.Dialect().QuoteIdent("key")
+	valueColumn := s.DB.Dialect().QuoteIdent("value")
+	query := `INSERT INTO settings(` + keyColumn + `,` + valueColumn + `) VALUES(?,?)
+		ON CONFLICT(` + keyColumn + `) DO UPDATE SET ` + valueColumn + `=excluded.` + valueColumn
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	for key, value := range values {
+		if _, err := tx.Exec(query, key, value); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // SetSecret 加密后写入设置。
 func (s *Store) SetSecret(key, value string) error {
 	enc, err := s.encryptSecret(value)

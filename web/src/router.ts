@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { loginPath } from './api'
+import { loginPath, unlockLocation } from './api'
 import { state, loadUser, loadSettings, loadCryptoStatus } from './store'
 import { setLocale, t } from './i18n'
 import { beginRouteLoading, endRouteLoading } from './loading'
@@ -45,7 +45,45 @@ const routes: RouteRecordRaw[] = [
       // 兼容旧地址：直接打开统一日志页的系统日志页签。
       { path: 'system-logs', component: () => import('./views/Logs.vue'), meta: { titleKey: 'nav.logs', subtitleKey: 'logs.subtitle', logTab: 'system' } },
       { path: 'sessions', component: () => import('./views/Sessions.vue'), meta: { titleKey: 'nav.sessions', subtitleKey: 'sessions.subtitle' } },
-      { path: 'settings', component: () => import('./views/Settings.vue'), meta: { titleKey: 'nav.settings', subtitleKey: 'settings.subtitle' } },
+      {
+        path: 'settings',
+        component: () => import('./views/settings/SettingsLayout.vue'),
+        meta: { titleKey: 'nav.settings' },
+        // 兼容旧的 /settings#settings-xxx 锚点链接，直接跳到对应子页面。
+        redirect: (to) => {
+          const sectionRoutes: Record<string, string> = {
+            'settings-account': 'account',
+            'settings-crypto': 'crypto',
+            'settings-session': 'session',
+            'settings-client-ip': 'client-ip',
+            'settings-entry': 'entry',
+            'settings-site': 'site',
+            'settings-security-alerts': 'security-alerts',
+            'settings-panel-tls': 'panel-tls',
+            'settings-trust': 'trust',
+            'settings-runtime': 'runtime',
+            'settings-backup': 'backup',
+            'settings-about': 'about'
+          }
+          const hash = to.hash.replace(/^#/, '')
+          // 用对象形式重定向，丢弃旧锚点 hash，避免地址栏残留 #settings-xxx。
+          return { path: `/settings/${sectionRoutes[hash] || 'account'}`, hash: '' }
+        },
+        children: [
+          { path: 'account', component: () => import('./views/settings/AccountPage.vue'), meta: { titleKey: 'settings.loginAccount' } },
+          { path: 'crypto', component: () => import('./views/settings/CryptoPage.vue'), meta: { titleKey: 'settings.cryptoTitle' } },
+          { path: 'session', component: () => import('./views/settings/SessionPage.vue'), meta: { titleKey: 'settings.sessionSecurityTitle' } },
+          { path: 'client-ip', component: () => import('./views/settings/ClientIPPage.vue'), meta: { titleKey: 'settings.clientIPTitle' } },
+          { path: 'entry', component: () => import('./views/settings/EntryPage.vue'), meta: { titleKey: 'settings.entryTitle' } },
+          { path: 'site', component: () => import('./views/settings/SitePage.vue'), meta: { titleKey: 'settings.siteTitle' } },
+          { path: 'security-alerts', component: () => import('./views/settings/SecurityAlertsPage.vue'), meta: { titleKey: 'notifications.securityTitle' } },
+          { path: 'panel-tls', component: () => import('./views/settings/PanelTLSPage.vue'), meta: { titleKey: 'settings.panelTLSTitle' } },
+          { path: 'trust', component: () => import('./views/settings/TrustPage.vue'), meta: { titleKey: 'settings.tabTrust' } },
+          { path: 'runtime', component: () => import('./views/settings/RuntimeConfigPage.vue'), meta: { titleKey: 'settings.runtimeConfigTitle' } },
+          { path: 'backup', component: () => import('./views/settings/BackupPage.vue'), meta: { titleKey: 'settings.tabBackup' } },
+          { path: 'about', component: () => import('./views/settings/AboutPage.vue'), meta: { titleKey: 'settings.tabAbout' } }
+        ]
+      },
       // 未匹配的地址保留控制台框架，展示 404 页面而不是静默跳回仪表盘。
       { path: ':pathMatch(.*)*', component: NotFound, meta: { titleKey: 'notFound.title' } }
     ]
@@ -93,7 +131,7 @@ router.beforeEach(async (to, from) => {
     const crypto = await loadCryptoStatus()
     if (crypto.initialized && !crypto.unlocked) {
       if (!isInitial) endRouteLoading()
-      return { path: '/unlock', query: { redirect: to.fullPath } }
+      return unlockLocation(to.fullPath)
     }
   } catch (_) {
     // 后端尚未提供加密接口时按“未启用”处理，不阻塞原有导航。

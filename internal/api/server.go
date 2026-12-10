@@ -35,7 +35,6 @@ import (
 	"lactssl/internal/i18n"
 	"lactssl/internal/keyring"
 	"lactssl/internal/model"
-	"lactssl/internal/netutil"
 	"lactssl/internal/paneltls"
 	pluginapi "lactssl/internal/plugin"
 	"lactssl/internal/ratelimit"
@@ -58,17 +57,11 @@ type Server struct {
 	// cryptoMigrationMu 避免解锁/恢复/初始化同时触发多轮敏感字段迁移。
 	cryptoMigrationMu sync.Mutex
 	// assetETags 缓存未带指纹静态资源的内容摘要 ETag，避免每次请求重复计算。
-	assetETags     sync.Map
-	PublicURL      string
-	TrustedProxies []string
-	// ClientIPMode 为 auto（默认）或 cloudflare；cloudflare 模式下可信代理优先使用 CF-Connecting-IP。
-	ClientIPMode string
-	// clientIPPref 是设置页保存的来源偏好，仅调整可信来源之间的优先级。
+	assetETags sync.Map
+	// clientIPPref 是设置页保存的来源偏好。
 	clientIPPref atomic.Value
-	// trustedOnce 在首次请求时编译可信代理列表，避免每个请求重复解析。
-	trustedOnce sync.Once
-	trustedSet  netutil.TrustedSet
-	trustedErr  error
+	// clientIPHops 是设置页保存的信任代理层数。
+	clientIPHops atomic.Value
 	// BuiltinPluginsEnabled 控制是否注册编译进主程序的官方插件实现。
 	// 测试或只使用上传插件的构建可以关闭；生产由 main 注入。
 	BuiltinPluginsEnabled bool
@@ -122,8 +115,8 @@ type Server struct {
 	// setupMu 串行化初始化和恢复，避免匿名恢复与管理员首次创建账户之间的
 	// 检查-写入竞态。
 	setupMu sync.Mutex
-	// reauthMu 串行化同一时刻的再认证校验，避免并发请求同时消费同一个
-	// TOTP 后其中一个误报失败，并保证提权有效期先落库再释放。
+	// reauthMu 串行化同一时刻的再认证校验，避免并发请求重复执行密码校验，
+	// 并保证提权有效期先落库再释放。
 	reauthMu sync.Mutex
 	limiter  *rateLimiter
 	// unlockGuard 在单 IP 限流之外做进程级失败退避，抵御多 IP 分布式口令爆破。
@@ -132,8 +125,10 @@ type Server struct {
 	// 耗尽内存与 CPU。
 	unlockSlots *concurrencyLimiter
 	// RateLimits 是各接口的限流阈值，零值表示全部使用内置默认值。
-	RateLimits ratelimit.Config
-	startedAt  time.Time
+	// 运行配置允许在线调整规则，读取时必须持锁。
+	RateLimits  ratelimit.Config
+	rateLimitMu sync.RWMutex
+	startedAt   time.Time
 
 	// taskMu 串行化任务更新与批量启用/停用，避免“检查时任务 A、写入时任务 B”
 	// 的授权竞态。任务执行改用授权时快照，不依赖该锁。
@@ -169,7 +164,7 @@ type Server struct {
 }
 
 // New 创建 API 服务。limits 可选，用于覆盖内置限流阈值。
-func New(st *store.Store, a *auth.Manager, mgr *service.Manager, entry string, webFS fs.FS, trustedProxies []string, limits ...ratelimit.Config) *Server {
+func New(st *store.Store, a *auth.Manager, mgr *service.Manager, entry string, webFS fs.FS, limits ...ratelimit.Config) *Server {
 	rateLimits := ratelimit.DefaultConfig()
 	if len(limits) > 0 {
 		rateLimits = limits[0]
@@ -180,7 +175,6 @@ func New(st *store.Store, a *auth.Manager, mgr *service.Manager, entry string, w
 		Manager:           mgr,
 		Tasks:             service.NewTaskService(st, mgr),
 		WebFS:             webFS,
-		TrustedProxies:    trustedProxies,
 		RateLimits:        rateLimits,
 		limiter:           newRateLimiter(rateLimits.MaxKeys),
 		unlockGuard:       newUnlockGuard(),
@@ -195,8 +189,29 @@ func New(st *store.Store, a *auth.Manager, mgr *service.Manager, entry string, w
 
 // allow 按命名规则对 key 做限流；规则缺失时使用内置默认值。
 func (s *Server) allow(rule, key string) (bool, time.Duration) {
+	s.rateLimitMu.RLock()
 	r := s.RateLimits.For(rule)
+	s.rateLimitMu.RUnlock()
 	return s.limiter.Allow(key, r.Max, r.Window)
+}
+
+// SetRateLimits 在线替换限流规则。max_keys 变化会重建内存限流器，
+// 调用方应把该变更标记为需要重启，避免静默清空现有桶。
+func (s *Server) SetRateLimits(cfg ratelimit.Config) {
+	s.rateLimitMu.Lock()
+	s.RateLimits = cfg
+	s.rateLimitMu.Unlock()
+}
+
+// RateLimitsSnapshot 返回当前限流配置的副本，供运行配置页展示。
+func (s *Server) RateLimitsSnapshot() ratelimit.Config {
+	s.rateLimitMu.RLock()
+	defer s.rateLimitMu.RUnlock()
+	rules := make(map[string]ratelimit.Rule, len(s.RateLimits.Rules))
+	for name, rule := range s.RateLimits.Rules {
+		rules[name] = rule
+	}
+	return ratelimit.Config{MaxKeys: s.RateLimits.MaxKeys, Rules: rules}
 }
 
 // Entry 返回当前门禁入口。
@@ -352,6 +367,8 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.DELETE("/dns-accounts/:id", s.deleteDNSAccount)
 	g.GET("/deploy-accounts", s.listDeployAccounts)
 	g.POST("/deploy-accounts", s.createDeployAccount)
+	// 无凭据目标（local）的部署参数验证，不写入 deploy_accounts。
+	g.POST("/deploy/verify", s.verifyDeployTarget)
 	g.POST("/deploy-accounts/:id/verify", s.verifyDeployAccount)
 	g.POST("/deploy-accounts/:id/options", s.listDeployAccountOptions)
 	g.POST("/deploy-accounts/:id/match", s.matchDeployAccountObjects)
@@ -398,6 +415,9 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.DELETE("/system-logs", s.clearSystemLogs)
 	g.GET("/settings", s.getSettings)
 	g.PUT("/settings", s.updateSettings)
+	// 运行配置：限流、插件、系统日志与会话策略已迁移到 settings 表。
+	g.GET("/settings/config", s.getRuntimeConfig)
+	g.PUT("/settings/config", s.updateRuntimeConfig)
 	// 面板自身的 HTTPS 证书与业务证书分开管理。
 	g.GET("/panel-tls", s.getPanelTLS)
 	g.PUT("/panel-tls/manual", s.updatePanelTLSManual)
@@ -544,15 +564,12 @@ func (s *Server) sameOrigin(c *gin.Context) bool {
 		allowed[normalizeOriginHost(host)] = true
 	}
 	addHost(c.Request.Host)
-	if s.PublicURL != "" {
-		if public, err := url.Parse(s.PublicURL); err == nil && public.Host != "" {
+	if publicURL := s.resolvedPublicURL(); publicURL != "" {
+		if public, err := url.Parse(publicURL); err == nil && public.Host != "" {
 			addHost(public.Host)
 		}
 	}
-	// 反向代理可能改写 Host，仅在请求来自可信代理时采信 X-Forwarded-Host。
-	if s.isTrustedRequest(c) {
-		addHost(c.GetHeader("X-Forwarded-Host"))
-	}
+	// 反向代理改写的 Host 不再通过 X-Forwarded-Host 采信，避免同源校验被请求头影响。
 	return allowed[normalizeOriginHost(parsed.Host)]
 }
 
@@ -885,8 +902,27 @@ func (s *Server) entryNotFound(c *gin.Context) {
 	s.notFoundPage(c)
 }
 
+// readWebFile 读取嵌入的前端文件。生产构建只保留 gzip 表示（<name>.gz），
+// 因此原始文件缺失时回退到 .gz 并解压；开发模式的本地目录直接读取原文件。
+func (s *Server) readWebFile(name string) ([]byte, error) {
+	if data, err := fs.ReadFile(s.WebFS, name); err == nil {
+		return data, nil
+	}
+	compressed, err := s.WebFS.Open(name + ".gz")
+	if err != nil {
+		return nil, err
+	}
+	defer compressed.Close()
+	reader, err := gzip.NewReader(compressed)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	return io.ReadAll(reader)
+}
+
 func (s *Server) serveIndex(c *gin.Context) {
-	data, err := fs.ReadFile(s.WebFS, "index.html")
+	data, err := s.readWebFile("index.html")
 	if err != nil {
 		c.String(http.StatusInternalServerError, i18n.T(locale(c), "api.error.web_not_built", nil))
 		return
@@ -935,8 +971,8 @@ func (s *Server) serveAsset(c *gin.Context, name string) {
 		contentType = "application/octet-stream"
 	}
 
-	// 生产构建把文本资源预压缩为 <name>.gz 并保留原文件；开发模式没有
-	// .gz 时直接读取原始文件。
+	// 生产构建只保留预压缩的 <name>.gz（缺原始文件时由 .gz 解压出 identity
+	// 表示）；开发模式没有 .gz 时直接读取原始文件。
 	if compressed, err := s.WebFS.Open(clean + ".gz"); err == nil {
 		defer compressed.Close()
 		if acceptsEncoding(c.Request.Header.Get("Accept-Encoding"), "gzip") {

@@ -16,15 +16,15 @@ import (
 )
 
 const (
-	// PrefixV1 是旧版基于 config.security.salt 的密文前缀。
+	// PrefixV1 是旧版密文前缀；v1（security.salt）兼容已移除，仅用于识别旧数据。
 	PrefixV1 = "enc:v1:"
 	// PrefixV2 是密钥环（keyring）加密的密文前缀，格式为
 	// enc:v2:<keyID>:<base64(nonce||ciphertext||tag)>。
 	PrefixV2 = "enc:v2:"
 )
 
-// Codec 是数据库敏感字段的加解密接口。*Cipher 提供旧版 v1 兼容实现，
-// keyring.Vault 提供 v2 实现并可按需回退读取 v1。
+// Codec 是数据库敏感字段的加解密接口。*Cipher 仍用于面板 TLS 等独立密钥场景，
+// keyring.Vault 提供 v2 字段加密；v1 字段兼容已移除。
 type Codec interface {
 	Encrypt(string) (string, error)
 	Decrypt(string) (string, error)

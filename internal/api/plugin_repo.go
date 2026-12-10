@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +25,9 @@ import (
 const (
 	// pluginRepoURLSetting 保存插件仓库索引地址。
 	pluginRepoURLSetting = "plugins.repo.url"
+	// pluginRepoSHA256Setting 保存用户显式配置的索引文件 SHA-256。
+	// 留空时官方默认索引使用构建时嵌入的哈希。
+	pluginRepoSHA256Setting = "plugins.repo.sha256"
 	// pluginRepoDownloadsSetting 保存插件文件下载基地址列表（JSON 数组）。
 	pluginRepoDownloadsSetting = "plugins.repo.downloads"
 	// pluginRepoLegacyCDNSetting 是旧版“CDN 加速地址”设置，仅用于迁移读取。
@@ -31,6 +35,9 @@ const (
 	// pluginRepoMaxDownloads 限制下载地址数量，避免配置无限增长。
 	pluginRepoMaxDownloads = 16
 )
+
+// repoSHA256Pattern 校验索引文件哈希值格式。
+var repoSHA256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 // repoIndexURL 返回当前配置的插件索引地址。
 func (s *Server) repoIndexURL() string {
@@ -42,6 +49,30 @@ func (s *Server) repoIndexURL() string {
 		return pluginapi.DefaultRepoIndexURL()
 	}
 	return value
+}
+
+// repoIndexStoredSHA256 返回用户显式配置的索引哈希；未配置或格式非法时返回空。
+func (s *Server) repoIndexStoredSHA256() string {
+	if s.Store == nil {
+		return ""
+	}
+	value := strings.ToLower(strings.TrimSpace(s.setting(pluginRepoSHA256Setting, "")))
+	if !repoSHA256Pattern.MatchString(value) {
+		return ""
+	}
+	return value
+}
+
+// repoIndexSHA256 返回实际用于校验的索引哈希。
+// 用户显式配置优先；官方默认索引在未配置时使用构建时嵌入的哈希。
+func (s *Server) repoIndexSHA256(indexURL string) string {
+	if value := s.repoIndexStoredSHA256(); value != "" {
+		return value
+	}
+	if indexURL == pluginapi.DefaultRepoIndexURL() {
+		return pluginapi.DefaultRepoIndexSHA256()
+	}
+	return ""
 }
 
 // pluginRepoDownloadURLs 返回当前配置的下载基地址列表。
@@ -96,7 +127,7 @@ func (s *Server) syncPluginRepositoryIndex(ctx context.Context, force bool) erro
 	}
 
 	indexURL := s.repoIndexURL()
-	index, err := pluginapi.FetchRepoIndex(ctx, indexURL)
+	index, err := pluginapi.FetchRepoIndexVerified(ctx, indexURL, s.repoIndexSHA256(indexURL))
 	if err != nil {
 		return err
 	}
@@ -136,8 +167,7 @@ func (s *Server) listPluginRepository(c *gin.Context) {
 	refresh := queryBool(c.Query("refresh"))
 	index, indexURL, err := s.pluginRepoSnapshot(c.Request.Context(), refresh)
 	if err != nil {
-		failKey(c, http.StatusInternalServerError, "api.error.plugin_repo_fetch_failed",
-			"error", service.SanitizeErrorText(err.Error()))
+		s.failPluginRepoFetch(c, err)
 		return
 	}
 
@@ -175,10 +205,12 @@ func (s *Server) listPluginRepository(c *gin.Context) {
 	}
 
 	payload := gin.H{
-		"index_url":     indexURL,
-		"download_urls": s.pluginRepoDownloadURLs(),
-		"schema":        index.Schema,
-		"plugins":       plugins,
+		"index_url":            indexURL,
+		"index_sha256":         s.repoIndexStoredSHA256(),
+		"default_index_sha256": pluginapi.DefaultRepoIndexSHA256(),
+		"download_urls":        s.pluginRepoDownloadURLs(),
+		"schema":               index.Schema,
+		"plugins":              plugins,
 	}
 	ok(c, payload)
 }
@@ -187,6 +219,7 @@ func (s *Server) listPluginRepository(c *gin.Context) {
 func (s *Server) updatePluginRepository(c *gin.Context) {
 	var body struct {
 		IndexURL     *string   `json:"index_url"`
+		IndexSHA256  *string   `json:"index_sha256"`
 		DownloadURLs *[]string `json:"download_urls"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -194,7 +227,9 @@ func (s *Server) updatePluginRepository(c *gin.Context) {
 		return
 	}
 
-	indexURL := s.repoIndexURL()
+	oldIndexURL := s.repoIndexURL()
+	indexURL := oldIndexURL
+	indexSHA256 := s.repoIndexStoredSHA256()
 	downloadURLs := s.pluginRepoDownloadURLs()
 
 	if body.IndexURL != nil {
@@ -204,6 +239,17 @@ func (s *Server) updatePluginRepository(c *gin.Context) {
 			return
 		}
 		indexURL = normalized
+	}
+	if body.IndexSHA256 != nil {
+		normalized, err := normalizeRepoSHA256(*body.IndexSHA256)
+		if err != nil {
+			failKey(c, http.StatusBadRequest, "api.error.invalid_params")
+			return
+		}
+		indexSHA256 = normalized
+	} else if indexURL != oldIndexURL {
+		// 索引地址变化后旧哈希不再适用；未同时提交新哈希时清空，避免误拦新索引。
+		indexSHA256 = ""
 	}
 	if body.DownloadURLs != nil {
 		normalized, err := normalizeRepoDownloadURLs(*body.DownloadURLs)
@@ -222,6 +268,10 @@ func (s *Server) updatePluginRepository(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	if err := s.Store.SetSetting(pluginRepoSHA256Setting, indexSHA256); err != nil {
+		failErr(c, http.StatusInternalServerError, err)
+		return
+	}
 	encoded, err := json.Marshal(downloadURLs)
 	if err != nil {
 		failErr(c, http.StatusInternalServerError, err)
@@ -234,16 +284,18 @@ func (s *Server) updatePluginRepository(c *gin.Context) {
 	s.Store.AddLogKey("settings", 0, "info", "log.settings.plugin_repo_updated", map[string]any{
 		"url":       indexURL,
 		"downloads": len(downloadURLs),
+		"hash":      s.repoIndexSHA256(indexURL) != "",
 	})
 
 	if err := s.syncPluginRepositoryIndex(c.Request.Context(), true); err != nil {
-		failKey(c, http.StatusInternalServerError, "api.error.plugin_repo_fetch_failed",
-			"error", service.SanitizeErrorText(err.Error()))
+		s.failPluginRepoFetch(c, err)
 		return
 	}
 	ok(c, gin.H{
-		"index_url":     indexURL,
-		"download_urls": downloadURLs,
+		"index_url":            indexURL,
+		"index_sha256":         indexSHA256,
+		"default_index_sha256": pluginapi.DefaultRepoIndexSHA256(),
+		"download_urls":        downloadURLs,
 	})
 }
 
@@ -296,8 +348,7 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 
 	index, indexURL, err := s.pluginRepoSnapshot(c.Request.Context(), false)
 	if err != nil {
-		failKey(c, http.StatusInternalServerError, "api.error.plugin_repo_fetch_failed",
-			"error", service.SanitizeErrorText(err.Error()))
+		s.failPluginRepoFetch(c, err)
 		return
 	}
 	entry, found := pluginapi.FindRepoEntry(index, kind, id)
@@ -331,7 +382,7 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 		MaxFileBytes: maxLuaPluginSize,
 	})
 	if err != nil {
-		s.failPluginRepoDownload(c, err, entry)
+		s.failPluginRepoDownload(c, err)
 		return
 	}
 
@@ -459,12 +510,12 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 	}
 
 	scanErrors := s.rescanPluginKind(kind)
-	verifiedFiles := make([]string, 0, len(result.Files))
+	installedFiles := make([]string, 0, len(result.Files))
 	for name := range result.Files {
-		verifiedFiles = append(verifiedFiles, name)
+		installedFiles = append(installedFiles, name)
 	}
-	sort.Strings(verifiedFiles)
-	companionCount := len(verifiedFiles) - 1
+	sort.Strings(installedFiles)
+	companionCount := len(installedFiles) - 1
 	if companionCount < 0 {
 		companionCount = 0
 	}
@@ -474,7 +525,7 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 		"version":       info.version,
 		"file":          entry.Lua,
 		"hash_verified": true,
-		"files":         len(verifiedFiles),
+		"files":         len(installedFiles),
 	})
 	ok(c, gin.H{
 		"kind":           kind,
@@ -485,7 +536,7 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 		"items":          info.items,
 		"errors":         scanErrors,
 		"hash_verified":  true,
-		"verified_files": verifiedFiles,
+		"verified_files": installedFiles,
 		"message": i18n.T(locale(c), "api.ok.plugin_repo_installed", map[string]any{
 			"file":  entry.Lua,
 			"count": companionCount,
@@ -493,23 +544,24 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 	})
 }
 
+// failPluginRepoFetch 把索引拉取错误映射为 API 错误码。
+// 索引文件哈希不匹配时直接返回具体校验错误，便于前端提示期望/实际值。
+func (s *Server) failPluginRepoFetch(c *gin.Context, err error) {
+	var localized *i18n.Error
+	if errors.As(err, &localized) && localized.Key == "plugin.repo.index_hash_mismatch" {
+		failErr(c, http.StatusBadGateway, err)
+		return
+	}
+	failKey(c, http.StatusInternalServerError, "api.error.plugin_repo_fetch_failed",
+		"error", service.SanitizeErrorText(err.Error()))
+}
+
 // failPluginRepoDownload 把下载层的可翻译错误映射为 API 错误码。
-func (s *Server) failPluginRepoDownload(c *gin.Context, err error, entry pluginapi.RepoEntry) {
+func (s *Server) failPluginRepoDownload(c *gin.Context, err error) {
 	var localized *i18n.Error
 	if errors.As(err, &localized) {
-		switch localized.Key {
-		case "plugin.repo.hash_mismatch":
+		if localized.Key == "plugin.repo.hash_mismatch" {
 			failKey(c, http.StatusBadGateway, "api.error.plugin_repo_hash_mismatch")
-			return
-		case "plugin.repo.companion_hash_mismatch":
-			file, _ := localized.Params["file"].(string)
-			if file == "" {
-				file = entry.Lua
-			}
-			failKey(c, http.StatusBadGateway, "api.error.plugin_repo_companion_mismatch", "file", file)
-			return
-		case "plugin.repo.companion_missing", "plugin.repo.companion_mismatch":
-			failKey(c, http.StatusBadGateway, "api.error.plugin_repo_companion_mismatch", "file", entry.Lua)
 			return
 		}
 	}
@@ -560,6 +612,18 @@ func normalizeRepoIndexURL(raw string) (string, error) {
 		return "", fmt.Errorf("索引地址不能包含凭据、查询或片段")
 	}
 	return u.String(), nil
+}
+
+// normalizeRepoSHA256 校验索引文件哈希；空值表示不校验。
+func normalizeRepoSHA256(raw string) (string, error) {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	if value == "" {
+		return "", nil
+	}
+	if !repoSHA256Pattern.MatchString(value) {
+		return "", fmt.Errorf("索引哈希值必须是 64 位十六进制")
+	}
+	return value, nil
 }
 
 // normalizeRepoDownloadURLs 校验并规范化下载基地址列表。

@@ -401,10 +401,103 @@ func (s *Server) clearDeployments(c *gin.Context) {
 }
 
 type deployTargetBody struct {
+	// DeployType 用于无凭据目标（local）；与 DeployAccountID 互斥。
+	DeployType      string            `json:"deploy_type"`
 	DeployAccountID int64             `json:"deploy_account_id"`
 	DeployConfig    map[string]string `json:"deploy_config"`
 	// Force 为 true 时跳过站点匹配，按用户填写值或证书域名强制部署。
 	Force bool `json:"force"`
+}
+
+// resolveDeployTarget 解析单个部署目标。
+// ID>0 时查询目标凭据并校验类型；ID==0 且 deploy_type 为无凭据类型时
+// 构造临时账号，不访问 deploy_accounts。历史 local 凭据同样转换为直连目标。
+func (s *Server) resolveDeployTarget(cert *model.Certificate, target deployTargetBody, taskConfigs map[int64]map[string]string, current i18n.Locale) (*model.DeployAccount, service.ProviderDef, map[string]string, error) {
+	deployType := strings.ToLower(strings.TrimSpace(target.DeployType))
+	if deployType != "" {
+		def, found := service.DeployTypeInfo(deployType)
+		if !found {
+			return nil, service.ProviderDef{}, nil, i18n.E("api.error.deploy_type_unsupported")
+		}
+		if def.Credentialless {
+			if target.DeployAccountID != 0 {
+				return nil, service.ProviderDef{}, nil, i18n.E("task.error.deploy_target_conflict")
+			}
+			deployCfg := service.FilterDeployConfig(def, target.DeployConfig)
+			if len(deployCfg) == 0 {
+				// 手动部署 local 时允许沿用任务中同类型节点的参数。
+				deployCfg = s.taskCredentiallessDeployConfig(cert, def.Value)
+			}
+			return service.CredentiallessDeployAccount(def, current), def, deployCfg, nil
+		}
+	}
+
+	if target.DeployAccountID <= 0 {
+		return nil, service.ProviderDef{}, nil, i18n.E("api.error.deploy_account_not_found")
+	}
+	account, err := s.Store.GetDeployAccount(target.DeployAccountID)
+	if err != nil {
+		return nil, service.ProviderDef{}, nil, i18n.E("api.error.deploy_account_not_found")
+	}
+	def, found := service.DeployTypeInfo(account.Type)
+	if !found {
+		return account, service.ProviderDef{}, nil, i18n.E("api.error.deploy_type_unsupported")
+	}
+	if deployType != "" && !strings.EqualFold(strings.TrimSpace(account.Type), deployType) {
+		return account, def, nil, i18n.E("task.error.deploy_type_mismatch")
+	}
+	if def.Credentialless {
+		// 历史 local 凭据：按直连目标处理，保留凭据配置作为参数兜底。
+		deployCfg := service.FilterDeployConfig(def, target.DeployConfig)
+		if len(deployCfg) == 0 {
+			deployCfg = service.FilterDeployConfig(def, taskConfigs[target.DeployAccountID])
+		}
+		if len(deployCfg) == 0 {
+			deployCfg = service.ExtractDeployConfig(def, account.Config)
+		}
+		temp := service.CredentiallessDeployAccount(def, current)
+		temp.Config = account.Config
+		return temp, def, deployCfg, nil
+	}
+	deployCfg := target.DeployConfig
+	if len(deployCfg) == 0 {
+		deployCfg = taskConfigs[target.DeployAccountID]
+	}
+	deployCfg = service.FilterDeployConfig(def, deployCfg)
+	// 兼容旧数据：凭据中仍保留部署参数时作为兜底。
+	if len(deployCfg) == 0 {
+		deployCfg = service.ExtractDeployConfig(def, account.Config)
+	}
+	return account, def, deployCfg, nil
+}
+
+// taskCredentiallessDeployConfig 返回证书所属任务中同类型无凭据部署节点的参数。
+// local 节点可能不止一个，因此按类型和节点本身读取，不能使用账号 ID 索引。
+func (s *Server) taskCredentiallessDeployConfig(cert *model.Certificate, deployType string) map[string]string {
+	if cert == nil || cert.TaskID <= 0 {
+		return nil
+	}
+	task, err := s.Store.GetTask(cert.TaskID)
+	if err != nil {
+		return nil
+	}
+	for _, node := range task.EffectivePipeline() {
+		if node.Type != model.PipelineDeploy || !node.Enabled {
+			continue
+		}
+		nodeType := strings.TrimSpace(node.Config.DeployType)
+		if nodeType == "" && node.Config.DeployAccountID > 0 {
+			if account, err := s.Store.GetDeployAccount(node.Config.DeployAccountID); err == nil && account != nil {
+				if def, found := service.DeployTypeInfo(account.Type); found && def.Credentialless {
+					nodeType = def.Value
+				}
+			}
+		}
+		if strings.EqualFold(nodeType, deployType) {
+			return node.Config.DeployConfig
+		}
+	}
+	return nil
 }
 
 func (s *Server) deployCertificate(c *gin.Context) {
@@ -446,29 +539,29 @@ func (s *Server) deployCertificate(c *gin.Context) {
 	taskConfigs := s.taskDeployConfigs(cert)
 	results := make([]gin.H, 0, len(targets))
 	for _, target := range targets {
-		deployID := target.DeployAccountID
-		account, err := s.Store.GetDeployAccount(deployID)
+		account, _, deployCfg, err := s.resolveDeployTarget(cert, target, taskConfigs, locale(c))
 		if err != nil {
-			results = append(results, gin.H{"deploy_account_id": deployID, "name": i18n.T(locale(c), "deploy.unknown_target", nil), "success": false, "message": i18n.T(locale(c), "deploy.config_missing", nil)})
+			results = append(results, gin.H{
+				"deploy_account_id": target.DeployAccountID,
+				"name":              deployTargetDisplayName(locale(c), target),
+				"success":           false,
+				"message":           i18n.ErrorText(locale(c), err),
+			})
 			continue
-		}
-		def, found := service.DeployTypeInfo(account.Type)
-		if !found {
-			results = append(results, gin.H{"deploy_account_id": deployID, "name": account.Name, "success": false, "message": i18n.T(locale(c), "deploy.config_missing", nil)})
-			continue
-		}
-		deployCfg := target.DeployConfig
-		if len(deployCfg) == 0 {
-			deployCfg = taskConfigs[deployID]
-		}
-		deployCfg = service.FilterDeployConfig(def, deployCfg)
-		// 兼容旧数据：凭据中仍保留部署参数时作为兜底。
-		if len(deployCfg) == 0 {
-			deployCfg = service.ExtractDeployConfig(def, account.Config)
 		}
 		results = append(results, s.deployToTarget(c, cert, account, deployCfg))
 	}
 	ok(c, gin.H{"results": results})
+}
+
+// deployTargetDisplayName 在目标解析失败时尽量展示可读名称。
+func deployTargetDisplayName(current i18n.Locale, target deployTargetBody) string {
+	if target.DeployAccountID <= 0 {
+		if def, found := service.DeployTypeInfo(target.DeployType); found {
+			return def.Localized(current).Label
+		}
+	}
+	return i18n.T(current, "deploy.unknown_target", nil)
 }
 
 // deployToTarget 执行单个目标的部署，并写入部署记录与任务日志。
@@ -519,11 +612,91 @@ func (s *Server) taskDeployConfigs(cert *model.Certificate) map[int64]map[string
 }
 
 // deployTargetsFromTask 从证书所属任务流程中提取部署节点参数。
+// 凭据节点按请求的账号 ID 过滤；无凭据直连节点（local）在请求包含 0 时返回，
+// 并分别携带各自的 deploy_type/deploy_config，避免多个 local 节点共用
+// 以 int64 为 key 的映射而互相覆盖。
+//
+// 任务迁移为直连 local 后，旧客户端可能仍提交迁移前的 local 账号 ID。
+// 对未匹配到任何节点的请求 ID，会查询账号并在其为无凭据类型时回退为直连目标。
 func (s *Server) deployTargetsFromTask(cert *model.Certificate, ids []int64) []deployTargetBody {
-	byID := s.taskDeployConfigs(cert)
 	targets := make([]deployTargetBody, 0, len(ids))
+	if cert == nil || cert.TaskID <= 0 {
+		return targets
+	}
+	requested := make(map[int64]bool, len(ids))
 	for _, id := range ids {
-		targets = append(targets, deployTargetBody{DeployAccountID: id, DeployConfig: byID[id]})
+		requested[id] = true
+	}
+	task, err := s.Store.GetTask(cert.TaskID)
+	if err != nil {
+		return targets
+	}
+	matched := make(map[int64]bool)
+	// 已返回的直连节点参数按类型缓存，供旧账号 ID 回退使用。
+	localConfigs := make(map[string]map[string]string)
+	emittedLocal := make(map[string]bool)
+	for _, node := range task.EffectivePipeline() {
+		if node.Type != model.PipelineDeploy || !node.Enabled {
+			continue
+		}
+		if node.Config.DeployAccountID > 0 {
+			if !requested[node.Config.DeployAccountID] {
+				continue
+			}
+			matched[node.Config.DeployAccountID] = true
+			targets = append(targets, deployTargetBody{
+				DeployAccountID: node.Config.DeployAccountID,
+				DeployConfig:    node.Config.DeployConfig,
+			})
+			continue
+		}
+		deployType := strings.TrimSpace(node.Config.DeployType)
+		if deployType != "" {
+			key := strings.ToLower(deployType)
+			if _, exists := localConfigs[key]; !exists {
+				localConfigs[key] = node.Config.DeployConfig
+			}
+		}
+		// local 等无凭据节点用 0 作为请求标记，参数来自各自节点。
+		if !requested[0] {
+			continue
+		}
+		if deployType != "" {
+			emittedLocal[strings.ToLower(deployType)] = true
+		}
+		targets = append(targets, deployTargetBody{
+			DeployType:   node.Config.DeployType,
+			DeployConfig: node.Config.DeployConfig,
+		})
+	}
+	// 旧客户端兼容：请求中未匹配任何节点的旧 local 账号 ID 转换为直连目标。
+	fallback := make(map[int64]bool)
+	for _, id := range ids {
+		if id <= 0 || matched[id] || fallback[id] {
+			continue
+		}
+		account, err := s.Store.GetDeployAccount(id)
+		if err != nil || account == nil {
+			continue
+		}
+		def, found := service.DeployTypeInfo(account.Type)
+		if !found || !def.Credentialless {
+			continue
+		}
+		key := strings.ToLower(def.Value)
+		if emittedLocal[key] {
+			// 同类型直连节点已返回，避免同一目标重复部署。
+			continue
+		}
+		fallback[id] = true
+		deployCfg := localConfigs[key]
+		if len(deployCfg) == 0 {
+			deployCfg = service.ExtractDeployConfig(def, account.Config)
+		}
+		targets = append(targets, deployTargetBody{
+			DeployType:   def.Value,
+			DeployConfig: service.FilterDeployConfig(def, deployCfg),
+		})
 	}
 	return targets
 }

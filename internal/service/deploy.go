@@ -23,6 +23,16 @@ import (
 	pluginapi "lactssl/internal/plugin"
 )
 
+// CredentiallessDeployAccount 为无凭据部署目标构造临时账号。
+// 只用于部署记录展示与执行链路，绝不写入 deploy_accounts 表。
+func CredentiallessDeployAccount(def ProviderDef, locale i18n.Locale) *model.DeployAccount {
+	name := def.Localized(locale).Label
+	if strings.TrimSpace(name) == "" {
+		name = def.Value
+	}
+	return &model.DeployAccount{Name: name, Type: def.Value, Config: map[string]string{}}
+}
+
 // Deploy 将证书部署到指定目标。deployConfig 由任务流程部署节点提供，
 // 与凭据中的认证信息合并后交给具体部署实现。保留可变参数以兼容旧的调用方式。
 func (m *Manager) Deploy(cert *model.Certificate, account *model.DeployAccount, deployConfigs ...map[string]string) error {

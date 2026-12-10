@@ -21,7 +21,6 @@ import (
 	"lactssl/internal/config"
 	"lactssl/internal/i18n"
 	"lactssl/internal/logging"
-	"lactssl/internal/netutil"
 	"lactssl/internal/paneltls"
 	plugin "lactssl/internal/plugin"
 )
@@ -131,11 +130,29 @@ func run() error {
 
 	// 加密组件、数据库与密钥环必须按顺序初始化；任一失败都直接退出，
 	// 避免在未加密或未解锁的状态下继续对外提供服务。
-	conn, st, vault, systemSink, err := initStore(cfg, logger)
+	conn, st, vault, err := initStore(cfg, logger)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
+
+	// 运行配置已迁移到 settings：首次升级时把 config.yaml 中的旧值一次性导入，
+	// 之后以数据库为准。必须早于 auth/API 初始化，限流、插件与会话策略才会生效。
+	if err := config.EnsureRuntime(st, cfg); err != nil {
+		return fmt.Errorf("加载运行配置失败: %w", err)
+	}
+
+	// 系统日志落库使用独立异步接收器，避免 SQLite 写入阻塞请求。
+	// 运行配置就绪后才能确定保留策略与最低级别。
+	st.SystemLogRetentionDays = cfg.Log.SystemRetentionDays
+	st.SystemLogMaxRows = cfg.Log.SystemMaxRows
+	var systemSink *logging.DBSink
+	if cfg.Log.SystemEnabled {
+		systemSink = logging.NewDBSink(st, logging.DBSinkOptions{
+			MinLevel:      logging.Level(cfg.Log.SystemLevel),
+			IncludeAccess: cfg.Log.SystemAccess,
+		})
+	}
 	if systemSink != nil {
 		logging.SetSink(systemSink.Write)
 		defer systemSink.Close()
@@ -191,8 +208,15 @@ func run() error {
 	// 数据库锁定时部署账号凭据不可读，跳过并在解锁后的下一次启动执行。
 	if manager.SecretsReady() {
 		// 迁移是幂等的，失败不应阻止服务启动，下次启动会再次尝试。
+		// 部署参数拆分必须先于目标合并与本地目标直连迁移执行。
+		if err := manager.MigrateDeployConfigSplit(); err != nil {
+			logger.Error("部署参数拆分迁移失败，服务继续启动，将在下次启动重试", "error", err)
+		}
 		if err := manager.MigrateDeployTargets(); err != nil {
 			logger.Error("部署目标迁移失败，服务继续启动，将在下次启动重试", "error", err)
+		}
+		if err := manager.MigrateLocalDeployTargets(); err != nil {
+			logger.Error("本地文件部署目标迁移失败，服务继续启动，将在下次启动重试", "error", err)
 		}
 	} else {
 		logger.Warn("数据库加密尚未解锁，已跳过部署目标迁移；解锁并重启后会再次执行")
@@ -228,10 +252,6 @@ func run() error {
 	}
 	manager.Start(ctx)
 
-	trustedProxies, err := netutil.CompileTrusted(cfg.TrustedProxies)
-	if err != nil {
-		return fmt.Errorf("可信代理配置无效: %w", err)
-	}
 	// config.yaml 的 server.tls 优先时，面板证书不会被使用，也不再消耗 ACME
 	// 配额自动续期；移除 server.tls 并重启后自动恢复。
 	if cfg.ServerTLS.Cert == "" {
@@ -258,7 +278,7 @@ func run() error {
 	for !stop {
 		// 监听必须在主流程同步完成：端口占用等错误应在打印入口前快速失败，
 		// 而不是在后台协程里 log.Fatalf 跳过 defer 清理。
-		listener, httpServer, mainTLSConfig, tlsEnabled, err := newHTTPRuntime(cfg, server.Router(), trustedProxies, panelTLS)
+		listener, httpServer, mainTLSConfig, tlsEnabled, err := newHTTPRuntime(cfg, server.Router(), panelTLS)
 		if err != nil {
 			return err
 		}
@@ -268,7 +288,6 @@ func run() error {
 			logger.Info("HTTP 服务监听",
 				"addr", cfg.Addr,
 				"tls", tlsEnabled,
-				"proxy_protocol", cfg.ProxyProtocol,
 			)
 			firstRuntime = false
 		} else {

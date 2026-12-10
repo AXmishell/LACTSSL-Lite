@@ -22,16 +22,6 @@
             @keyup.enter="submit"
           />
         </el-form-item>
-        <el-form-item :label="t('settings.reauthTotpLabel')">
-          <el-input
-            v-model="reauthState.totp"
-            maxlength="6"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            :placeholder="t('settings.reauthTotpPlaceholder')"
-            @keyup.enter="submit"
-          />
-        </el-form-item>
       </el-form>
       <el-alert v-if="reauthState.error" :title="reauthState.error" type="error" :closable="false" show-icon />
     </div>

@@ -12,7 +12,6 @@ import (
 
 	"lactssl/internal/auth"
 	"lactssl/internal/model"
-	"lactssl/internal/netutil"
 	"lactssl/internal/util"
 )
 
@@ -40,18 +39,12 @@ const (
 	deviceCookieContextKey = "device_cookie_value"
 )
 
-// sessionCookieSecure 在 TLS 或可信反代声明 HTTPS 时给 Cookie 加 Secure。
+// sessionCookieSecure 在 TLS 或反向代理声明 HTTPS 时给 Cookie 加 Secure。
 func (s *Server) sessionCookieSecure(c *gin.Context) bool {
 	if c.Request.TLS != nil {
 		return true
 	}
-	return s.isTrustedRequest(c) && strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
-}
-
-// isTrustedProxy 判断请求是否来自配置的可信反向代理，只有可信代理的转发头才会被采信。
-func (s *Server) isTrustedProxy(remoteAddr string) bool {
-	peer, ok := netutil.ParsePeer(remoteAddr)
-	return ok && s.trustedProxies().Contains(peer)
+	return strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
 }
 
 // cookieName 在 HTTPS 下给 Cookie 加 __Host- 前缀；HTTP 环境保持原名，

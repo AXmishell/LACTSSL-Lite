@@ -13,25 +13,61 @@ import (
 // errPublicURLUnavailable 表示未配置固定的对外访问地址，无法安全生成绝对链接。
 var errPublicURLUnavailable = errors.New("public url is not configured")
 
-// publicBaseURL 返回用于邮件等绝对链接的基地址。
-// 优先使用 security.public_url；未配置时只允许来自本机回环地址的请求按 Host 推导，
-// 避免攻击者通过伪造 Host 或 X-Forwarded-Host 把密码重置链接指向自己的域名。
-func (s *Server) publicBaseURL(c *gin.Context) (string, error) {
-	if s.PublicURL != "" {
-		return s.PublicURL, nil
+// publicURLSettingKey 保存设置页填写的对外访问地址。
+// 迁移后这是唯一来源；config.yaml 中的旧值只在首次升级时导入。
+const publicURLSettingKey = "security.public_url"
+
+// resolvedPublicURL 返回当前生效的对外访问地址。
+// 未配置时返回空字符串，由调用方决定是否按请求 Host 推导。
+func (s *Server) resolvedPublicURL() string {
+	if s.Store == nil {
+		return ""
 	}
-	if c == nil || !isLoopbackRemoteAddr(c.Request.RemoteAddr) {
-		return "", errPublicURLUnavailable
+	value, err := s.Store.GetSetting(publicURLSettingKey)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(value)
+}
+
+// suggestedPublicURL 按当前请求推导对外访问地址，供设置页在未配置时自动填入。
+// 这里只用于表单默认值，不会直接参与邮件链接等安全敏感场景。
+func (s *Server) suggestedPublicURL(c *gin.Context) string {
+	if c == nil || c.Request == nil {
+		return ""
 	}
 	host := strings.TrimSpace(c.Request.Host)
-	if !validPublicHost(host) || !isLoopbackHost(host) {
-		return "", errPublicURLUnavailable
+	if !validPublicHost(host) {
+		return ""
 	}
 	scheme := "http"
-	if c.Request.TLS != nil {
+	if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
 		scheme = "https"
 	}
-	return scheme + "://" + host, nil
+	return scheme + "://" + host
+}
+
+// publicURLForSettings 返回设置页展示的值与来源：
+// settings 表示已通过设置页保存；auto 表示尚未配置，值是按当前请求 Host 推导出的默认值。
+func (s *Server) publicURLForSettings(c *gin.Context) (value, source string, editable bool) {
+	if s.Store != nil {
+		if stored, err := s.Store.GetSetting(publicURLSettingKey); err == nil {
+			if stored = strings.TrimSpace(stored); stored != "" {
+				return stored, "settings", true
+			}
+		}
+	}
+	return s.suggestedPublicURL(c), "auto", true
+}
+
+// publicBaseURL 返回用于邮件等绝对链接的基地址。
+// 唯一来源是 public_url；未配置时直接失败，不再按请求 Host 推导，
+// 避免攻击者通过伪造 Host 或 X-Forwarded-Host 把密码重置链接指向自己的域名。
+func (s *Server) publicBaseURL() (string, error) {
+	if value := s.resolvedPublicURL(); value != "" {
+		return value, nil
+	}
+	return "", errPublicURLUnavailable
 }
 
 // isLoopbackRemoteAddr 判断请求是否来自本机回环地址。

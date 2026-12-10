@@ -67,9 +67,6 @@ func (s *Server) accessLog() gin.HandlerFunc {
 			"ip", ip,
 			"ip_source", string(result.Source),
 		}
-		if result.Skipped > 0 {
-			attrs = append(attrs, "ip_skipped", result.Skipped)
-		}
 		if len(result.Warnings) > 0 {
 			attrs = append(attrs, "ip_warnings", strings.Join(result.Warnings, ","))
 		}

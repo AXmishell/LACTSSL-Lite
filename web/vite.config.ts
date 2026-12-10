@@ -77,8 +77,8 @@ function entryGuardPlugin(entry: string): Plugin {
     configureServer(server) {
       if (!entry) {
         server.config.logger.warn(
-          '[lactssl] 未解析到门禁入口（LACTSSL_LITE_ENTRY 为空且 config.yaml 未配置 security.entry）。' +
-            '开发环境不会注入接口地址，所有 /<entry>/api 请求都会 404；请先配置 security.entry。'
+          '[lactssl] 未解析到门禁入口（LACTSSL_LITE_ENTRY 为空）。' +
+            '开发环境不会注入接口地址，所有 /<entry>/api 请求都会 404；请设置 LACTSSL_LITE_ENTRY。'
         )
         // 即使没有入口，也不能把裸 /api 当成可用接口或 SPA 页面返回。
         server.middlewares.use((req, res, next) => {
@@ -269,7 +269,7 @@ const apiProxyPattern = entry ? `^/${escapeRegExp(entry)}/api(?:/|$)` : ''
 
 // formatVersion 把 RFC3339 构建时刻格式化为 2026.12.03-101530。
 // 版本号取时间字符串里的本地墙上时间（不再换算成 UTC），
-// 与 scripts/version.sh 保持一致；无法解析时返回空串。
+// 与 scripts/version.py 保持一致；无法解析时返回空串。
 function formatVersion(raw: string): string {
   const match = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/)
   if (!match) return ''
@@ -292,7 +292,7 @@ function localBuildTime(): string {
   )
 }
 
-// 前端展示的版本号与后端 -ldflags 注入的值同源，并使用与 scripts/version.sh 相同的日期时间格式：
+// 前端展示的版本号与后端 -ldflags 注入的值同源，并使用与 scripts/version.py 相同的日期时间格式：
 // 优先使用构建环境传入的 LACTSSL_LITE_VERSION；单独执行 npm run build 时没有该变量，
 // 则按构建时刻（BUILD_TIME，缺省取当前本地时间）生成；格式无法解析时回退 dev。
 function resolveVersion(): string {

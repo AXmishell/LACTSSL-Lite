@@ -28,6 +28,13 @@ type verifyDeployBody struct {
 	Mode         string            `json:"mode"`
 }
 
+// verifyDeployTargetBody 是无凭据部署目标的验证请求。
+type verifyDeployTargetBody struct {
+	DeployType   string            `json:"deploy_type"`
+	DeployConfig map[string]string `json:"deploy_config"`
+	Mode         string            `json:"mode"`
+}
+
 func (s *Server) verifyRateLimit(c *gin.Context, key string) bool {
 	if allowed, wait := s.allow(ratelimit.CredentialVerify, key); !allowed {
 		rateLimited(c, wait)
@@ -147,6 +154,32 @@ func (s *Server) verifyDeployAccount(c *gin.Context) {
 	}
 	result := s.Manager.VerifyDeployAccount(c.Request.Context(), locale(c), account.Type, account.Config, deployCfg, body.Mode, account)
 	s.persistDeployVerify(account, result)
+	ok(c, result)
+}
+
+// verifyDeployTarget 验证无凭据部署目标（local）的部署参数。
+// 该目标没有 deploy_accounts 行，因此不写入验证状态。
+func (s *Server) verifyDeployTarget(c *gin.Context) {
+	var body verifyDeployTargetBody
+	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) {
+		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
+		return
+	}
+	deployType := strings.ToLower(strings.TrimSpace(body.DeployType))
+	def, found := service.DeployTypeInfo(deployType)
+	if !found {
+		failKey(c, http.StatusBadRequest, "api.error.deploy_type_unsupported")
+		return
+	}
+	if !def.Credentialless {
+		failKey(c, http.StatusBadRequest, "api.error.deploy_type_no_credential")
+		return
+	}
+	if !s.verifyRateLimit(c, "verify:deploy:type:"+def.Value) {
+		return
+	}
+	deployCfg := service.FilterDeployConfig(def, body.DeployConfig)
+	result := s.Manager.VerifyDeployAccount(c.Request.Context(), locale(c), def.Value, nil, deployCfg, body.Mode, nil)
 	ok(c, result)
 }
 

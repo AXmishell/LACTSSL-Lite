@@ -84,7 +84,7 @@ func (s *Server) batchDeployCertificates(c *gin.Context) {
 		taskConfigs := s.taskDeployConfigs(cert)
 		domains := service.NormalizeDeployDomains(certificateDomains(cert))
 		for _, target := range body.Targets {
-			account, def, deployCfg, err := s.resolveBatchDeployTarget(target, taskConfigs)
+			account, def, deployCfg, err := s.resolveBatchDeployTarget(cert, target, taskConfigs, locale(c))
 			if err != nil {
 				failErr(c, http.StatusBadRequest, err)
 				return
@@ -154,6 +154,25 @@ func (s *Server) planBatchDeployEntries(
 	planErrors map[string]error,
 ) ([]batchDeployEntry, error) {
 	base := batchDeployEntry{cert: cert, account: account}
+	if def.Credentialless {
+		// 无凭据目标没有站点对象，多张证书写入同一组路径会静默覆盖。
+		// 以「部署类型 + cert_path + key_path」作为本批次内的唯一身份。
+		certPath := strings.TrimSpace(deployCfg["cert_path"])
+		keyPath := strings.TrimSpace(deployCfg["key_path"])
+		identity := "credentialless:" + def.Value + "|" + certPath + "|" + keyPath
+		if owner, exists := owners[identity]; exists {
+			base.status = batchStatusConflict
+			base.message = i18n.T(locale(c), "api.batch_deploy.local_conflict", map[string]any{
+				"paths": certPath + " / " + keyPath,
+				"certs": owner + " / " + cert.PrimaryDomain,
+			})
+			return []batchDeployEntry{base}, nil
+		}
+		owners[identity] = cert.PrimaryDomain
+		base.status = batchStatusReady
+		base.config = deployCfg
+		return []batchDeployEntry{base}, nil
+	}
 	object, resolved := service.ResolveDeployObject(def, deployCfg)
 	if resolved && object.Singleton {
 		identity := strconv.FormatInt(account.ID, 10) + "|@panel"
@@ -272,25 +291,10 @@ func planCacheKey(account *model.DeployAccount, cfg map[string]string, fieldKey 
 	return builder.String()
 }
 
-func (s *Server) resolveBatchDeployTarget(target deployTargetBody, taskConfigs map[int64]map[string]string) (*model.DeployAccount, service.ProviderDef, map[string]string, error) {
-	account, err := s.Store.GetDeployAccount(target.DeployAccountID)
-	if err != nil {
-		return nil, service.ProviderDef{}, nil, i18n.E("api.error.deploy_account_not_found")
-	}
-	def, found := service.DeployTypeInfo(account.Type)
-	if !found {
-		return account, service.ProviderDef{}, nil, i18n.E("api.error.deploy_type_unsupported")
-	}
-	deployCfg := target.DeployConfig
-	if len(deployCfg) == 0 {
-		deployCfg = taskConfigs[target.DeployAccountID]
-	}
-	deployCfg = service.FilterDeployConfig(def, deployCfg)
-	// 兼容旧数据：凭据中仍保留部署参数时作为兜底。
-	if len(deployCfg) == 0 {
-		deployCfg = service.ExtractDeployConfig(def, account.Config)
-	}
-	return account, def, deployCfg, nil
+// resolveBatchDeployTarget 复用统一的部署目标解析：
+// 凭据型目标查询账号，local 等无凭据目标构造临时账号。
+func (s *Server) resolveBatchDeployTarget(cert *model.Certificate, target deployTargetBody, taskConfigs map[int64]map[string]string, current i18n.Locale) (*model.DeployAccount, service.ProviderDef, map[string]string, error) {
+	return s.resolveDeployTarget(cert, target, taskConfigs, current)
 }
 
 func cloneDeployConfig(cfg map[string]string) map[string]string {

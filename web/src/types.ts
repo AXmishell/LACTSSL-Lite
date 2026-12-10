@@ -91,6 +91,8 @@ export interface ProviderDef {
   available?: boolean
   source?: 'builtin' | 'exec' | string
   deprecated?: boolean
+  // credentialless 表示该类目标无需凭据，直接由部署节点保存参数（如本地文件）。
+  credentialless?: boolean
 }
 
 export interface CADef {
@@ -268,13 +270,23 @@ export interface Meta {
 export interface ClientIPCandidate {
   source: 'x-forwarded-for' | 'x-real-ip' | 'remote'
   ip: string
-  available: boolean
   selected: boolean
-  reason?: string
+}
+
+export interface ClientIPChainHop {
+  index: number
+  ip: string
+  source: 'remote' | 'x-forwarded-for' | 'x-real-ip' | string
+  valid: boolean
+  trusted: boolean
+  selected: boolean
 }
 
 export interface Settings {
   entry?: string
+  public_url?: string
+  public_url_source?: 'config' | 'settings' | 'auto' | string
+  public_url_editable?: boolean
   session_policy?: {
     mode: 'multi' | 'single'
     ip_policy: 'off' | 'strict' | 'guarded'
@@ -284,8 +296,10 @@ export interface Settings {
   client_ip?: string
   client_ip_source?: string
   client_ip_preference?: 'auto' | 'x-forwarded-for' | 'x-real-ip' | 'remote'
-  client_ip_peer_trusted?: boolean
   client_ip_candidates?: ClientIPCandidate[]
+  client_ip_trusted_hops?: number
+  client_ip_chain?: ClientIPChainHop[]
+  client_ip_warnings?: string[]
   passkey_enabled?: boolean
   passkey_count?: number
   language?: string
@@ -612,7 +626,7 @@ export interface PluginUploadResult {
 }
 
 // PluginRepoEntry 是插件仓库索引中的单个插件条目。
-// 索引只包含 Lua 哈希；配套文件哈希由 Lua 首行注释提供。
+// 索引只包含 Lua 哈希；配套文件不参与哈希校验。
 export interface PluginRepoEntry {
   kind: 'dns' | 'deploy' | 'notify'
   id: string
@@ -629,6 +643,8 @@ export interface PluginRepoEntry {
 // PluginRepositoryStatus 是插件仓库设置与索引内容的快照。
 export interface PluginRepositoryStatus {
   index_url: string
+  index_sha256: string
+  default_index_sha256: string
   download_urls: string[]
   schema: number
   plugins: PluginRepoEntry[]
@@ -664,6 +680,9 @@ export interface ApplyNodeConfig {
 }
 
 export interface DeployNodeConfig {
+  // local 直连节点使用 deploy_type='local' + deploy_account_id=0；
+  // 凭据型节点使用 deploy_account_id>0，deploy_type 为空。
+  deploy_type?: string
   deploy_account_id?: number
   deploy_config?: Record<string, string>
 }

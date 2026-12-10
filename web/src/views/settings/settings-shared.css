@@ -1,0 +1,197 @@
+/* 设置子页面共享布局与通用样式（非 scoped，供 SettingsLayout 与所有子页面复用） */
+
+.settings-layout {
+  display: grid;
+  /* 内容在左、导航在右，避免和左侧主菜单形成双层左栏 */
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 32px;
+  align-items: start;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.settings-nav {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: calc(var(--kp-topbar-h) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.settings-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav__label {
+  padding: 0 10px 6px;
+  font-size: 12px;
+  color: var(--kp-muted);
+}
+
+.settings-nav__link {
+  position: relative;
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.settings-nav__link:hover {
+  background: #f4f6fa;
+}
+
+.settings-nav__link.is-active {
+  background: var(--kp-primary-soft);
+  color: var(--kp-primary);
+}
+
+/* 当前项左侧 3px 主色竖条 */
+.settings-nav__link.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--kp-primary);
+}
+
+.settings-main {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  max-width: 960px;
+}
+
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-action-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--kp-border);
+}
+
+.section-head {
+  margin-bottom: 14px;
+}
+
+.section-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.section-head .sub {
+  color: var(--kp-muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+/* 卡片内的提示块与行之间留出间距，避免贴在一起 */
+.settings-main .el-alert {
+  margin: 12px 0;
+}
+
+.settings-main .ip-source-help {
+  margin: 12px 0;
+}
+
+/* 窄屏：导航改为顶部可换行的 chip 条，避免横向裁切 */
+@media (max-width: 959px) {
+  .settings-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: none;
+  }
+
+  .settings-nav {
+    position: sticky;
+    top: var(--kp-topbar-h);
+    z-index: 5;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0;
+    background: #fff;
+    border-bottom: 1px solid var(--kp-border);
+  }
+
+  /* 分组标题隐藏，各组链接平铺成可换行的 chip 条 */
+  .settings-nav__group {
+    flex: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .settings-nav__label {
+    display: none;
+  }
+
+  .settings-nav__link {
+    flex: none;
+    padding: 5px 12px;
+    border: 1px solid var(--kp-border);
+    border-radius: 999px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .settings-nav__link.is-active::before {
+    display: none;
+  }
+
+  .settings-main {
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+/* 右侧导航较长时独立滚动，避免超出视口 */
+@media (min-width: 960px) {
+  .settings-nav {
+    max-height: calc(100vh - var(--kp-topbar-h) - 32px);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (max-width: 620px) {
+  .footer-actions,
+  .footer-action-group {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .footer-action-group .el-button {
+    flex: 1;
+  }
+}

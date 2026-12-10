@@ -246,13 +246,12 @@ func (s *Server) cryptoChangePassphrase(c *gin.Context) {
 		CurrentPassphrase string `json:"current_passphrase"`
 		NewPassphrase     string `json:"new_passphrase"`
 		Password          string `json:"password"`
-		TOTP              string `json:"totp"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	if !s.requireReauthFresh(c, getUser(c), body.Password, strings.TrimSpace(body.TOTP)) {
+	if !s.requireReauthFresh(c, getUser(c), body.Password) {
 		return
 	}
 	if strings.TrimSpace(body.CurrentPassphrase) == "" {
@@ -300,8 +299,14 @@ func (s *Server) startSecretMigration() {
 		// 启动时数据库处于锁定状态会跳过部署目标迁移；解锁并完成敏感字段迁移后
 		// 再执行一次，保证旧版部署凭据仍能被规范化。
 		if s.Manager != nil {
+			if err := s.Manager.MigrateDeployConfigSplit(); err != nil {
+				s.logger().Warn("部署参数拆分迁移失败", "error", err)
+			}
 			if err := s.Manager.MigrateDeployTargets(); err != nil {
 				s.logger().Warn("部署目标迁移失败", "error", err)
+			}
+			if err := s.Manager.MigrateLocalDeployTargets(); err != nil {
+				s.logger().Warn("本地文件部署目标迁移失败", "error", err)
 			}
 		}
 	})

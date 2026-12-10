@@ -1,8 +1,16 @@
-# LACTSSL-Lite 配置文件
-# 默认读取当前工作目录的 config.yaml；也可在启动时用 -config 指定其他路径。
-# 修改后需重启服务生效；所有运行配置只从本文件读取。
-# 注意：jwt_secret 用于令牌签名；salt 仅用于兼容旧版 enc:v1 密文。
-# 数据库加密口令与恢复密钥不会写入本文件，请按初始化/恢复页面单独妥善保存。
+# LACTSSL-Lite 引导配置
+#
+# 本文件只保留“打开数据库之前必须知道”的配置：
+#   - 监听地址与主监听 TLS
+#   - 进程日志（数据库打开前就要初始化）
+#   - JWT 签名密钥
+#
+# 其余运行配置（门禁入口、对外地址、会话保持、限流、插件、系统日志）
+# 全部保存在数据库 settings 表中，可通过「设置 → 运行配置」修改。
+# 数据目录固定为 data，数据库固定为 data/lactssl.db，不再提供配置项。
+#
+# 旧版 config.yaml 中的运行配置会在首次升级时自动导入数据库，
+# 之后以数据库为准；本文件中的同名旧字段会被忽略。
 
 server:
   # 完整监听地址，例如 ":8080"、"127.0.0.1:8080"；留空则使用 host + port
@@ -10,28 +18,11 @@ server:
   # 监听网卡，留空表示监听所有网卡
   host: ""
   port: 8080
-  # 可信反向代理 CIDR；留空表示不信任任何代理头（直连部署推荐）
-  # 例如：["127.0.0.1", "::1"]；确需网段时使用最小 CIDR
-  trusted_proxies: []
-  # 客户端 IP 模式：auto（默认）或 cloudflare。
-  # cloudflare 模式会在 peer 属于 trusted_proxies 时优先采信 CF-Connecting-IP。
-  client_ip_mode: "auto"
-  # 是否接受可信代理发送的 PROXY protocol v1/v2；非可信来源发送的 PROXY 头会被拒绝。
-  proxy_protocol: false
   # 主监听 TLS；反向代理终止 TLS 时留空。
   # 也可在设置页「面板 HTTPS」中管理面板证书；此处 cert/key 非空时优先。
-  # proxy_client_ca 非空时，持有该 CA 签发客户端证书的连接会被视为可信代理（可选）。
   tls:
     cert: ""
     key: ""
-    proxy_client_ca: ""
-
-# 数据目录固定为 data（相对当前工作目录），不提供配置项
-
-database:
-  # SQLite 文件路径；留空表示 data/lactssl.db
-  # 数据库始终启用 SQLCipher 全库加密；密钥优先取 LACTSSL_LITE_DB_KEY，否则读写 data/db.key。
-  path: ""
 
 log:
   # 进程日志级别：debug、info、warn、error
@@ -52,109 +43,7 @@ log:
   compress: true
   # 是否记录 HTTP 访问日志（不记录查询参数与门禁入口）
   access_log: true
-  system:
-    # 是否把进程日志写入数据库，供「系统日志」页面查看
-    enabled: true
-    # 写入数据库的最低级别（不能低于上面的 log.level）
-    level: "info"
-    # 是否把 HTTP 访问日志也写入数据库；高频请求会快速占用数据库
-    access: false
-    # 系统日志保留天数
-    retention_days: 7
-    # 系统日志最大行数，超出后删除最旧记录
-    max_rows: 20000
 
 security:
-  # 门禁入口；留空则首次启动随机生成并保存到数据库
-  entry: ""
-  # 对外访问地址，例如 https://ssl.example.com；用于邮件中的重置链接等绝对地址。
-  # 密码重置等邮件链接必须基于该固定地址生成；留空时仅允许本机回环请求按 Host 推导，远程请求会被拒绝，避免 Host 头注入。
-  public_url: ""
-  # 会话保持（默认 true）：为 true 时进程重启后保留登录会话，无需重新登录。
-  # 开启后 JWT 签名不再随启动轮换，请妥善保管 jwt_secret。
-  session_persistence: true
-  # JWT 签名密钥（加盐）；留空则自动生成并写回本文件。手动配置时至少 32 个字符。
+  # JWT 签名密钥；留空则自动生成并写回本文件。手动配置时至少 32 个字符。
   jwt_secret: ""
-  # 旧版 enc:v1 字段的加密盐（AES-256-GCM）；留空则自动生成并写回本文件。
-  # 新安装的数据库加密口令与恢复密钥不会写入本文件，crypto_keys 表保存随机盐。
-  salt: ""
-  rate_limit:
-    # 管理端内存限流器最多保留的 key 数；0 表示使用默认值
-    max_keys: 10000
-    # 各接口限流阈值：max 为窗口内允许次数（0 表示不限制），window_seconds 为窗口秒数。
-    # 安全关键规则（初始化/登录/TOTP/通行密钥/再认证/数据库解锁与恢复/凭据校验/门禁）
-    # 不允许配置为 0，否则启动失败。
-    # 删除某条规则即恢复内置默认值；未知规则名会导致启动失败。
-    rules:
-      api_anonymous: {max: 120, window_seconds: 60}
-      api_ip: {max: 600, window_seconds: 60}
-      backup_download: {max: 5, window_seconds: 600}
-      cert_key_export: {max: 30, window_seconds: 60}
-      cert_key_view: {max: 30, window_seconds: 60}
-      credential_verify: {max: 5, window_seconds: 60}
-      credential_verify_client: {max: 20, window_seconds: 60}
-      crypto_recover: {max: 5, window_seconds: 600}
-      crypto_unlock: {max: 5, window_seconds: 600}
-      deployments_clear: {max: 3, window_seconds: 600}
-      entry: {max: 60, window_seconds: 60}
-      entry_change: {max: 5, window_seconds: 60}
-      log_clear: {max: 3, window_seconds: 600}
-      log_export: {max: 30, window_seconds: 600}
-      login_account: {max: 20, window_seconds: 900}
-      login_ip: {max: 10, window_seconds: 300}
-      login_totp: {max: 5, window_seconds: 600}
-      monitor_check: {max: 20, window_seconds: 60}
-      notify_test: {max: 20, window_seconds: 60}
-      panel_tls_issue: {max: 5, window_seconds: 600}
-      passkey_login_begin: {max: 20, window_seconds: 300}
-      passkey_login_fail: {max: 10, window_seconds: 300}
-      private_ca_create: {max: 10, window_seconds: 60}
-      private_ca_key_export: {max: 30, window_seconds: 60}
-      reauth: {max: 10, window_seconds: 600}
-      setup: {max: 5, window_seconds: 60}
-      setup_restore: {max: 5, window_seconds: 60}
-      system_log_clear: {max: 3, window_seconds: 600}
-      system_log_export: {max: 30, window_seconds: 600}
-      task_log_clear: {max: 10, window_seconds: 600}
-
-plugins:
-  # 是否启用 DNS 插件类别（DNS 条目默认全部停用，需在插件页启用）
-  enabled: true
-  # 插件目录；留空表示 data/plugins/dns
-  dir: ""
-  # 仅上传/外部 Lua 插件进程的沙箱：strict（Linux Landlock）/basic/off；内置插件不走沙箱
-  sandbox: "strict"
-  # 单个 Lua 插件进程常驻内存上限（MB），0 表示不限制
-  memory_limit_mb: 128
-  # present/cleanup 单次执行超时（秒）
-  timeout_seconds: 60
-  # Lua 插件输出日志上限（KB）
-  max_output_kb: 64
-
-deploy_plugins:
-  # 是否启用内置部署目标与上传插件（默认开启）。部署插件会接触证书私钥。
-  enabled: true
-  # 插件目录；留空表示 data/plugins/deploy（与 DNS 插件目录分开）
-  dir: ""
-  # 仅上传/外部 Lua 插件进程的沙箱：strict（Linux Landlock）/basic/off；内置插件不走沙箱
-  sandbox: "strict"
-  # 单个 Lua 插件进程常驻内存上限（MB），0 表示不限制
-  memory_limit_mb: 128
-  # deploy 单次执行超时（秒）；覆盖上传大文件时可适当调大
-  timeout_seconds: 300
-  # Lua 插件输出日志上限（KB）
-  max_output_kb: 64
-
-notify_plugins:
-  # 是否加载外部通知插件；主程序只内置邮件通知
-  enabled: true
-  # 插件目录；留空表示 data/plugins/notify（与 DNS/部署插件目录分开）
-  dir: ""
-  # 仅上传/外部 Lua 插件进程的沙箱：strict（Linux Landlock）/basic/off；内置插件不走沙箱
-  sandbox: "strict"
-  # 单个 Lua 插件进程常驻内存上限（MB），0 表示不限制
-  memory_limit_mb: 128
-  # send 单次执行超时（秒）
-  timeout_seconds: 30
-  # Lua 插件输出日志上限（KB）
-  max_output_kb: 64

@@ -1,4 +1,4 @@
-// Package config 负责加载 config.yaml 运行配置。
+// Package config 负责加载 config.yaml 引导配置，并在数据库打开后加载运行配置。
 package config
 
 import (
@@ -28,30 +28,37 @@ const DefaultPath = "config.yaml"
 // DataDir 是固定的数据目录（相对当前工作目录），不提供配置项。
 const DataDir = "data"
 
+// DatabaseFile 是固定的数据库文件名；数据库路径不再允许配置。
+const DatabaseFile = "lactssl.db"
+
+// DefaultDBPath 返回固定的数据库路径 data/lactssl.db。
+func DefaultDBPath() string {
+	return filepath.Join(DataDir, DatabaseFile)
+}
+
 // defaultConfigTemplate 是编译进程序的配置模板；首次启动时直接复制为 config.yaml。
 // 模板只随构建更新，运行期不再由代码拼装，避免模板与配置文件两处分别维护。
 //
 //go:embed config.yaml.example
 var defaultConfigTemplate []byte
 
-// Config 保存服务运行所需的全部基础配置。
+// Config 保存引导配置与加载后的运行期配置。
+// 引导字段来自 config.yaml；限流、插件、会话与系统日志由 settings 表覆盖。
 type Config struct {
 	Addr   string // 监听地址，例如 :8080
-	DBPath string // SQLite 数据库文件（始终为 SQLCipher 全库加密）
+	DBPath string // SQLite 数据库文件（固定为 data/lactssl.db，始终 SQLCipher 全库加密）
 	// DatabaseCipherKey 是运行期解析出的 SQLCipher 64 位十六进制原始密钥。
 	// 优先取 LACTSSL_LITE_DB_KEY，否则读写 data/db.key；不写回配置文件。
 	DatabaseCipherKey string
 	JWTSecret         []byte // JWT 签名密钥
-	EncryptionKey     []byte // 旧版 enc:v1 数据库字段加密盐；v2 使用 crypto_keys 中的随机 KDF 盐
-	Entry             string // 初始门禁入口（来自配置文件）
-	PublicURL         string // 对外访问地址（用于邮件链接等绝对地址）
+	// Entry 与 PublicURL 仅用于把旧版 config.yaml 的值一次性导入 settings；
+	// 运行时以数据库中的 security.entry / security.public_url 为准。
+	Entry     string
+	PublicURL string
 	// SessionPersistence 为 true 时进程重启后保留登录会话（不清理 sessions 表，
 	// 且 JWT 签名子密钥不随启动轮换），否则每次启动都会使所有旧登录失效。
 	SessionPersistence bool             // 重启后保留登录会话
-	TrustedProxies     []string         // 可信反向代理 CIDR；为空表示不信任任何代理头
-	ClientIPMode       string           // auto（默认）或 cloudflare
-	ProxyProtocol      bool             // 是否接受可信代理发送的 PROXY protocol v1/v2
-	ServerTLS          ServerTLSConfig  // 主监听 TLS 与代理 mTLS 身份
+	ServerTLS          ServerTLSConfig  // 主监听 TLS
 	RateLimit          ratelimit.Config // 管理端限流阈值
 	Plugins            PluginsConfig    // 外部 DNS 插件配置
 	DeployPlugins      PluginsConfig    // 外部证书部署插件配置
@@ -94,28 +101,24 @@ type PluginsConfig struct {
 }
 
 // ServerTLSConfig 是主监听的可选 TLS 配置。
-// ProxyClientCA 非空时，持有该 CA 签发客户端证书的连接视为可信代理。
 type ServerTLSConfig struct {
-	Cert          string
-	Key           string
-	ProxyClientCA string
+	Cert string
+	Key  string
 }
 
 // fileConfig 对应 YAML 文件结构。
 type fileConfig struct {
 	Server struct {
-		Addr           string   `yaml:"addr"`
-		Host           string   `yaml:"host"`
-		Port           int      `yaml:"port"`
-		TrustedProxies []string `yaml:"trusted_proxies,omitempty"`
-		ClientIPMode   string   `yaml:"client_ip_mode,omitempty"`
-		ProxyProtocol  bool     `yaml:"proxy_protocol,omitempty"`
-		TLS            struct {
-			Cert          string `yaml:"cert"`
-			Key           string `yaml:"key"`
-			ProxyClientCA string `yaml:"proxy_client_ca"`
+		Addr string `yaml:"addr"`
+		Host string `yaml:"host"`
+		Port int    `yaml:"port"`
+		TLS  struct {
+			Cert string `yaml:"cert"`
+			Key  string `yaml:"key"`
 		} `yaml:"tls"`
 	} `yaml:"server"`
+	// Database 仅用于识别旧版自定义路径。新版数据库路径完全固化，
+	// 发现非默认值时必须拒绝启动，避免静默新建空库造成数据“丢失”。
 	Database struct {
 		Path string `yaml:"path"`
 	} `yaml:"database"`
@@ -124,7 +127,6 @@ type fileConfig struct {
 		PublicURL          string `yaml:"public_url"`
 		SessionPersistence bool   `yaml:"session_persistence"`
 		JWTSecret          string `yaml:"jwt_secret"`
-		Salt               string `yaml:"salt"`
 		RateLimit          struct {
 			MaxKeys int                          `yaml:"max_keys"`
 			Rules   map[string]fileRateLimitRule `yaml:"rules"`
@@ -174,7 +176,7 @@ type fileConfig struct {
 	} `yaml:"log"`
 }
 
-// fileRateLimitRule 是 config.yaml 中单条限流规则的覆盖项。
+// fileRateLimitRule 是旧版 config.yaml 中单条限流规则的覆盖项，仅用于首次导入。
 // 使用指针区分「未配置」与「显式配置为 0」；未配置的字段回退到内置默认值。
 type fileRateLimitRule struct {
 	Max           *int `yaml:"max"`
@@ -185,10 +187,9 @@ type fileRateLimitRule struct {
 func defaults() *fileConfig {
 	fc := &fileConfig{}
 	fc.Server.Port = 8080
-	fc.Server.ClientIPMode = "auto"
 	fc.Security.RateLimit.MaxKeys = ratelimit.DefaultMaxKeys
 	// 单管理员自托管场景默认保留登录会话，避免配置保存/升级重启后反复登录。
-	// 安全敏感环境可在 config.yaml 中显式设置 session_persistence: false。
+	// 安全敏感环境可在「运行配置」中关闭 session_persistence。
 	fc.Security.SessionPersistence = true
 	// 外部插件默认开启；目录为空时自动使用 data/plugins/dns。
 	fc.Plugins.Enabled = true
@@ -273,26 +274,15 @@ func LoadFrom(path string) (*Config, error) {
 		fc.Security.JWTSecret = value
 		changed = true
 	}
-	if strings.TrimSpace(fc.Security.Salt) == "" {
-		value, err := resolveSecret(legacy)
-		if err != nil {
-			return nil, err
-		}
-		fc.Security.Salt = value
-		changed = true
-	}
 	if changed {
 		if err := writeYAML(path, fc); err != nil {
 			return nil, err
 		}
 	}
-	// 这两项直接决定令牌签名与敏感字段加密强度，过短的密钥会使整套认证与加密失去意义。
+	// JWT 签名密钥直接决定令牌强度，过短的密钥会使整套认证失去意义。
 	const minSecretLength = 32
 	if len(strings.TrimSpace(fc.Security.JWTSecret)) < minSecretLength {
 		return nil, fmt.Errorf("security.jwt_secret 长度至少需要 %d 个字符，请使用随机高熵值", minSecretLength)
-	}
-	if len(strings.TrimSpace(fc.Security.Salt)) < minSecretLength {
-		return nil, fmt.Errorf("security.salt 长度至少需要 %d 个字符，请使用随机高熵值", minSecretLength)
 	}
 
 	addr, err := resolveAddr(fc)
@@ -300,15 +290,20 @@ func LoadFrom(path string) (*Config, error) {
 		return nil, err
 	}
 
-	dbPath := strings.TrimSpace(fc.Database.Path)
-	if dbPath == "" {
-		dbPath = filepath.Join(dataDir, "lactssl.db")
+	// 数据库路径完全固化，不再读取 config.yaml。
+	dbPath := DefaultDBPath()
+	if legacyPath := strings.TrimSpace(fc.Database.Path); legacyPath != "" && filepath.Clean(legacyPath) != filepath.Clean(dbPath) {
+		// 固定路径已存在时说明实例已经迁移完成，旧字段直接忽略；
+		// 固定路径不存在时拒绝启动，避免静默新建空库。
+		if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("database.path 已固化，不能再配置为 %s；请先把数据库移动到 %s 再移除该配置项", legacyPath, dbPath)
+		}
 	}
 
 	entry := strings.TrimSpace(fc.Security.Entry)
 
 	publicURL := strings.TrimRight(strings.TrimSpace(fc.Security.PublicURL), "/")
-	if err := validatePublicURL(publicURL); err != nil {
+	if err := ValidatePublicURL(publicURL); err != nil {
 		return nil, err
 	}
 
@@ -316,30 +311,12 @@ func LoadFrom(path string) (*Config, error) {
 	// 显式关闭时，进程重启清空 sessions 表，JWT 使用启动级随机子密钥。
 	sessionPersistence := fc.Security.SessionPersistence
 
-	// 运行时使用规范化后的值，避免手工配置中的空白或 IPv4-mapped 写法
-	// 让 Gin 解析失败，或把 ::ffff:x.x.x.x 误解析成过宽的 IPv6 网段。
-	trustedProxies, err := NormalizeTrustedProxies(fc.Server.TrustedProxies)
-	if err != nil {
-		return nil, err
-	}
-
-	clientIPMode := strings.ToLower(strings.TrimSpace(fc.Server.ClientIPMode))
-	if clientIPMode == "" {
-		clientIPMode = "auto"
-	}
-	if clientIPMode != "auto" && clientIPMode != "cloudflare" {
-		return nil, fmt.Errorf("server.client_ip_mode 必须是 auto 或 cloudflare")
-	}
 	serverTLS := ServerTLSConfig{
-		Cert:          strings.TrimSpace(fc.Server.TLS.Cert),
-		Key:           strings.TrimSpace(fc.Server.TLS.Key),
-		ProxyClientCA: strings.TrimSpace(fc.Server.TLS.ProxyClientCA),
+		Cert: strings.TrimSpace(fc.Server.TLS.Cert),
+		Key:  strings.TrimSpace(fc.Server.TLS.Key),
 	}
 	if (serverTLS.Cert == "") != (serverTLS.Key == "") {
 		return nil, fmt.Errorf("server.tls.cert 与 server.tls.key 必须同时配置")
-	}
-	if serverTLS.ProxyClientCA != "" && serverTLS.Cert == "" {
-		return nil, fmt.Errorf("server.tls.proxy_client_ca 需要同时配置 server.tls.cert / server.tls.key")
 	}
 
 	rateLimitCfg, err := resolveRateLimit(fc)
@@ -426,13 +403,9 @@ func LoadFrom(path string) (*Config, error) {
 		Addr:               addr,
 		DBPath:             dbPath,
 		JWTSecret:          []byte(strings.TrimSpace(fc.Security.JWTSecret)),
-		EncryptionKey:      []byte(strings.TrimSpace(fc.Security.Salt)),
 		Entry:              entry,
 		PublicURL:          publicURL,
 		SessionPersistence: sessionPersistence,
-		TrustedProxies:     trustedProxies,
-		ClientIPMode:       clientIPMode,
-		ProxyProtocol:      fc.Server.ProxyProtocol,
 		ServerTLS:          serverTLS,
 		RateLimit:          rateLimitCfg,
 		Plugins:            pluginsCfg,
@@ -590,15 +563,12 @@ func validateFileValues(fc *fileConfig) error {
 	if value := strings.TrimSpace(fc.Security.JWTSecret); value != "" && len(value) < minSecretLength {
 		return fmt.Errorf("security.jwt_secret 长度至少需要 %d 个字符", minSecretLength)
 	}
-	if value := strings.TrimSpace(fc.Security.Salt); value != "" && len(value) < minSecretLength {
-		return fmt.Errorf("security.salt 长度至少需要 %d 个字符", minSecretLength)
-	}
 	if value := strings.TrimSpace(fc.Security.Entry); value != "" {
 		if _, err := util.ValidateEntry(value); err != nil {
 			return err
 		}
 	}
-	if err := validatePublicURL(strings.TrimRight(strings.TrimSpace(fc.Security.PublicURL), "/")); err != nil {
+	if err := ValidatePublicURL(strings.TrimRight(strings.TrimSpace(fc.Security.PublicURL), "/")); err != nil {
 		return err
 	}
 	if _, err := resolveRateLimit(fc); err != nil {
@@ -610,18 +580,8 @@ func validateFileValues(fc *fileConfig) error {
 	if err := validateListenAddr(strings.TrimSpace(fc.Server.Addr), "server.addr"); err != nil {
 		return err
 	}
-	if _, err := NormalizeTrustedProxies(fc.Server.TrustedProxies); err != nil {
-		return err
-	}
-	mode := strings.ToLower(strings.TrimSpace(fc.Server.ClientIPMode))
-	if mode != "" && mode != "auto" && mode != "cloudflare" {
-		return fmt.Errorf("server.client_ip_mode 必须是 auto 或 cloudflare")
-	}
 	if (strings.TrimSpace(fc.Server.TLS.Cert) == "") != (strings.TrimSpace(fc.Server.TLS.Key) == "") {
 		return fmt.Errorf("server.tls.cert 与 server.tls.key 必须同时配置")
-	}
-	if strings.TrimSpace(fc.Server.TLS.ProxyClientCA) != "" && strings.TrimSpace(fc.Server.TLS.Cert) == "" {
-		return fmt.Errorf("server.tls.proxy_client_ca 需要同时配置 server.tls.cert / server.tls.key")
 	}
 	if err := validatePluginConfig("plugins", PluginsConfig{
 		Enabled:       fc.Plugins.Enabled,
@@ -665,8 +625,9 @@ func validateFileValues(fc *fileConfig) error {
 	return nil
 }
 
-// validatePublicURL 校验对外访问地址：必须是 http(s) 且不能包含路径、查询参数或片段。
-func validatePublicURL(value string) error {
+// ValidatePublicURL 校验对外访问地址：必须是 http(s) 且不能包含路径、查询参数或片段。
+// 设置页保存 public_url 时复用同一套规则，避免数据库中的值绕过配置文件校验。
+func ValidatePublicURL(value string) error {
 	if strings.TrimSpace(value) == "" {
 		return nil
 	}
@@ -774,9 +735,6 @@ func writeYAML(path string, fc *fileConfig) error {
 				security, err := ensureMapping(root, "security")
 				if err == nil {
 					err = setScalar(security, "jwt_secret", "!!str", fc.Security.JWTSecret)
-				}
-				if err == nil {
-					err = setScalar(security, "salt", "!!str", fc.Security.Salt)
 				}
 				if err == nil {
 					var buf bytes.Buffer

@@ -35,7 +35,6 @@ var (
 type Vault struct {
 	mu       sync.RWMutex
 	store    *MetadataStore
-	legacy   *util.Cipher
 	meta     *KeyMetadata
 	dek      []byte
 	unlocked bool
@@ -43,7 +42,8 @@ type Vault struct {
 }
 
 // New 创建 Vault 并加载当前活动密钥元数据，但不会自动解锁。
-func New(conn *db.Handle, legacy *util.Cipher) (*Vault, error) {
+// v1（security.salt）兼容已完全移除：未初始化 v2 时敏感字段不可写入。
+func New(conn *db.Handle) (*Vault, error) {
 	if conn == nil {
 		return nil, errors.New("数据库连接不能为空")
 	}
@@ -52,7 +52,7 @@ func New(conn *db.Handle, legacy *util.Cipher) (*Vault, error) {
 	if err != nil {
 		return nil, fmt.Errorf("读取数据库加密元数据失败: %w", err)
 	}
-	return &Vault{store: store, legacy: legacy, meta: meta, now: time.Now}, nil
+	return &Vault{store: store, meta: meta, now: time.Now}, nil
 }
 
 // Initialized 返回是否已经存在活动密钥。
@@ -326,40 +326,34 @@ func (v *Vault) Lock() {
 // Encrypt 加密数据。写入格式取决于初始化状态：
 //   - 已存在活动密钥且已解锁：写入 enc:v2；
 //   - 已存在活动密钥但未解锁：返回 ErrLocked；
-//   - 尚未初始化且提供旧版 Cipher：回退写入 enc:v1，保证管理员设置
-//     加密口令前系统仍可正常使用，之后可再迁移为 v2；
-//   - 尚未初始化且没有旧版 Cipher：返回 ErrNotInitialized。
+//   - 尚未初始化：返回 ErrNotInitialized。新版在首次初始化时立即建立 v2 密钥。
 func (v *Vault) Encrypt(plain string) (string, error) {
 	if plain == "" {
 		return "", nil
 	}
 	v.mu.RLock()
 	defer v.mu.RUnlock()
-	if v.meta != nil {
-		if !v.unlocked || len(v.dek) != DEKSize {
-			return "", ErrLocked
-		}
-		keyID := v.meta.ID
-		aead, err := newDataAEAD(v.dek)
-		if err != nil {
-			return "", err
-		}
-		nonce := make([]byte, nonceSize)
-		if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-			return "", err
-		}
-		sealed := aead.Seal(nil, nonce, []byte(plain), dataAAD(keyID))
-		return EncodeV2(keyID, nonce, sealed), nil
+	if v.meta == nil {
+		return "", ErrNotInitialized
 	}
-	if v.legacy != nil {
-		return v.legacy.Encrypt(plain)
+	if !v.unlocked || len(v.dek) != DEKSize {
+		return "", ErrLocked
 	}
-	return "", ErrNotInitialized
+	keyID := v.meta.ID
+	aead, err := newDataAEAD(v.dek)
+	if err != nil {
+		return "", err
+	}
+	nonce := make([]byte, nonceSize)
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", err
+	}
+	sealed := aead.Seal(nil, nonce, []byte(plain), dataAAD(keyID))
+	return EncodeV2(keyID, nonce, sealed), nil
 }
 
-// Decrypt 解密数据；v1 使用旧版 Cipher，无前缀按明文返回。
-// v1 不要求 Vault 解锁，便于已初始化 v2 的安装仍能读取旧数据完成迁移；
-// 是否允许在锁定状态访问敏感接口由 API 层控制。
+// Decrypt 解密数据；无前缀按明文返回。
+// v1 兼容已移除，遇到 enc:v1 会直接报错，避免把无法解密的旧数据误当明文。
 // 未知 enc: 前缀一律失败，避免把无法识别的密文当作明文使用。
 func (v *Vault) Decrypt(value string) (string, error) {
 	if value == "" {
@@ -369,10 +363,7 @@ func (v *Vault) Decrypt(value string) (string, error) {
 		return v.decryptV2(value)
 	}
 	if strings.HasPrefix(value, util.PrefixV1) {
-		if v.legacy == nil {
-			return "", errors.New("旧版密文需要 security.salt 才能解密")
-		}
-		return v.legacy.Decrypt(value)
+		return "", errors.New("旧版 enc:v1 密文已不再支持，请重新配置该敏感字段或从新格式备份恢复")
 	}
 	if strings.HasPrefix(value, "enc:") {
 		return "", fmt.Errorf("未知的密文前缀: %q", safePrefix(value))

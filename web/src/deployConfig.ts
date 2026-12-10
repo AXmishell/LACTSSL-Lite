@@ -11,6 +11,44 @@ export function deployLabel(value?: string): string {
   return deployTypeDef(value)?.label || value || ''
 }
 
+// isCredentiallessDeployType 判断部署类型是否无需目标凭据。
+// 目前只有内置的本地文件，后续插件也可通过 manifest 声明 credentialless。
+export function isCredentiallessDeployType(type?: string): boolean {
+  return !!deployTypeDef(type)?.credentialless
+}
+
+// localDeployType 返回本地文件部署类型定义，供无需凭据的部署节点复用。
+export function localDeployType(): ProviderDef | undefined {
+  return deployTypeDef('local')
+}
+
+export function isLocalDeployType(type?: string): boolean {
+  return type === 'local'
+}
+
+// isLocalDeployConfig 判断部署节点/手动部署目标是否为本地文件直连。
+export function isLocalDeployConfig(config?: { deploy_type?: string }): boolean {
+  return config?.deploy_type === 'local'
+}
+
+// localDeployAccount 返回“本地文件”的虚拟凭据对象，供部署参数组件复用。
+// 本地目标不落库，id 固定为 0；label 由调用方按当前语言传入。
+export function localDeployAccount(label?: string): DeployAccount {
+  return {
+    id: 0,
+    name: label || deployLabel('local') || 'local',
+    type: 'local',
+    config: {},
+    remark: '',
+    verify_status: '',
+    verify_message: '',
+    verify_mode: '',
+    verified_at: null,
+    created_at: '',
+    updated_at: ''
+  }
+}
+
 export function defaultDeployConfig(type?: string): Record<string, string> {
   const config: Record<string, string> = {}
   for (const field of deployTypeDef(type)?.deploy_fields || []) {

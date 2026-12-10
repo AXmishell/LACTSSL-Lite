@@ -340,21 +340,31 @@
         show-icon
         style="margin-bottom: 12px"
       />
+      <el-alert
+        v-if="deployCerts.length > 1 && hasLocalDeployTarget"
+        :title="t('certs.localBatchHint')"
+        type="warning"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 12px"
+      />
       <div v-for="(target, index) in deployTargets" :key="index" class="deploy-target">
         <div class="deploy-target-head">
           <el-select
-            v-model="target.deploy_account_id"
+            :model-value="deployTargetKey(target)"
             :placeholder="t('certs.deployPlaceholder')"
             style="width: 100%"
-            @change="onDeployTargetAccountChange(target)"
+            @change="(value: string) => onDeployTargetAccountChange(target, value)"
           >
-            <el-option v-for="item in deployAccounts" :key="item.id" :label="`${item.name} · ${deployLabel(item.type)}`" :value="item.id" />
+            <el-option :label="localDeployLabel" :value="LOCAL_DEPLOY_KEY" />
+            <el-option v-for="item in deployAccounts" :key="item.id" :label="`${item.name} · ${deployLabel(item.type)}`" :value="`account:${item.id}`" />
           </el-select>
           <el-button text type="danger" :icon="Delete" :disabled="deployTargets.length <= 1" @click="removeDeployTarget(index)" />
         </div>
         <el-form label-position="top">
           <DeployConfigFields
             v-if="deployAccountFor(target)"
+            :key="`${index}:${target.deploy_type || 'account'}`"
             :account-type="deployAccountFor(target)?.type || ''"
             :account-id="deployAccountFor(target)?.id"
             :model-value="target.deploy_config"
@@ -447,10 +457,12 @@ import { ArrowDown, CircleCheck, CircleClose, Close, CopyDocument, Delete, Docum
 import { api, copyText, downloadFile } from '../api'
 import { loadMeta, state } from '../store'
 import DeployConfigFields from '../components/DeployConfigFields.vue'
+import { isLocalDeployConfig, localDeployAccount } from '../deployConfig'
 import { apiErrorMessage, certState, daysLeft, fieldVisible, formatDate, isExpired } from '../utils'
-import type { Certificate, CertificateAnalysis, DeployAccount, DeployResponse, DeployResult, Task } from '../types'
+import type { Certificate, CertificateAnalysis, DeployAccount, DeployResponse, DeployResult, PipelineConfig, Task } from '../types'
 
 interface DeployTarget {
+  deploy_type?: string
   deploy_account_id: number
   deploy_config: Record<string, string>
   force: boolean
@@ -732,11 +744,24 @@ function normalizeDeployConfig(type: string | undefined, current: Record<string,
   return out
 }
 function deployAccountFor(target: DeployTarget): DeployAccount | undefined {
+  // 本地文件无需凭据，返回虚拟对象供 DeployConfigFields 渲染 deploy_fields。
+  if (isLocalDeployConfig(target)) return localDeployAccount(localDeployLabel.value)
   return deployAccounts.value.find((item) => item.id === target.deploy_account_id)
+}
+
+// 部署目标下拉用字符串 key 区分“本地文件”和凭据，避免 0 既表示未选择又表示 local。
+const LOCAL_DEPLOY_KEY = 'local'
+const localDeployLabel = computed(() => deployLabel('local') || t('common.localFile'))
+const hasLocalDeployTarget = computed(() => deployTargets.value.some((target) => isLocalDeployConfig(target)))
+
+function deployTargetKey(target: DeployTarget): string {
+  if (isLocalDeployConfig(target)) return LOCAL_DEPLOY_KEY
+  return target.deploy_account_id ? `account:${target.deploy_account_id}` : ''
 }
 
 // 这些部署目标支持先读取网站列表再按证书域名匹配。
 function targetSupportsMatch(target: DeployTarget): boolean {
+  if (isLocalDeployConfig(target)) return false
   const type = deployAccountFor(target)?.type || ''
   const mode = target.deploy_config?.target || ''
   if (mode === 'panel') return false
@@ -842,23 +867,46 @@ function deployTargetsFromTask(taskId: number): DeployTarget[] {
         : (task.deploy_ids || []).map((id) => ({ config: { deploy_account_id: id, deploy_config: {} } })))
     : []
   return nodes
-    .map((node) => {
-      const account = deployAccounts.value.find((item) => item.id === node.config.deploy_account_id)
-      const source = Object.keys(node.config.deploy_config || {}).length ? node.config.deploy_config : account?.config
+    .map((node): DeployTarget | null => {
+      const config = (node.config || {}) as PipelineConfig
+      if (isLocalDeployConfig(config)) {
+        // local 直连节点不需要账号，直接复用节点里的部署参数。
+        return {
+          deploy_type: 'local',
+          deploy_account_id: 0,
+          deploy_config: normalizeDeployConfig('local', config.deploy_config || {}),
+          force: false
+        }
+      }
+      const account = deployAccounts.value.find((item) => item.id === config.deploy_account_id)
+      // 历史 local 账号已不再出现在列表中，找不到账号时跳过。
+      if (!account) return null
+      const source = Object.keys(config.deploy_config || {}).length ? config.deploy_config : account.config
       return {
-        deploy_account_id: node.config.deploy_account_id || 0,
-        deploy_config: normalizeDeployConfig(account?.type, source),
+        deploy_type: '',
+        deploy_account_id: account.id,
+        deploy_config: normalizeDeployConfig(account.type, source),
         force: false
       }
     })
-    .filter((target) => target.deploy_account_id > 0)
+    .filter((target): target is DeployTarget => target !== null)
 }
 
 function newDeployTarget(): DeployTarget {
   const account = deployAccounts.value[0]
+  // 没有目标凭据时默认使用无需凭据的本地文件。
+  if (!account) {
+    return {
+      deploy_type: 'local',
+      deploy_account_id: 0,
+      deploy_config: normalizeDeployConfig('local', {}),
+      force: false
+    }
+  }
   return {
-    deploy_account_id: account?.id || 0,
-    deploy_config: normalizeDeployConfig(account?.type, {}),
+    deploy_type: '',
+    deploy_account_id: account.id,
+    deploy_config: normalizeDeployConfig(account.type, {}),
     force: false
   }
 }
@@ -872,9 +920,24 @@ function removeDeployTarget(index: number): void {
   deployTargets.value.splice(index, 1)
 }
 
-function onDeployTargetAccountChange(target: DeployTarget): void {
-  const account = deployAccountFor(target)
+function onDeployTargetAccountChange(target: DeployTarget, value: string): void {
+  resetDeployResults()
+  if (value === LOCAL_DEPLOY_KEY) {
+    target.deploy_type = 'local'
+    target.deploy_account_id = 0
+    target.deploy_config = normalizeDeployConfig('local', {})
+    return
+  }
+  const accountID = Number(value.replace(/^account:/, '')) || 0
+  const account = deployAccounts.value.find((item) => item.id === accountID)
+  target.deploy_type = ''
+  target.deploy_account_id = account?.id || 0
   target.deploy_config = normalizeDeployConfig(account?.type, {})
+}
+
+// 切换目标后旧的部署结果不再对应当前配置，清空避免误读。
+function resetDeployResults(): void {
+  if (deployResults.value.length) deployResults.value = []
 }
 
 function deployResultIcon(result: DeployResult): Component {
@@ -922,6 +985,16 @@ async function submitDeploy(): Promise<void> {
     }
   }
   if (!deployCerts.value.length) return
+  // 凭据型目标不写 deploy_type；本地文件显式带 deploy_type='local' 与 account_id=0。
+  const targets = deployTargets.value.map((target) => {
+    const item: Record<string, unknown> = {
+      deploy_account_id: target.deploy_account_id || 0,
+      deploy_config: target.deploy_config || {},
+      force: !!target.force
+    }
+    if (target.deploy_type) item.deploy_type = target.deploy_type
+    return item
+  })
   deploying.value = true
   deployResults.value = []
   try {
@@ -931,9 +1004,9 @@ async function submitDeploy(): Promise<void> {
     const data = batch
       ? await api.post<DeployResponse>('/certificates/batch/deploy', {
           certificate_ids: deployCerts.value.map((cert) => cert.id),
-          targets: deployTargets.value
+          targets
         })
-      : await api.post<DeployResponse>(`/certificates/${deployCerts.value[0].id}/deploy`, { targets: deployTargets.value })
+      : await api.post<DeployResponse>(`/certificates/${deployCerts.value[0].id}/deploy`, { targets })
     deployResults.value = (data.results || []).map((item) => ({
       ...item,
       name: batch && item.domain

@@ -9,7 +9,7 @@ import (
 )
 
 // files 嵌入前端构建产物，发布时使用 go build -tags embed 构建。
-// 构建前需将 web/dist 复制到 internal/webui/dist。
+// 构建前需将 web/dist 复制到 internal/webui/dist，并只保留 .gz 预压缩文件。
 //
 //go:embed all:dist
 var files embed.FS

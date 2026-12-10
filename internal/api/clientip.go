@@ -1,7 +1,7 @@
 package api
 
 import (
-	"crypto/tls"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -15,37 +15,27 @@ const (
 	clientIPResultKey = "client_ip_result"
 )
 
-// trustedProxies 返回预编译的可信代理集合。
-// 配置非法时安全降级为空集合，并保留错误供诊断接口展示。
-func (s *Server) trustedProxies() netutil.TrustedSet {
-	s.trustedOnce.Do(func() {
-		set, err := netutil.CompileTrusted(s.TrustedProxies)
-		if err != nil {
-			s.trustedErr = err
-			s.logger().Warn("可信代理配置无效，已禁用代理头信任", "error", err)
-			return
-		}
-		s.trustedSet = set
-	})
-	return s.trustedSet
-}
+const (
+	// clientIPTrustedHopsKey 是设置表中保存"信任代理层数"的键。
+	clientIPTrustedHopsKey = "client.ip_trusted_hops"
+	// defaultClientIPTrustedHops 默认信任一层代理，保持旧版取最右 XFF 的行为。
+	defaultClientIPTrustedHops = 1
+	// maxClientIPTrustedHops 与解析器的 XFF 段数上限保持一致。
+	maxClientIPTrustedHops = 32
+)
 
-// resolveClientIP 在每个请求开始时解析一次客户端 IP，后续统一从上下文读取。
-func (s *Server) clientIPOptions(c *gin.Context) netutil.Options {
+// clientIPOptions 返回当前保存的来源偏好、信任层数与输入上限。
+func (s *Server) clientIPOptions() netutil.Options {
 	opts := netutil.DefaultOptions()
-	opts.EnableForwarded = true
-	opts.Cloudflare = strings.EqualFold(strings.TrimSpace(s.ClientIPMode), "cloudflare")
 	opts.Preferred = s.clientIPPreference()
-	if c != nil {
-		opts.PeerVerified = peerVerifiedByMTLS(c.Request.TLS)
-	}
+	opts.TrustedHops = s.clientIPTrustedHops()
 	return opts
 }
 
 // clientIPPreferenceKey 是设置表中保存“IP 地址获取方式”的键。
 const clientIPPreferenceKey = "client.ip_preference"
 
-// validClientIPPreferences 只允许设置页展示的安全来源；实际生效仍要求对端可信。
+// validClientIPPreferences 只允许设置页展示的来源。
 var validClientIPPreferences = map[string]bool{
 	string(netutil.SourceAuto):          true,
 	string(netutil.SourceXForwardedFor): true,
@@ -93,12 +83,68 @@ func (s *Server) setClientIPPreference(raw string) {
 	s.clientIPPref.Store(normalizeClientIPPreference(raw))
 }
 
+// clientIPTrustedHops 返回当前保存的信任代理层数。首次读取时从设置表加载并缓存；
+// 缺失或非法值回退默认值，越界值收敛到 0..maxClientIPTrustedHops。
+func (s *Server) clientIPTrustedHops() int {
+	if value, ok := s.clientIPHops.Load().(int); ok {
+		return value
+	}
+	hops := defaultClientIPTrustedHops
+	if s.Store != nil {
+		if raw, err := s.Store.GetSetting(clientIPTrustedHopsKey); err == nil {
+			if parsed, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil {
+				hops = parsed
+			}
+		}
+	}
+	hops = normalizeClientIPTrustedHops(hops)
+	s.clientIPHops.Store(hops)
+	return hops
+}
+
+// setClientIPTrustedHops 在设置保存后立即更新进程内缓存。
+func (s *Server) setClientIPTrustedHops(hops int) {
+	s.clientIPHops.Store(normalizeClientIPTrustedHops(hops))
+}
+
+// normalizeClientIPTrustedHops 把越界层数收敛到允许范围。
+func normalizeClientIPTrustedHops(hops int) int {
+	if hops < 0 {
+		return 0
+	}
+	if hops > maxClientIPTrustedHops {
+		return maxClientIPTrustedHops
+	}
+	return hops
+}
+
+// clientIPChainJSON 把解析出的完整链路转换为接口响应，非法 IP 返回空字符串。
+func (s *Server) clientIPChainJSON(c *gin.Context) []gin.H {
+	chain := s.clientIPResult(c).Chain
+	list := make([]gin.H, 0, len(chain))
+	for _, hop := range chain {
+		ip := ""
+		if hop.IP.IsValid() {
+			ip = hop.IP.String()
+		}
+		list = append(list, gin.H{
+			"index":    hop.Index,
+			"ip":       ip,
+			"source":   string(hop.Source),
+			"valid":    hop.Valid,
+			"trusted":  hop.Trusted,
+			"selected": hop.Selected,
+		})
+	}
+	return list
+}
+
 // clientIPCandidates 返回设置页需要的各来源解析结果。
 func (s *Server) clientIPCandidates(c *gin.Context) []netutil.Candidate {
 	if c == nil {
 		return nil
 	}
-	return netutil.DescribeCandidates(c.Request.RemoteAddr, c.Request.Header, s.trustedProxies(), s.clientIPOptions(c))
+	return netutil.DescribeCandidates(c.Request.RemoteAddr, c.Request.Header, s.clientIPOptions())
 }
 
 // clientIPCandidatesJSON 把候选结果转换为接口响应，IP 为空时返回空字符串。
@@ -111,34 +157,17 @@ func (s *Server) clientIPCandidatesJSON(c *gin.Context) []gin.H {
 			ip = candidate.IP.String()
 		}
 		list = append(list, gin.H{
-			"source":    string(candidate.Source),
-			"ip":        ip,
-			"available": candidate.Available,
-			"selected":  candidate.Selected,
-			"reason":    candidate.Reason,
+			"source":   string(candidate.Source),
+			"ip":       ip,
+			"selected": candidate.Selected,
 		})
 	}
 	return list
 }
 
-func peerVerifiedByMTLS(state *tls.ConnectionState) bool {
-	return state != nil && len(state.VerifiedChains) > 0
-}
-
-// isTrustedRequest 表示当前请求来自可信代理：TCP 对端在列表中，或 mTLS 代理身份已验证。
-func (s *Server) isTrustedRequest(c *gin.Context) bool {
-	if c == nil {
-		return false
-	}
-	if peerVerifiedByMTLS(c.Request.TLS) {
-		return true
-	}
-	return s.isTrustedProxy(c.Request.RemoteAddr)
-}
-
 func (s *Server) resolveClientIP() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		result := netutil.ResolveWithOptions(c.Request.RemoteAddr, c.Request.Header, s.trustedProxies(), s.clientIPOptions(c))
+		result := netutil.Resolve(c.Request.RemoteAddr, c.Request.Header, s.clientIPOptions())
 		c.Set(clientIPResultKey, result)
 		if result.IP.IsValid() {
 			c.Set(clientIPKey, result.IP.String())
@@ -160,7 +189,7 @@ func (s *Server) clientIP(c *gin.Context) string {
 			return ip
 		}
 	}
-	result := netutil.ResolveWithOptions(c.Request.RemoteAddr, c.Request.Header, s.trustedProxies(), s.clientIPOptions(c))
+	result := netutil.Resolve(c.Request.RemoteAddr, c.Request.Header, s.clientIPOptions())
 	if !result.IP.IsValid() {
 		return ""
 	}
@@ -177,5 +206,5 @@ func (s *Server) clientIPResult(c *gin.Context) netutil.Result {
 			return result
 		}
 	}
-	return netutil.ResolveWithOptions(c.Request.RemoteAddr, c.Request.Header, s.trustedProxies(), s.clientIPOptions(c))
+	return netutil.Resolve(c.Request.RemoteAddr, c.Request.Header, s.clientIPOptions())
 }

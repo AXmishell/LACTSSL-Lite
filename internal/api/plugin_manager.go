@@ -76,6 +76,7 @@ func (s *Server) pluginManagerOptions() pluginapi.ManagerOptions {
 			}
 			_ = s.Manager.MigrateDeployConfigSplit()
 			_ = s.Manager.MigrateDeployTargets()
+			_ = s.Manager.MigrateLocalDeployTargets()
 		},
 	}
 }

@@ -32,6 +32,9 @@ type PipelineConfig struct {
 	RenewDays    int  `json:"renew_days,omitempty"`
 
 	// 部署证书节点
+	// DeployType 用于无凭据的内置目标（如 local）：与 DeployAccountID 互斥。
+	// 凭据型目标保持 DeployAccountID > 0 且 DeployType 为空。
+	DeployType      string            `json:"deploy_type,omitempty"`
 	DeployAccountID int64             `json:"deploy_account_id,omitempty"`
 	DeployConfig    map[string]string `json:"deploy_config,omitempty"`
 

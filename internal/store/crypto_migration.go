@@ -54,8 +54,8 @@ var migrationGlobSettingKeys = []string{
 	"acme.account_key.*",
 }
 
-// MigrateSecretsV2 把 v1/明文敏感字段改写为 v2。需要 Vault 已解锁；
-// 使用旧版 *util.Cipher 时只会把明文升级为 v1，不会改写已有 v1 数据。
+// MigrateSecretsV2 把明文敏感字段改写为 v2。需要 Vault 已解锁；
+// v1 兼容已移除，已有 enc:v1 记录会被跳过并保持原样，需人工重新配置。
 // 迁移按批提交、可重复执行，失败记录保持原样。
 func (s *Store) MigrateSecretsV2(ctx context.Context) (MigrationReport, error) {
 	var report MigrationReport
@@ -215,6 +215,11 @@ func (s *Store) migrateSettingKeysV2(ctx context.Context, report *MigrationRepor
 
 // migrateSecretValue 解密旧值并重新加密。ok=false 时已计入 Failed 或 Skipped。
 func (s *Store) migrateSecretValue(value string, report *MigrationReport) (string, bool) {
+	// v1 兼容已移除，无法再解密；保留原值并计入跳过，避免反复报错。
+	if strings.HasPrefix(value, util.PrefixV1) {
+		report.Skipped++
+		return "", false
+	}
 	plain, err := s.decryptSecret(value)
 	if err != nil {
 		report.Failed++

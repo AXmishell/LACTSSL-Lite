@@ -21,16 +21,17 @@ ARG GO_IMAGE=golang:1.27.4-alpine
 ARG RUNTIME_IMAGE=alpine:3.22
 
 # 统一计算版本号：优先使用调用方传入的 VERSION / BUILD_TIME，
-# 否则用当前本地时间（带时区偏移）按 scripts/version.sh 的格式生成。
+# 否则用当前本地时间（带时区偏移）按 scripts/version.py 的格式生成。
 # 注意：直接 docker build 时容器内默认是 UTC；make docker 会传入宿主机的本地 BUILD_TIME。
 FROM ${RUNTIME_IMAGE} AS version
 ARG VERSION=
 ARG BUILD_TIME=
 WORKDIR /version
-COPY scripts/version.sh scripts/build-time.sh ./
+RUN apk add --no-cache python3
+COPY scripts/version.py scripts/build-time.py ./
 RUN set -eu; \
-    build_time="${BUILD_TIME:-$(sh build-time.sh)}"; \
-    version="${VERSION:-$(sh version.sh "$build_time")}"; \
+    build_time="${BUILD_TIME:-$(python3 build-time.py)}"; \
+    version="${VERSION:-$(python3 version.py "$build_time")}"; \
     printf '%s' "$version" > version; \
     printf '%s' "$build_time" > build_time
 
@@ -59,21 +60,19 @@ COPY --from=version /version/version /version/build_time /tmp/
 
 # 与 Makefile 的 assets 目标保持一致：
 #   - 语言包压缩为 internal/i18n/dist/<locale>.json.gz
-#   - 前端文本资源生成 .gz 旁路文件（压缩后不小于原文件则丢弃）
+#   - 插件索引哈希复制到 internal/plugin/internal/repo/dist 供 embed 使用
+#   - 前端资源只保留 gzip 表示（internal/webui/dist 下只有 <name>.gz）
 # gzip -n 不写入时间戳，保证同一份源码构建结果可复现。
 RUN set -eu; \
-    mkdir -p internal/i18n/dist; \
+    mkdir -p internal/i18n/dist internal/plugin/internal/repo/dist; \
     for file in internal/i18n/locales/*.json; do \
         gzip -9 -n -c "$file" > "internal/i18n/dist/$(basename "$file").gz"; \
     done; \
+    cp plugins/plugins.json.sha256 internal/plugin/internal/repo/dist/plugins.json.sha256; \
     cd internal/webui/dist; \
-    for ext in js css svg html json txt map; do \
-        find . -type f -name "*.$ext" | while IFS= read -r file; do \
-            gzip -9 -n -c "$file" > "$file.gz"; \
-            if [ "$(wc -c < "$file.gz")" -ge "$(wc -c < "$file")" ]; then \
-                rm -f "$file.gz"; \
-            fi; \
-        done; \
+    find . -type f ! -name '*.gz' | while IFS= read -r file; do \
+        gzip -9 -n -c "$file" > "$file.gz"; \
+        rm -f "$file"; \
     done
 
 # musl 不通过 _GNU_SOURCE 暴露 pread64/pwrite64，需显式开启 _LARGEFILE64_SOURCE。

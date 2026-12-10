@@ -102,14 +102,29 @@ export function clonePipeline(nodes: PipelineNode[]): PipelineNode[] {
 export function createPipelineNode(type: 'deploy' | 'notify', deployAccounts: DeployAccount[]): PipelineNode {
   if (type === 'deploy') {
     const account = deployAccounts[0]
+    // 没有目标凭据时直接使用无需凭据的本地文件，避免新增节点不可用。
+    if (!account) {
+      return {
+        id: nextNodeId('deploy'),
+        type,
+        name: '',
+        enabled: true,
+        config: {
+          deploy_type: 'local',
+          deploy_account_id: 0,
+          deploy_config: normalizeDeployConfig('local', {})
+        }
+      }
+    }
     return {
       id: nextNodeId('deploy'),
       type,
       name: '',
       enabled: true,
       config: {
-        deploy_account_id: account?.id || 0,
-        deploy_config: normalizeDeployConfig(account?.type, {})
+        deploy_type: '',
+        deploy_account_id: account.id,
+        deploy_config: normalizeDeployConfig(account.type, {})
       }
     }
   }
@@ -152,14 +167,17 @@ export function taskPipelineForRow(row: Task, deployAccounts: DeployAccount[]): 
   ]
   ;(row.deploy_ids || []).forEach((id, index) => {
     const account = deployAccounts.find((item) => item.id === id)
+    // 历史 local 账号不会再出现在列表中；找不到账号时跳过，避免生成非法节点。
+    if (!account) return
     nodes.push({
       id: `deploy-${index + 1}`,
       type: 'deploy',
       name: '',
       enabled: true,
       config: {
-        deploy_account_id: id,
-        deploy_config: normalizeDeployConfig(account?.type, account?.config)
+        deploy_type: '',
+        deploy_account_id: account.id,
+        deploy_config: normalizeDeployConfig(account.type, account.config)
       }
     })
   })
@@ -215,9 +233,8 @@ export function buildTaskPayload(form: TaskFormState): TaskPayload {
     auto_renew: form.auto_renew,
     renew_days: form.renew_days,
     deploy_ids: pipeline
-      .filter((node) => node.type === 'deploy' && node.enabled)
-      .map((node) => node.config.deploy_account_id || 0)
-      .filter(Boolean),
+      .filter((node) => node.type === 'deploy' && node.enabled && (node.config.deploy_account_id || 0) > 0)
+      .map((node) => node.config.deploy_account_id || 0),
     pipeline,
     flow_mode: form.flow_mode,
     target_flow: targetFlow,

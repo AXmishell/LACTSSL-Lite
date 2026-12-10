@@ -140,7 +140,7 @@
             <el-button type="primary" :loading="vacuuming" :disabled="vacuuming" @click="runVacuum">
               {{ vacuuming ? t('database.vacuumRunning') : t('database.vacuumBtn') }}
             </el-button>
-            <el-button @click="router.push('/settings')">{{ t('database.backupHintAction') }}</el-button>
+            <el-button @click="router.push('/settings/backup')">{{ t('database.backupHintAction') }}</el-button>
           </div>
           <div class="muted db-vacuum-hint">{{ t('database.vacuumHint') }}</div>
 

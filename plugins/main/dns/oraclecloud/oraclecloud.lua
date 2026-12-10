@@ -1,4 +1,3 @@
--- lactssl-plugin-files: {"i18n.json":"c13dbff7c20e5331f46d3869f44d5232c2832c8e62ca1a91a4280cb1815f4dc8","plugin.json":"ccde1412710278bbd69b7eb86e8e2731b3e9033ece4dd7fc01cda55834dbc2c7"}
 local plugin = {}
 
 -- OCI DNS via API-key HTTP Signature. The Lua host has no filesystem access,

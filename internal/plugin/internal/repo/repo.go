@@ -1,8 +1,8 @@
 // Package pluginrepo 实现官方插件仓库索引的解析、拉取与文件下载校验。
 //
-// 索引 schema 3 只描述每个插件目录中的 Lua 及其 SHA-256；Lua 首行注释
-// 携带配套文件哈希。下载时先校验 Lua，Lua 通过后再信任注释中的配套哈希
-// 并校验其余文件。
+// 索引 schema 3 只描述每个插件目录中的 Lua 及其 SHA-256；安装时只校验
+// Lua 文件的哈希，配套文件（plugin.json / i18n.json / icon）按固定文件名
+// 下载，不参与哈希校验。
 package pluginrepo
 
 import (
@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,8 +31,6 @@ const (
 	DefaultDownloadURL = "https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins"
 	// Schema 是当前支持的索引版本。
 	Schema = 3
-	// FilesCommentPrefix 是 Lua 首行配套文件哈希注释前缀。
-	FilesCommentPrefix = "-- lactssl-plugin-files: "
 )
 
 const (
@@ -45,15 +44,22 @@ const (
 	maxEntries = 1000
 )
 
+// companionFiles 是仓库安装时尝试下载的配套文件。
+// 配套文件不参与哈希校验，缺失时静默跳过。
+var companionFiles = []string{
+	"plugin.json",
+	"i18n.json",
+	"icon.svg",
+	"icon.png",
+	"icon.webp",
+}
+
 var (
-	kindPattern      = regexp.MustCompile(`^(dns|deploy|notify)$`)
-	idPattern        = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,127}$`)
-	sha256Pattern    = regexp.MustCompile(`^[a-f0-9]{64}$`)
-	companionAllowed = map[string]bool{
-		"plugin.json": true,
-		"i18n.json":   true,
-		"icon.svg":    true,
-	}
+	kindPattern   = regexp.MustCompile(`^(dns|deploy|notify)$`)
+	idPattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,127}$`)
+	sha256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
+	// errFileNotFound 表示候选下载地址返回 404/410，尝试下一个地址即可。
+	errFileNotFound = errors.New("plugin file not found")
 )
 
 // Index 是插件仓库索引。
@@ -65,7 +71,7 @@ type Index struct {
 }
 
 // Entry 描述索引中的单个插件。
-// 索引只保存 Lua 哈希；配套文件哈希由 Lua 首行注释提供。
+// 索引只保存 Lua 哈希；配套文件不参与哈希校验。
 type Entry struct {
 	Kind    string `json:"kind"`
 	ID      string `json:"id"`
@@ -96,7 +102,7 @@ func Parse(data []byte) (Index, error) {
 	var index Index
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	// 索引 schema 3 只保存 Lua 哈希；拒绝 files 等未知字段，避免把
-	// 配套文件哈希重新引入索引。配套哈希只信任 Lua 首行注释。
+	// 配套文件哈希重新引入索引。配套文件不参与哈希校验。
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&index); err != nil {
 		return Index{}, i18n.E("plugin.repo.index_parse_failed", "error", err.Error())
@@ -159,6 +165,12 @@ func indexInvalid(format string, args ...any) error {
 
 // Fetch 拉取并解析索引。仅支持 http/https，最多读取 4 MB。
 func Fetch(ctx context.Context, indexURL string) (Index, error) {
+	return FetchVerified(ctx, indexURL, "")
+}
+
+// FetchVerified 拉取并解析索引，并在 expectedSHA256 非空时校验索引文件哈希。
+// 哈希按 LF 规范化后的内容计算，与 Lua 文件哈希规则保持一致。
+func FetchVerified(ctx context.Context, indexURL, expectedSHA256 string) (Index, error) {
 	raw := strings.TrimSpace(indexURL)
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
@@ -184,6 +196,13 @@ func Fetch(ctx context.Context, indexURL string) (Index, error) {
 	if len(data) > maxIndexBytes {
 		return Index{}, i18n.E("plugin.repo.index_too_large")
 	}
+	if want := strings.ToLower(strings.TrimSpace(expectedSHA256)); want != "" {
+		actual := sha256Hex(data)
+		if actual != want {
+			return Index{}, i18n.E("plugin.repo.index_hash_mismatch",
+				"expected", want, "actual", actual)
+		}
+	}
 	return Parse(data)
 }
 
@@ -197,35 +216,8 @@ func Find(index Index, kind, id string) (Entry, bool) {
 	return Entry{}, false
 }
 
-// ExtractFiles 解析 Lua 首行配套文件哈希注释。
-func ExtractFiles(lua []byte) (map[string]string, error) {
-	for _, line := range strings.Split(string(lua), "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if !strings.HasPrefix(line, FilesCommentPrefix) {
-			continue
-		}
-		payload := strings.TrimSpace(strings.TrimPrefix(line, FilesCommentPrefix))
-		if payload == "" {
-			return nil, i18n.E("plugin.repo.companion_missing")
-		}
-		var files map[string]string
-		if err := json.Unmarshal([]byte(payload), &files); err != nil {
-			return nil, i18n.E("plugin.repo.companion_missing")
-		}
-		if files == nil {
-			files = map[string]string{}
-		}
-		for name, hash := range files {
-			if !companionAllowed[name] || !sha256Pattern.MatchString(hash) {
-				return nil, i18n.E("plugin.repo.companion_mismatch")
-			}
-		}
-		return files, nil
-	}
-	return nil, i18n.E("plugin.repo.companion_missing")
-}
-
-// Download 下载并校验插件 Lua 与配套文件。
+// Download 下载并校验插件 Lua，同时按固定文件名尝试下载配套文件。
+// 只有 Lua 文件会与索引中的 SHA-256 比对；配套文件不做哈希校验。
 func Download(ctx context.Context, entry Entry, opts DownloadOptions) (DownloadResult, error) {
 	maxBytes := opts.MaxFileBytes
 	if maxBytes <= 0 {
@@ -264,44 +256,47 @@ func Download(ctx context.Context, entry Entry, opts DownloadOptions) (DownloadR
 		return DownloadResult{}, lastErr
 	}
 
-	companions, err := ExtractFiles(lua)
-	if err != nil {
-		return DownloadResult{}, err
-	}
-
-	files := make(map[string][]byte, len(companions)+1)
+	files := make(map[string][]byte, len(companionFiles)+1)
 	files[entry.Lua] = lua
 	dir := path.Dir(entry.Path)
-	for name, want := range companions {
-		data, err := downloadCompanion(ctx, bases, dir+"/"+name, want, maxBytes)
+	for _, name := range companionFiles {
+		data, found, err := downloadCompanion(ctx, bases, dir+"/"+name, maxBytes)
 		if err != nil {
 			return DownloadResult{}, err
+		}
+		if !found {
+			continue
 		}
 		files[name] = data
 	}
 	return DownloadResult{Files: files, LuaFile: entry.Lua, BaseURL: chosen}, nil
 }
 
-// downloadCompanion 依次尝试候选基地址下载并校验单个配套文件。
-func downloadCompanion(ctx context.Context, bases []string, rel, want string, maxBytes int64) ([]byte, error) {
-	hashMismatch := false
+// downloadCompanion 依次尝试候选基地址下载配套文件。
+// 所有地址都返回 404/410 时视为文件不存在，返回 found=false；
+// 其他网络错误会终止下载，避免把临时故障当成文件缺失。
+func downloadCompanion(ctx context.Context, bases []string, rel string, maxBytes int64) ([]byte, bool, error) {
+	notFound := true
 	var lastErr error
 	for _, base := range bases {
 		data, err := fetchFile(ctx, base+rel, maxBytes)
 		if err != nil {
+			if errors.Is(err, errFileNotFound) {
+				continue
+			}
+			notFound = false
 			lastErr = err
 			continue
 		}
-		if !matchesSHA256(data, want) {
-			hashMismatch = true
-			continue
-		}
-		return data, nil
+		return data, true, nil
 	}
-	if hashMismatch || lastErr == nil {
-		return nil, i18n.E("plugin.repo.companion_hash_mismatch", "file", path.Base(rel))
+	if lastErr != nil {
+		return nil, false, lastErr
 	}
-	return nil, lastErr
+	if notFound {
+		return nil, false, nil
+	}
+	return nil, false, lastErr
 }
 
 // candidateBases 生成有序去重的候选下载基地址。
@@ -386,6 +381,9 @@ func fetchFile(ctx context.Context, rawURL string, maxBytes int64) ([]byte, erro
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		return nil, errFileNotFound
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("下载插件文件失败: HTTP %d", resp.StatusCode)
 	}
@@ -403,8 +401,26 @@ func fetchFile(ctx context.Context, rawURL string, maxBytes int64) ([]byte, erro
 // 哈希按 LF 规范化后的内容计算，避免 Windows CRLF 工作区与 CI/Linux 的
 // LF 检出产生不同的摘要；下载校验与索引生成使用同一规则。
 func matchesSHA256(data []byte, want string) bool {
+	return sha256Hex(data) == strings.ToLower(strings.TrimSpace(want))
+}
+
+// sha256Hex 返回内容按 LF 规范化后的 SHA-256 十六进制值。
+func sha256Hex(data []byte) string {
 	sum := sha256.Sum256(Canonicalize(data))
-	return hex.EncodeToString(sum[:]) == strings.ToLower(strings.TrimSpace(want))
+	return hex.EncodeToString(sum[:])
+}
+
+// normalizeIndexSHA256 解析哈希文件内容，兼容 sha256sum 的 "<hash>  <name>" 格式。
+func normalizeIndexSHA256(raw string) string {
+	fields := strings.Fields(raw)
+	if len(fields) == 0 {
+		return ""
+	}
+	value := strings.ToLower(fields[0])
+	if !sha256Pattern.MatchString(value) {
+		return ""
+	}
+	return value
 }
 
 // Canonicalize 把 CRLF 规范化为 LF。

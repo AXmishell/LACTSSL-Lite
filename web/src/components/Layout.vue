@@ -121,7 +121,8 @@
           </el-button>
         </el-alert>
         <router-view v-slot="{ Component }">
-          <component :is="Component" :key="route.fullPath" />
+          <!-- 嵌套路由（如 /settings/*）只按父级路径重建，避免切换子页时整页重挂载 -->
+          <component :is="Component" :key="route.matched.length > 2 ? route.matched[1]?.path : route.fullPath" />
         </router-view>
       </main>
     </div>
@@ -134,7 +135,7 @@ import { computed, onMounted, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, loginPath } from '../api'
+import { api, loginPath, unlockLocation } from '../api'
 import { state, logout, loadCryptoStatus } from '../store'
 import { availableLocales, currentLocale, localeMeta, setLocale } from '../i18n'
 import { prefetchConsoleAssets } from '../prefetch'
@@ -224,7 +225,8 @@ watch(
 function isActive(path: string): boolean {
   // 旧地址 /system-logs 复用统一日志页，仍高亮「日志」菜单。
   if (path === '/logs' && route.path === '/system-logs') return true
-  return route.path === path
+  // 设置等父级菜单在子路由（/settings/account 等）下仍保持高亮。
+  return route.path === path || route.path.startsWith(path + '/')
 }
 
 function go(path: string): void {
@@ -232,11 +234,12 @@ function go(path: string): void {
 }
 
 function goUnlock(): void {
-  router.push({ path: '/unlock', query: { redirect: route.fullPath } })
+  router.push(unlockLocation(route.fullPath))
 }
 
 function goSettings(): void {
-  router.push('/settings')
+  // 「初始化加密」引导直接进入数据库加密页。
+  router.push('/settings/crypto')
 }
 
 function refresh(): void {

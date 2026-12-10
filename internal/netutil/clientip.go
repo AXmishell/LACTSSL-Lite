@@ -2,11 +2,9 @@
 package netutil
 
 import (
-	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"strings"
 )
 
@@ -22,10 +20,6 @@ const (
 	SourceXForwardedFor Source = "x-forwarded-for"
 	// SourceXRealIP 表示来自 X-Real-IP。
 	SourceXRealIP Source = "x-real-ip"
-	// SourceForwarded 表示来自 RFC 7239 Forwarded。
-	SourceForwarded Source = "forwarded"
-	// SourceCFConnectingIP 表示来自 Cloudflare CF-Connecting-IP。
-	SourceCFConnectingIP Source = "cf-connecting-ip"
 )
 
 const (
@@ -33,103 +27,42 @@ const (
 	defaultMaxHeaderBytes = 8 << 10
 )
 
-// Result 是客户端 IP 解析结果。IP 无效表示 RemoteAddr 本身无法解析。
-type Result struct {
+// Hop 是转发链路中的一层。Index 0 是 TCP 对端，随后依次是 X-Forwarded-For
+// 从右向左的各个分段。
+type Hop struct {
+	Index    int
 	IP       netip.Addr
 	Source   Source
-	Skipped  int
+	Valid    bool
+	Trusted  bool
+	Selected bool
+}
+
+// Result 是客户端 IP 解析结果。IP 无效表示 RemoteAddr 本身无法解析。
+type Result struct {
+	IP     netip.Addr
+	Source Source
+	// SelectedIndex 是链路上被选中的层号；X-Real-IP 不属于链路，返回 -1。
+	SelectedIndex int
+	// Chain 是"TCP 对端 + 从右向左的 X-Forwarded-For 分段"构成的完整链路。
+	Chain    []Hop
 	Warnings []string
 }
 
-// Options 控制解析器对有界输入的限制与可选信任模式。
+// Options 控制解析器对有界输入的限制与来源偏好。
 type Options struct {
-	MaxHops         int
-	MaxHeaderBytes  int
-	EnableForwarded bool
-	Cloudflare      bool
-	PeerVerified    bool // mTLS 等独立于 IP 的代理身份验证已通过
-	// Preferred 指定优先尝试的来源。仅调整可信来源之间的顺序；
-	// 对端不是可信代理时仍然只使用 TCP 对端地址。
+	MaxHops        int
+	MaxHeaderBytes int
+	// Preferred 指定优先尝试的来源；未配置时按 X-Forwarded-For、X-Real-IP 的顺序尝试。
 	Preferred Source
+	// TrustedHops 是从服务端向客户端信任的代理层数，RemoteAddr 是第 0 层。
+	// 0 表示不信任任何转发头；1 表示只信任最近一层代理（等价于取最右侧 XFF）。
+	TrustedHops int
 }
 
 // DefaultOptions 返回生产环境使用的默认限制。
 func DefaultOptions() Options {
-	return Options{MaxHops: defaultMaxHops, MaxHeaderBytes: defaultMaxHeaderBytes}
-}
-
-// TrustedSet 是预编译的可信代理集合。
-type TrustedSet struct {
-	prefixes []netip.Prefix
-}
-
-// CompileTrusted 把配置中的 IP/CIDR 预编译为前缀集合。
-// 空项会被忽略；非法项返回错误，调用方应安全降级为空集合。
-func CompileTrusted(values []string) (TrustedSet, error) {
-	set := TrustedSet{}
-	for _, raw := range values {
-		raw = strings.TrimSpace(raw)
-		if raw == "" {
-			continue
-		}
-		if strings.Contains(raw, "/") {
-			prefix, err := netip.ParsePrefix(raw)
-			if err != nil {
-				return TrustedSet{}, fmt.Errorf("无效的可信代理 CIDR %q: %w", raw, err)
-			}
-			if prefix.Addr().Zone() != "" {
-				return TrustedSet{}, fmt.Errorf("可信代理不支持带 zone 的地址: %s", raw)
-			}
-			prefix, err = normalizePrefix(prefix)
-			if err != nil {
-				return TrustedSet{}, err
-			}
-			if prefix.Bits() == 0 {
-				return TrustedSet{}, fmt.Errorf("可信代理不允许使用 /0 网段: %s", raw)
-			}
-			set.prefixes = append(set.prefixes, prefix)
-			continue
-		}
-		addr, err := netip.ParseAddr(raw)
-		if err != nil {
-			return TrustedSet{}, fmt.Errorf("无效的可信代理 IP %q: %w", raw, err)
-		}
-		if addr.Zone() != "" {
-			return TrustedSet{}, fmt.Errorf("可信代理不支持带 zone 的地址: %s", raw)
-		}
-		addr = addr.Unmap()
-		set.prefixes = append(set.prefixes, netip.PrefixFrom(addr, addr.BitLen()))
-	}
-	return set, nil
-}
-
-func normalizePrefix(prefix netip.Prefix) (netip.Prefix, error) {
-	if prefix.Addr().Is4In6() {
-		if prefix.Bits() < 96 {
-			return netip.Prefix{}, fmt.Errorf("IPv4-mapped 网段前缀过短: %s", prefix)
-		}
-		prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
-	}
-	return prefix.Masked(), nil
-}
-
-// Contains 判断地址是否属于可信集合。地址会先做 Unmap。
-func (s TrustedSet) Contains(addr netip.Addr) bool {
-	if !addr.IsValid() {
-		return false
-	}
-	addr = addr.Unmap()
-	for _, prefix := range s.prefixes {
-		if prefix.Contains(addr) {
-			return true
-		}
-	}
-	return false
-}
-
-// Empty 表示集合中没有可信项。
-func (s TrustedSet) Empty() bool {
-	return len(s.prefixes) == 0
+	return Options{MaxHops: defaultMaxHops, MaxHeaderBytes: defaultMaxHeaderBytes, TrustedHops: 1}
 }
 
 // ParsePeer 解析 TCP 对端地址。兼容带端口、裸 IP、方括号与 zone 写法。
@@ -165,88 +98,150 @@ func ParseHeaderIP(raw string) (netip.Addr, bool) {
 
 // Resolve 计算最终客户端 IP。
 //
-// 只有 TCP 对端命中可信集合时才读取转发头；X-Forwarded-For 从右向左跳过可信项，
-// 遇到非法项则整个头作废；随后尝试 X-Real-IP；全部不可用时回退对端地址。
-func Resolve(remoteAddr string, header http.Header, trusted TrustedSet) Result {
-	return ResolveWithOptions(remoteAddr, header, trusted, DefaultOptions())
-}
-
-// ResolveWithOptions 与 Resolve 相同，但允许调整跳数与头长度上限。
-func ResolveWithOptions(remoteAddr string, header http.Header, trusted TrustedSet, opts Options) Result {
+// 链路为 [TCP 对端] + reverse(X-Forwarded-For 分段)，TrustedHops 表示从服务端
+// 向客户端信任的代理层数，因此客户端 IP 就是 chain[TrustedHops]。默认 1 层，
+// 等同于旧版"取最右侧 XFF"的行为；0 表示完全忽略转发头。
+//
+// 不再校验请求是否来自可信代理：按 Preferred 指定的来源优先解析，随后依次尝试
+// X-Forwarded-For、X-Real-IP；全部不可用时回退 TCP 对端地址。
+func Resolve(remoteAddr string, header http.Header, opts Options) Result {
 	if opts.MaxHops <= 0 {
 		opts.MaxHops = defaultMaxHops
 	}
 	if opts.MaxHeaderBytes <= 0 {
 		opts.MaxHeaderBytes = defaultMaxHeaderBytes
 	}
+	trustedHops := opts.TrustedHops
+	if trustedHops < 0 {
+		trustedHops = 0
+	}
 
 	peer, ok := ParsePeer(remoteAddr)
 	if !ok {
-		return Result{Source: SourceRemote, Warnings: []string{"invalid_remote_addr"}}
-	}
-	peerTrusted := trusted.Contains(peer)
-	if !peerTrusted && !opts.PeerVerified {
-		return Result{IP: peer, Source: SourceRemote}
-	}
-	if normalizePreferred(opts.Preferred) == SourceRemote {
-		return Result{IP: peer, Source: SourceRemote}
+		return Result{Source: SourceRemote, SelectedIndex: 0, Warnings: []string{"invalid_remote_addr"}}
 	}
 
-	warnings := make([]string, 0, 3)
+	warnings := make([]string, 0, 4)
+	// 即使本次不信任转发头，也解析出链路供设置页展示；但只在真正尝试转发头
+	// 时才记录与头部相关的告警。
+	segments := parseXForwardedFor(header.Values("X-Forwarded-For"), opts, &warnings)
+
+	chain := make([]Hop, 0, len(segments)+1)
+	chain = append(chain, Hop{Index: 0, IP: peer, Source: SourceRemote, Valid: true})
+	for index := len(segments) - 1; index >= 0; index-- {
+		addr, valid := ParseHeaderIP(segments[index])
+		chain = append(chain, Hop{
+			Index:  len(chain),
+			IP:     addr,
+			Source: SourceXForwardedFor,
+			Valid:  valid,
+		})
+	}
+
+	trustHeaders := normalizePreferred(opts.Preferred) != SourceRemote && trustedHops > 0
+	if !trustHeaders {
+		// 不信任转发头时无需记录头部告警，链路只用于展示。
+		chain[0].Selected = true
+		return Result{IP: peer, Source: SourceRemote, SelectedIndex: 0, Chain: chain}
+	}
+	for index := 0; index < len(chain) && index < trustedHops; index++ {
+		chain[index].Trusted = true
+	}
+
 	for _, source := range sourceOrder(opts) {
 		switch source {
-		case SourceCFConnectingIP:
-			if !opts.Cloudflare {
+		case SourceXForwardedFor:
+			if len(header.Values("X-Forwarded-For")) == 0 {
 				continue
 			}
-			if raw := strings.TrimSpace(header.Get("CF-Connecting-IP")); raw != "" {
-				if len(raw) > opts.MaxHeaderBytes {
-					warnings = append(warnings, "cf_connecting_ip_too_large")
-				} else if ip, ok := ParseHeaderIP(raw); ok && !trusted.Contains(ip) {
-					return Result{IP: ip, Source: SourceCFConnectingIP, Warnings: warnings}
-				} else {
-					warnings = append(warnings, "cf_connecting_ip_unusable")
-				}
+			if len(chain) <= trustedHops {
+				warnings = append(warnings, "trusted_hops_out_of_range")
+				continue
 			}
-		case SourceXForwardedFor:
-			if values := header.Values("X-Forwarded-For"); len(values) > 0 {
-				raw := strings.Join(values, ",")
-				if len(raw) > opts.MaxHeaderBytes {
-					warnings = append(warnings, "x_forwarded_for_too_large")
-				} else if ip, skipped, ok := resolveChain(raw, trusted, opts.MaxHops); ok {
-					return Result{IP: ip, Source: SourceXForwardedFor, Skipped: skipped, Warnings: warnings}
-				} else {
-					warnings = append(warnings, "x_forwarded_for_unusable")
-				}
+			hop := chain[trustedHops]
+			if !hop.Valid {
+				warnings = append(warnings, "trusted_hop_unusable")
+				continue
+			}
+			chain[trustedHops].Selected = true
+			return Result{
+				IP:            hop.IP,
+				Source:        SourceXForwardedFor,
+				SelectedIndex: trustedHops,
+				Chain:         chain,
+				Warnings:      dedupeWarnings(warnings),
 			}
 		case SourceXRealIP:
 			if raw := strings.TrimSpace(header.Get("X-Real-IP")); raw != "" {
 				if len(raw) > opts.MaxHeaderBytes {
 					warnings = append(warnings, "x_real_ip_too_large")
-				} else if ip, ok := ParseHeaderIP(raw); ok && !trusted.Contains(ip) {
-					return Result{IP: ip, Source: SourceXRealIP, Skipped: 0, Warnings: warnings}
+				} else if ip, ok := ParseHeaderIP(raw); ok {
+					return Result{
+						IP:            ip,
+						Source:        SourceXRealIP,
+						SelectedIndex: -1,
+						Chain:         chain,
+						Warnings:      dedupeWarnings(warnings),
+					}
 				} else {
 					warnings = append(warnings, "x_real_ip_unusable")
-				}
-			}
-		case SourceForwarded:
-			if !opts.EnableForwarded {
-				continue
-			}
-			if values := header.Values("Forwarded"); len(values) > 0 {
-				raw := strings.Join(values, ",")
-				if len(raw) > opts.MaxHeaderBytes {
-					warnings = append(warnings, "forwarded_too_large")
-				} else if ip, skipped, ok := resolveForwarded(raw, trusted, opts.MaxHops); ok {
-					return Result{IP: ip, Source: SourceForwarded, Skipped: skipped, Warnings: warnings}
-				} else {
-					warnings = append(warnings, "forwarded_unusable")
 				}
 			}
 		}
 	}
 
-	return Result{IP: peer, Source: SourceRemote, Warnings: append(warnings, "headers_unusable")}
+	chain[0].Selected = true
+	warnings = append(warnings, "headers_unusable")
+	return Result{
+		IP:            peer,
+		Source:        SourceRemote,
+		SelectedIndex: 0,
+		Chain:         chain,
+		Warnings:      dedupeWarnings(warnings),
+	}
+}
+
+// parseXForwardedFor 把 X-Forwarded-For 拆成保留位置的分段列表；非法项也保留，
+// 便于链路展示与按层定位。超长或超过段数上限时返回 nil 并记录对应告警。
+func parseXForwardedFor(values []string, opts Options, warnings *[]string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	raw := strings.Join(values, ",")
+	if len(raw) > opts.MaxHeaderBytes {
+		*warnings = append(*warnings, "x_forwarded_for_too_large")
+		return nil
+	}
+	if strings.TrimSpace(raw) == "" {
+		*warnings = append(*warnings, "x_forwarded_for_unusable")
+		return nil
+	}
+	items := strings.Split(raw, ",")
+	if len(items) > opts.MaxHops {
+		*warnings = append(*warnings, "x_forwarded_for_unusable")
+		return nil
+	}
+	return items
+}
+
+// dedupeWarnings 去掉重复告警并保持原有顺序；无告警时返回 nil。
+func dedupeWarnings(warnings []string) []string {
+	if len(warnings) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(warnings))
+	list := make([]string, 0, len(warnings))
+	for _, warning := range warnings {
+		if warning == "" || seen[warning] {
+			continue
+		}
+		seen[warning] = true
+		list = append(list, warning)
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	return list
 }
 
 // normalizePreferred 把空值与 auto 统一成空来源，避免调用方重复判断。
@@ -261,10 +256,12 @@ func normalizePreferred(preferred Source) Source {
 
 // sourceOrder 返回本次解析尝试的来源顺序：优先来源在最前，其余保持内置顺序。
 func sourceOrder(opts Options) []Source {
-	order := make([]Source, 0, 5)
+	order := make([]Source, 0, 2)
 	add := func(source Source) {
 		source = normalizePreferred(source)
-		if source == "" || source == SourceRemote {
+		switch source {
+		case SourceXForwardedFor, SourceXRealIP:
+		default:
 			return
 		}
 		for _, existing := range order {
@@ -274,35 +271,21 @@ func sourceOrder(opts Options) []Source {
 		}
 		order = append(order, source)
 	}
-	// Cloudflare 模式是显式的服务端配置，优先于设置页的来源偏好，
-	// 避免在已启用 CF-Connecting-IP 的部署中被无意覆盖。
-	if opts.Cloudflare {
-		add(SourceCFConnectingIP)
-	}
 	add(opts.Preferred)
 	add(SourceXForwardedFor)
 	add(SourceXRealIP)
-	if opts.EnableForwarded {
-		add(SourceForwarded)
-	}
 	return order
 }
 
 // Candidate 描述某一个 IP 来源在当前请求中的解析结果，供设置页展示与选择。
 type Candidate struct {
-	Source    Source
-	IP        netip.Addr
-	Available bool
-	Selected  bool
-	Reason    string
+	Source   Source
+	IP       netip.Addr
+	Selected bool
 }
 
 // DescribeCandidates 返回设置页需要展示的来源候选。
-//
-// 与 ResolveWithOptions 使用同一套可信代理规则：对端不可信时，所有转发头候选
-// 都会标记为不可用，只有 REMOTE_ADDR 可选。这里仍会尝试解析转发头并返回其 IP，
-// 便于管理员在配置可信代理前确认代理实际发送了哪个地址。
-func DescribeCandidates(remoteAddr string, header http.Header, trusted TrustedSet, opts Options) []Candidate {
+func DescribeCandidates(remoteAddr string, header http.Header, opts Options) []Candidate {
 	if opts.MaxHops <= 0 {
 		opts.MaxHops = defaultMaxHops
 	}
@@ -310,22 +293,24 @@ func DescribeCandidates(remoteAddr string, header http.Header, trusted TrustedSe
 		opts.MaxHeaderBytes = defaultMaxHeaderBytes
 	}
 
-	actual := ResolveWithOptions(remoteAddr, header, trusted, opts)
-	peer, peerOK := ParsePeer(remoteAddr)
-	peerTrusted := peerOK && (trusted.Contains(peer) || opts.PeerVerified)
-
-	xForwardedFor, xffOK := candidateHeaderIP(header.Values("X-Forwarded-For"), trusted, opts, true)
-	xRealIP, xRealOK := candidateHeaderIP([]string{header.Get("X-Real-IP")}, trusted, opts, false)
-
-	candidates := []Candidate{
-		makeCandidate(SourceXForwardedFor, xForwardedFor, xffOK, peerTrusted, actual.Source),
-		makeCandidate(SourceXRealIP, xRealIP, xRealOK, peerTrusted, actual.Source),
-		makeCandidate(SourceRemote, peer, peerOK, true, actual.Source),
+	actual := Resolve(remoteAddr, header, opts)
+	peer, _ := ParsePeer(remoteAddr)
+	xForwardedFor, _ := candidateXForwardedFor(header.Values("X-Forwarded-For"), opts)
+	// 按层信任时实际选中的 IP 可能不是最右侧分段，这里以解析结果为准，
+	// 避免旧候选列表与实际采用的地址不一致。
+	if actual.Source == SourceXForwardedFor && actual.IP.IsValid() {
+		xForwardedFor = actual.IP
 	}
-	return candidates
+	xRealIP, _ := candidateXRealIP(header.Get("X-Real-IP"), opts)
+
+	return []Candidate{
+		{Source: SourceXForwardedFor, IP: xForwardedFor, Selected: actual.Source == SourceXForwardedFor},
+		{Source: SourceXRealIP, IP: xRealIP, Selected: actual.Source == SourceXRealIP},
+		{Source: SourceRemote, IP: peer, Selected: actual.Source == SourceRemote},
+	}
 }
 
-func candidateHeaderIP(values []string, trusted TrustedSet, opts Options, chain bool) (netip.Addr, bool) {
+func candidateXForwardedFor(values []string, opts Options) (netip.Addr, bool) {
 	if len(values) == 0 {
 		return netip.Addr{}, false
 	}
@@ -333,159 +318,23 @@ func candidateHeaderIP(values []string, trusted TrustedSet, opts Options, chain 
 	if strings.TrimSpace(raw) == "" || len(raw) > opts.MaxHeaderBytes {
 		return netip.Addr{}, false
 	}
-	if chain {
-		ip, _, ok := resolveChain(raw, trusted, opts.MaxHops)
-		return ip, ok
-	}
-	ip, ok := ParseHeaderIP(raw)
-	if !ok || trusted.Contains(ip) {
-		return netip.Addr{}, false
-	}
-	return ip, true
-}
-
-func makeCandidate(source Source, ip netip.Addr, parsed, peerTrusted bool, actual Source) Candidate {
-	available := parsed && (source == SourceRemote || peerTrusted)
-	reason := ""
-	if !parsed {
-		reason = "missing_or_invalid"
-	} else if !available {
-		reason = "peer_untrusted"
-	}
-	return Candidate{
-		Source:    source,
-		IP:        ip,
-		Available: available,
-		Selected:  actual == source,
-		Reason:    reason,
-	}
-}
-
-func resolveChain(raw string, trusted TrustedSet, maxHops int) (netip.Addr, int, bool) {
 	items := strings.Split(raw, ",")
-	if len(items) > maxHops {
-		return netip.Addr{}, 0, false
-	}
-	skipped := 0
-	for index := len(items) - 1; index >= 0; index-- {
-		ip, ok := ParseHeaderIP(items[index])
-		if !ok {
-			return netip.Addr{}, skipped, false
-		}
-		if trusted.Contains(ip) {
-			skipped++
-			continue
-		}
-		return ip, skipped, true
-	}
-	// 所有项都可信：没有可识别的客户端，交给 X-Real-IP 或对端兜底。
-	return netip.Addr{}, skipped, false
-}
-
-// resolveForwarded 解析 RFC 7239 Forwarded，从右向左跳过可信代理。
-func resolveForwarded(raw string, trusted TrustedSet, maxHops int) (netip.Addr, int, bool) {
-	elements := splitQuoted(raw, ',')
-	if len(elements) > maxHops {
-		return netip.Addr{}, 0, false
-	}
-	skipped := 0
-	for index := len(elements) - 1; index >= 0; index-- {
-		node, ok := forwardedForNode(elements[index])
-		if !ok {
-			return netip.Addr{}, skipped, false
-		}
-		ip, ok := parseForwardedNode(node)
-		if !ok {
-			return netip.Addr{}, skipped, false
-		}
-		if trusted.Contains(ip) {
-			skipped++
-			continue
-		}
-		return ip, skipped, true
-	}
-	return netip.Addr{}, skipped, false
-}
-
-func forwardedForNode(element string) (string, bool) {
-	for _, parameter := range splitQuoted(element, ';') {
-		key, value, ok := strings.Cut(parameter, "=")
-		if !ok {
-			continue
-		}
-		if strings.EqualFold(strings.TrimSpace(key), "for") {
-			return strings.TrimSpace(value), true
-		}
-	}
-	return "", false
-}
-
-func parseForwardedNode(raw string) (netip.Addr, bool) {
-	raw = strings.TrimSpace(raw)
-	if len(raw) >= 2 && raw[0] == '"' && raw[len(raw)-1] == '"' {
-		if unquoted, err := strconv.Unquote(raw); err == nil {
-			raw = unquoted
-		} else {
-			raw = strings.Trim(raw, `"`)
-		}
-	}
-	raw = strings.TrimSpace(raw)
-	if raw == "" || strings.EqualFold(raw, "unknown") || strings.HasPrefix(raw, "_") {
+	if len(items) > opts.MaxHops {
 		return netip.Addr{}, false
 	}
-	if strings.HasPrefix(raw, "[") {
-		end := strings.IndexByte(raw, ']')
-		if end < 0 {
-			return netip.Addr{}, false
+	// 候选值展示离服务器最近的一个合法分段。
+	for index := len(items) - 1; index >= 0; index-- {
+		if ip, ok := ParseHeaderIP(items[index]); ok {
+			return ip, true
 		}
-		host := raw[1:end]
-		if rest := raw[end+1:]; rest != "" {
-			if !strings.HasPrefix(rest, ":") || !validNodePort(rest[1:]) {
-				return netip.Addr{}, false
-			}
-		}
-		return ParseHeaderIP(host)
 	}
-	// IPv4 可带端口；IPv6 不带方括号时按纯地址解析，避免误判末尾冒号段。
-	if host, port, err := net.SplitHostPort(raw); err == nil {
-		if !validNodePort(port) {
-			return netip.Addr{}, false
-		}
-		return ParseHeaderIP(host)
+	return netip.Addr{}, false
+}
+
+func candidateXRealIP(raw string, opts Options) (netip.Addr, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > opts.MaxHeaderBytes {
+		return netip.Addr{}, false
 	}
 	return ParseHeaderIP(raw)
-}
-
-func validNodePort(value string) bool {
-	port, err := strconv.Atoi(value)
-	return err == nil && port >= 0 && port <= 65535
-}
-
-// splitQuoted 按分隔符切分，忽略双引号内的分隔符与转义字符。
-func splitQuoted(raw string, separator byte) []string {
-	out := make([]string, 0, 4)
-	start := 0
-	inQuote := false
-	escaped := false
-	for index := 0; index < len(raw); index++ {
-		ch := raw[index]
-		if escaped {
-			escaped = false
-			continue
-		}
-		if inQuote && ch == '\\' {
-			escaped = true
-			continue
-		}
-		if ch == '"' {
-			inQuote = !inQuote
-			continue
-		}
-		if ch == separator && !inQuote {
-			out = append(out, raw[start:index])
-			start = index + 1
-		}
-	}
-	out = append(out, raw[start:])
-	return out
 }

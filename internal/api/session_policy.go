@@ -13,7 +13,7 @@ import (
 )
 
 // settings 表中保存会话安全策略的键。这些配置属于运行期安全策略，
-// 与需要进程重启的 config.yaml 分开管理。
+// 与进程级引导配置分开管理。
 const (
 	sessionPolicyModeKey     = "security.session.mode"
 	sessionPolicyIPPolicyKey = "security.session.ip_policy"

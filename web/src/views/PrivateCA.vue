@@ -424,7 +424,7 @@ function defaultGenerateForm(): GenerateForm {
     locality: '',
     email: '',
     serial_number: '',
-    key_type: 'ecdsa',
+    key_type: 'ecdsa384',
     valid_days: 3650,
     parent_id: 0,
     not_for_issuing: true,

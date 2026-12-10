@@ -71,6 +71,10 @@ func (m *Manager) DiscoverTargetSitesWithDomains(ctx context.Context, sources []
 		if !found {
 			return TargetFlowDiscovery{}, i18n.E("api.error.deploy_type_unsupported")
 		}
+		if def.Credentialless {
+			// 无凭据目标（local）不能作为目标流程来源。
+			return TargetFlowDiscovery{}, i18n.E("task.error.target_flow_plan_unsupported", "name", account.Name)
+		}
 		merged := MergeDeployConfig(def, account.Config, source.DeployConfig)
 		deployCfg := FilterDeployConfig(def, merged)
 		info, object := ResolveDeployObject(def, deployCfg)

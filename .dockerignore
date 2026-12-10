@@ -55,6 +55,7 @@ web/.vite
 web/.cache
 internal/webui/dist
 internal/i18n/dist
+internal/plugin/internal/repo/dist
 
 # 文档、工具与本地开发环境：镜像构建不需要
 docs-internal

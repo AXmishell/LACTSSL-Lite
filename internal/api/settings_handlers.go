@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"lactssl/internal/config"
 	"lactssl/internal/i18n"
 	"lactssl/internal/model"
 	"lactssl/internal/netutil"
@@ -118,8 +119,18 @@ func (s *Server) getSettings(c *gin.Context) {
 	smtpPassword, _ := s.Store.GetSecret("smtp.password")
 	user := getUser(c)
 	passkeyCount, _ := s.Store.CountPasskeys(user.ID)
+	clientIPWarnings := s.clientIPResult(c).Warnings
+	if clientIPWarnings == nil {
+		clientIPWarnings = []string{}
+	}
+	// public_url 优先使用 config.yaml，其次设置页保存的值；两者都没有时按当前
+	// 请求的 Host 推导，作为设置页的默认值填入，保存后即固定下来。
+	publicURL, publicURLSource, publicURLEditable := s.publicURLForSettings(c)
 	resp := gin.H{
 		"entry":               s.Entry(),
+		"public_url":          publicURL,
+		"public_url_source":   publicURLSource,
+		"public_url_editable": publicURLEditable,
 		"passkey_enabled":     passkeyCount > 0,
 		"passkey_count":       passkeyCount,
 		"language":            s.setting("language", string(i18n.Default)),
@@ -143,10 +154,12 @@ func (s *Server) getSettings(c *gin.Context) {
 		"client_ip":           s.clientIP(c),
 		"client_ip_source":    string(s.clientIPResult(c).Source),
 		// client_ip_source 是本次请求实际采用的来源；client_ip_preference 是
-		// 管理员在设置页保存的偏好，仅影响可信来源之间的尝试顺序。
+		// 管理员在设置页保存的偏好，决定优先尝试的转发头来源。
 		"client_ip_preference":   string(s.clientIPPreference()),
-		"client_ip_peer_trusted": s.isTrustedRequest(c),
 		"client_ip_candidates":   s.clientIPCandidatesJSON(c),
+		"client_ip_trusted_hops": s.clientIPTrustedHops(),
+		"client_ip_chain":        s.clientIPChainJSON(c),
+		"client_ip_warnings":     clientIPWarnings,
 	}
 	ok(c, resp)
 }
@@ -179,8 +192,12 @@ type settingsUpdateBody struct {
 	NotifyChannels map[string]service.NotifyChannelConfig `json:"notify_channels"`
 	SecurityNotify *service.SecurityNotifyPolicy          `json:"security_notify"`
 	SessionPolicy  *model.SessionPolicy                   `json:"session_policy"`
-	// ClientIPPreference 只调整可信来源之间的优先级，不会让不可信对端伪造 IP。
+	// ClientIPPreference 调整来源优先级；转发头可被客户端伪造。
 	ClientIPPreference *string `json:"client_ip_preference"`
+	// ClientIPTrustedHops 是从服务端向客户端信任的代理层数。
+	ClientIPTrustedHops *int `json:"client_ip_trusted_hops"`
+	// PublicURL 是设置页保存的对外访问地址；空字符串表示恢复自动推导。
+	PublicURL *string `json:"public_url"`
 }
 
 // touchesOutbound 判断本次更新是否会影响邮件/通知的出站目标或通道。
@@ -208,10 +225,9 @@ func (s *Server) updateSettings(c *gin.Context) {
 	if body.SessionPolicy != nil && !s.requireReauthElevated(c) {
 		return
 	}
-	// 来源偏好会影响会话 IP 绑定、登录限流与审计日志，按安全敏感配置处理。
-	if body.ClientIPPreference != nil && !s.requireReauthElevated(c) {
-		return
-	}
+	// 来源偏好与信任层数只影响后续请求的 IP 解析，不涉及出站目标或权限变更，
+	// 由管理员在设置页直接调整即可，不再强制再认证。修改后仍会影响会话 IP
+	// 绑定、登录限流与审计日志，严格 IP 策略下当前会话可能需要重新登录。
 	clientIPPreferenceValue := ""
 	if body.ClientIPPreference != nil {
 		clientIPPreferenceValue = strings.ToLower(strings.TrimSpace(*body.ClientIPPreference))
@@ -222,6 +238,23 @@ func (s *Server) updateSettings(c *gin.Context) {
 			failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 			return
 		}
+	}
+	if body.ClientIPTrustedHops != nil {
+		if *body.ClientIPTrustedHops < 0 || *body.ClientIPTrustedHops > maxClientIPTrustedHops {
+			failKey(c, http.StatusBadRequest, "api.error.invalid_params")
+			return
+		}
+	}
+	// 对外地址的校验必须早于任何写库，避免出现部分写入。
+	publicURLValue := ""
+	publicURLChanged := false
+	if body.PublicURL != nil {
+		publicURLValue = strings.TrimRight(strings.TrimSpace(*body.PublicURL), "/")
+		if err := config.ValidatePublicURL(publicURLValue); err != nil {
+			failKey(c, http.StatusBadRequest, "api.error.public_url_invalid")
+			return
+		}
+		publicURLChanged = true
 	}
 	if body.SecurityNotify != nil {
 		if err := service.ValidateSecurityNotifyPolicy(*body.SecurityNotify); err != nil {
@@ -373,6 +406,20 @@ func (s *Server) updateSettings(c *gin.Context) {
 				"from": previous,
 				"to":   clientIPPreferenceValue,
 			})
+		}
+	}
+	if body.ClientIPTrustedHops != nil {
+		hops := normalizeClientIPTrustedHops(*body.ClientIPTrustedHops)
+		if err := s.Store.SetSetting(clientIPTrustedHopsKey, strconv.Itoa(hops)); err != nil {
+			failErr(c, http.StatusInternalServerError, err)
+			return
+		}
+		s.setClientIPTrustedHops(hops)
+	}
+	if publicURLChanged {
+		if err := s.Store.SetSetting(publicURLSettingKey, publicURLValue); err != nil {
+			failErr(c, http.StatusInternalServerError, err)
+			return
 		}
 	}
 	s.Store.AddLogKey("settings", 0, "info", "log.settings.updated", nil)
@@ -530,13 +577,12 @@ func (s *Server) changeEntry(c *gin.Context) {
 	var body struct {
 		Entry    string `json:"entry"`
 		Password string `json:"password"`
-		TOTP     string `json:"totp"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	if !s.requireSessionReauth(c, getUser(c), body.Password, body.TOTP) {
+	if !s.requireSessionReauth(c, getUser(c), body.Password) {
 		return
 	}
 	entry, err := util.ValidateEntry(body.Entry)

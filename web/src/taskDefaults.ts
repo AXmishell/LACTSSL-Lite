@@ -151,6 +151,22 @@ function resolveDNSAccount(last: number, ctx: ReuseContext): number {
 }
 
 function sanitizeDeployNode(node: PipelineNode, ctx: ReuseContext): PipelineNode | null {
+  // 本地文件是无需凭据的直连目标：不需要在 deployAccounts 中查找账号。
+  if (node.config?.deploy_type === 'local') {
+    const def = deployTypeDef('local')
+    if (!def) return null
+    return {
+      id: uid('deploy'),
+      type: 'deploy',
+      name: cleanName(node.name),
+      enabled: node.enabled !== false,
+      config: {
+        deploy_type: 'local',
+        deploy_account_id: 0,
+        deploy_config: sanitizeDeployConfig('local', node.config?.deploy_config, def)
+      }
+    }
+  }
   const accountID = Number(node.config?.deploy_account_id)
   if (!accountID) return null
   const account = ctx.deployAccounts.find((item) => item.id === accountID)
@@ -159,25 +175,34 @@ function sanitizeDeployNode(node: PipelineNode, ctx: ReuseContext): PipelineNode
   // 插件未安装或类型已下线时，保留节点只会在保存 / 执行阶段报错，直接丢弃。
   if (!def) return null
 
-  const normalized = normalizeDeployConfig(account.type, node.config?.deploy_config || {})
-  const secretKeys = new Set(
-    (def.deploy_fields || []).filter((field) => field.secret).map((field) => field.key)
-  )
-  const config: Record<string, string> = {}
-  for (const [key, value] of Object.entries(normalized)) {
-    if (!secretKeys.has(key)) config[key] = value
-  }
-
   return {
     id: uid('deploy'),
     type: 'deploy',
     name: cleanName(node.name),
     enabled: node.enabled !== false,
     config: {
+      deploy_type: '',
       deploy_account_id: account.id,
-      deploy_config: config
+      deploy_config: sanitizeDeployConfig(account.type, node.config?.deploy_config, def)
     }
   }
+}
+
+// sanitizeDeployConfig 归一化部署参数并移除 secret 字段，避免落盘到 localStorage。
+function sanitizeDeployConfig(
+  type: string,
+  current: Record<string, string> | undefined,
+  def: ReturnType<typeof deployTypeDef>
+): Record<string, string> {
+  const normalized = normalizeDeployConfig(type, current || {})
+  const secretKeys = new Set(
+    (def?.deploy_fields || []).filter((field) => field.secret).map((field) => field.key)
+  )
+  const config: Record<string, string> = {}
+  for (const [key, value] of Object.entries(normalized)) {
+    if (!secretKeys.has(key)) config[key] = value
+  }
+  return config
 }
 
 function sanitizeNotifyNode(node: PipelineNode, ctx: ReuseContext): PipelineNode {

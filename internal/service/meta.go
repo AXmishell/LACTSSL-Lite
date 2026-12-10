@@ -116,6 +116,9 @@ type ProviderDef struct {
 	Source string `json:"source,omitempty"`
 	// Deprecated 表示该定义仅用于兼容历史数据，合并目标可用时不再展示。
 	Deprecated bool `json:"deprecated,omitempty"`
+	// Credentialless 表示该部署类型不需要目标凭据，直接在任务部署节点中配置。
+	// 例如内置「本地文件」目标：路径与重载命令都保存在 deploy_config 中。
+	Credentialless bool `json:"credentialless,omitempty"`
 	// 以下文案表来自插件 manifest，优先于主程序语言包。
 	labelI18n map[string]string
 	descI18n  map[string]string
@@ -520,6 +523,8 @@ var CADefs = []CADef{
 var DeployTypes = []ProviderDef{
 	{
 		Value: "local", LabelKey: "meta.deploy.local.label", DescKey: "meta.deploy.local.desc",
+		// 本地文件没有认证/连接信息，不再创建目标凭据。
+		Credentialless: true,
 		DeployFields: []FieldDef{
 			{Key: "cert_path", LabelKey: "meta.field.cert_path.label", PlaceholderKey: "meta.field.cert_path.placeholder", Type: "text", Required: true},
 			{Key: "key_path", LabelKey: "meta.field.key_path.label", PlaceholderKey: "meta.field.key_path.placeholder", Type: "text", Required: true},

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	// reauthElevationTTL 是一次成功再认证后，同会话内免重复输入密码/TOTP 的时长。
+	// reauthElevationTTL 是一次成功再认证后，同会话内免重复输入密码的时长。
 	// 高风险账户操作仍使用 requireReauthFresh，始终要求现场验证。
 	reauthElevationTTL = 5 * time.Minute
 	// sessionReauthUntilKey 缓存本次请求对应的会话再认证有效期。
@@ -24,14 +24,14 @@ const (
 
 // requireSessionReauth 是交互式再认证的统一入口，仅允许浏览器会话调用。
 // 敏感操作必须由浏览器会话完成现场再认证。
-func (s *Server) requireSessionReauth(c *gin.Context, user *model.User, password, totpCode string) bool {
-	return s.requireReauth(c, user, password, totpCode)
+func (s *Server) requireSessionReauth(c *gin.Context, user *model.User, password string) bool {
+	return s.requireReauth(c, user, password)
 }
 
 // requireReauth 校验敏感操作前的再认证信息。
-// 已处于再认证有效期内的会话直接通过；否则启用 TOTP 时必须同时提供
-// 当前密码和动态验证码，未启用 TOTP 时校验当前密码。
-func (s *Server) requireReauth(c *gin.Context, user *model.User, password, totpCode string) bool {
+// TOTP 仅用于登录，其他敏感操作只校验当前密码。
+// 已处于再认证有效期内的会话直接通过。
+func (s *Server) requireReauth(c *gin.Context, user *model.User, password string) bool {
 	if user == nil {
 		failKey(c, http.StatusUnauthorized, "api.error.unauthorized")
 		return false
@@ -39,17 +39,17 @@ func (s *Server) requireReauth(c *gin.Context, user *model.User, password, totpC
 	if s.sessionReauthValid(c) {
 		return true
 	}
-	return s.verifyReauth(c, user, password, totpCode)
+	return s.verifyReauth(c, user, password)
 }
 
 // requireReauthFresh 始终要求现场验证，不接受会话级再认证有效期。
 // 用于改密、改邮箱、TOTP、通行密钥等直接决定账户控制权的操作。
-func (s *Server) requireReauthFresh(c *gin.Context, user *model.User, password, totpCode string) bool {
+func (s *Server) requireReauthFresh(c *gin.Context, user *model.User, password string) bool {
 	if user == nil {
 		failKey(c, http.StatusUnauthorized, "api.error.unauthorized")
 		return false
 	}
-	return s.verifyReauth(c, user, password, totpCode)
+	return s.verifyReauth(c, user, password)
 }
 
 // requireReauthElevated 用于已提权的浏览器会话。
@@ -66,22 +66,46 @@ func (s *Server) requireReauthElevated(c *gin.Context) bool {
 	return false
 }
 
-// verifyReauth 校验凭据并在成功后写入会话级再认证有效期。
-func (s *Server) verifyReauth(c *gin.Context, user *model.User, password, totpCode string) bool {
-	// 串行化校验与提权落库：并发提交同一个验证码时，后一个请求在
-	// 第一个请求完成提权后可以通过，而不是误报“验证码已被使用”。
+// verifyReauth 校验当前密码并在成功后写入会话级再认证有效期。
+func (s *Server) verifyReauth(c *gin.Context, user *model.User, password string) bool {
+	// 串行化校验与提权落库，避免并发请求重复执行昂贵的密码校验。
 	s.reauthMu.Lock()
 	defer s.reauthMu.Unlock()
 
 	key := "reauth:" + strconv.FormatInt(user.ID, 10)
-	if user.TOTPEnabled {
-		// 先校验密码，避免密码错误时消费掉一个有效的 TOTP 验证码。
-		if !auth.VerifyPassword(user.PasswordHash, password) {
-			return s.reauthFailure(c, key, "api.error.current_password_wrong")
-		}
+	if !auth.VerifyPassword(user.PasswordHash, password) {
+		return s.reauthFailure(c, key, "api.error.current_password_wrong")
+	}
+	s.limiter.Reset(key)
+	s.grantReauth(c)
+	return true
+}
+
+// requirePasswordOrTOTP 校验当前密码或动态验证码，任一正确即可。
+// 仅用于关闭 TOTP 与删除通行密钥：用户可能已丢失验证器或密码，
+// 保留另一种凭据作为逃生通道，避免账户被永久锁死。
+func (s *Server) requirePasswordOrTOTP(c *gin.Context, user *model.User, password, totpCode string) bool {
+	if user == nil {
+		failKey(c, http.StatusUnauthorized, "api.error.unauthorized")
+		return false
+	}
+	// 与 verifyReauth 共用锁，避免并发提交同一验证码导致重放误判。
+	s.reauthMu.Lock()
+	defer s.reauthMu.Unlock()
+
+	key := "reauth:" + strconv.FormatInt(user.ID, 10)
+	totpCode = strings.TrimSpace(totpCode)
+	if password != "" && auth.VerifyPassword(user.PasswordHash, password) {
+		s.limiter.Reset(key)
+		s.grantReauth(c)
+		return true
+	}
+	if totpCode != "" && user.TOTPEnabled {
 		switch auth.ValidateTOTPPurpose(user.TOTPSecret, totpCode, auth.TOTPPurposeReauth) {
 		case auth.TOTPValid:
-			// 继续下发提权有效期。
+			s.limiter.Reset(key)
+			s.grantReauth(c)
+			return true
 		case auth.TOTPReplayed:
 			// 同一验证码可能来自并发/重复提交。如果当前会话已经由
 			// 另一个请求提权，则直接视为成功。
@@ -93,13 +117,8 @@ func (s *Server) verifyReauth(c *gin.Context, user *model.User, password, totpCo
 		default:
 			return s.reauthFailure(c, key, "api.error.totp_invalid")
 		}
-	} else if !auth.VerifyPassword(user.PasswordHash, password) {
-		return s.reauthFailure(c, key, "api.error.current_password_wrong")
 	}
-
-	s.limiter.Reset(key)
-	s.grantReauth(c)
-	return true
+	return s.reauthFailure(c, key, "api.error.current_password_wrong")
 }
 
 // sessionReauthValidInStore 从数据库重新读取当前会话的再认证有效期。
@@ -192,13 +211,12 @@ func (s *Server) handleReauth(c *gin.Context) {
 	}
 	var body struct {
 		Password string `json:"password"`
-		TOTP     string `json:"totp"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	if !s.verifyReauth(c, user, body.Password, strings.TrimSpace(body.TOTP)) {
+	if !s.verifyReauth(c, user, body.Password) {
 		return
 	}
 	ok(c, gin.H{"expires_at": s.sessionReauthUntil(c)})

@@ -42,33 +42,19 @@ type passkeyCeremony struct {
 	Expires   time.Time
 }
 
-// passkeyOrigin 推导当前请求的 WebAuthn RP ID 与 Origin。
-// 优先使用固定的 security.public_url，避免 Host 头影响挑战绑定的来源。
-func (s *Server) passkeyOrigin(c *gin.Context) (origin, rpID string, err error) {
-	if s.PublicURL != "" {
-		parsed, parseErr := url.Parse(s.PublicURL)
-		if parseErr != nil || parsed.Host == "" {
-			return "", "", i18n.E("api.error.passkey_origin_invalid")
-		}
-		origin = parsed.Scheme + "://" + parsed.Host
-		rpID = parsed.Hostname()
-	} else {
-		host := strings.TrimSpace(c.Request.Host)
-		if !validPublicHost(host) {
-			return "", "", i18n.E("api.error.passkey_origin_invalid")
-		}
-		parsed, parseErr := url.Parse("//" + host)
-		if parseErr != nil || parsed.Hostname() == "" {
-			return "", "", i18n.E("api.error.passkey_origin_invalid")
-		}
-		scheme := "http"
-		if c.Request.TLS != nil || (s.isTrustedRequest(c) &&
-			strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")) {
-			scheme = "https"
-		}
-		origin = scheme + "://" + parsed.Host
-		rpID = parsed.Hostname()
+// passkeyOrigin 从固定的对外访问地址推导 WebAuthn RP ID 与 Origin。
+// Passkey 只依赖 public_url，不再按请求 Host 推导，避免来源随访问域名漂移。
+func (s *Server) passkeyOrigin() (origin, rpID string, err error) {
+	configured := s.resolvedPublicURL()
+	if configured == "" {
+		return "", "", i18n.E("api.error.passkey_origin_invalid")
 	}
+	parsed, parseErr := url.Parse(configured)
+	if parseErr != nil || parsed.Host == "" {
+		return "", "", i18n.E("api.error.passkey_origin_invalid")
+	}
+	origin = parsed.Scheme + "://" + parsed.Host
+	rpID = parsed.Hostname()
 	// WebAuthn 要求 RP ID 是域名，裸 IP 无法作为可信来源；同时非 HTTPS 的远程地址
 	// 不是安全上下文，浏览器不会允许创建通行密钥。
 	if ip := net.ParseIP(rpID); ip != nil {
@@ -83,7 +69,7 @@ func (s *Server) passkeyOrigin(c *gin.Context) (origin, rpID string, err error) 
 
 // passkeyWebAuthn 按当前请求构造 WebAuthn 实例。
 func (s *Server) passkeyWebAuthn(c *gin.Context) (*webauthn.WebAuthn, error) {
-	origin, rpID, err := s.passkeyOrigin(c)
+	origin, rpID, err := s.passkeyOrigin()
 	if err != nil {
 		return nil, err
 	}
@@ -323,14 +309,13 @@ func (s *Server) handlePasskeyRegisterBegin(c *gin.Context) {
 	user := getUser(c)
 	var body struct {
 		Password string `json:"password"`
-		TOTP     string `json:"totp"`
 	}
 	// 兼容不带请求体的旧客户端；注册新认证器必须先再认证。
 	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	if !s.requireReauthFresh(c, user, body.Password, body.TOTP) {
+	if !s.requireReauthFresh(c, user, body.Password) {
 		return
 	}
 	passkeys, err := s.Store.ListPasskeys(user.ID)
@@ -378,8 +363,8 @@ func (s *Server) handlePasskeyRegisterFinish(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.passkey_credential_required")
 		return
 	}
-	// 完成注册不再次要求 TOTP：begin 已经完成再认证，且挑战在服务端一次性、
-	// 绑定当前用户/会话且 5 分钟过期；再次校验会让 TOTP 重放保护拒绝同一个码。
+	// 完成注册不再次要求再认证：begin 已经完成校验，且挑战在服务端一次性、
+	// 绑定当前用户/会话且 5 分钟过期。
 	ceremony, found := s.takePasskeyCeremony(body.SessionID, passkeyCeremonyRegister)
 	if !found || ceremony.UserID != user.ID {
 		failKey(c, http.StatusBadRequest, "api.error.passkey_challenge_invalid")
@@ -450,7 +435,8 @@ func (s *Server) handlePasskeyDelete(c *gin.Context) {
 	if !okID {
 		return
 	}
-	if !s.requireReauthFresh(c, user, body.Password, body.TOTP) {
+	// 删除通行密钥只校验密码或（已启用时的）动态验证码，任一正确即可。
+	if !s.requirePasswordOrTOTP(c, user, body.Password, body.TOTP) {
 		return
 	}
 	deleted, err := s.Store.DeletePasskey(user.ID, id)

@@ -781,6 +781,13 @@ a {
   border-radius: 16px;
 }
 
+/* 哈希校验等多行错误：保留换行，并允许长哈希在任意位置折行。 */
+.el-message__content {
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .el-card {
   border-radius: 16px;
 }
@@ -1410,6 +1417,12 @@ a {
   .stat-card .value {
     font-size: 26px;
   }
+}
+
+/* ---------- CA 下拉 ---------- */
+/* 分组标题保持原位，组内选项缩进半个制表符宽度以示层级。 */
+.ca-select-popper .el-select-group .el-select-dropdown__item {
+  padding-left: calc(20px + 1em);
 }
 
 /* ---------- 全局直角 ---------- */

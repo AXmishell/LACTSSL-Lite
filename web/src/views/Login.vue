@@ -150,7 +150,7 @@ import { onMounted, ref, nextTick, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { api, installPath, sessionNoticeStorageKey } from '../api'
+import { api, installPath, sessionNoticeStorageKey, unlockLocation } from '../api'
 import { state, loadUser, loadCryptoStatus } from '../store'
 import { beginLoading, endLoading } from '../loading'
 import { isPasskeyCancelled, loginWithPasskey, passkeySecureContext, passkeySupported } from '../passkeys'
@@ -395,8 +395,9 @@ function redirectTarget(): string {
   return value
 }
 
-// 解锁入口始终带上当前 redirect，解锁后可回到用户原本要去的页面。
-function unlockTarget(): { path: string; query: { redirect: string } } {
-  return { path: '/unlock', query: { redirect: redirectTarget() } }
+// 解锁入口带上当前 redirect，解锁后可回到用户原本要去的页面；
+// 目标是默认的仪表盘时不带查询参数。
+function unlockTarget(): { path: string; query?: Record<string, string> } {
+  return unlockLocation(redirectTarget())
 }
 </script>

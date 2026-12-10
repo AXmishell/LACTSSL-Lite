@@ -3,6 +3,7 @@
     <div class="page-head">
       <div>
         <h1>{{ isDNS ? t('credentials.dnsTitle') : t('credentials.deployTitle') }}</h1>
+        <p v-if="!isDNS" class="muted deploy-local-tip">{{ t('credentials.localNoCredentialHint') }}</p>
       </div>
       <div class="page-actions">
         <el-button :icon="Refresh" circle @click="load" />
@@ -158,7 +159,10 @@
           style="margin-bottom: 18px"
         />
         <el-alert v-if="activeDef?.desc" :title="activeDef.desc" type="info" :closable="false" style="margin-bottom: 18px" />
-        <div v-if="!isDNS" class="config-tip" style="margin-bottom: 18px">{{ t('credentials.deployAuthOnly') }}</div>
+        <template v-if="!isDNS">
+          <div class="config-tip" style="margin-bottom: 8px">{{ t('credentials.deployAuthOnly') }}</div>
+          <div class="config-tip" style="margin-bottom: 18px">{{ t('credentials.localNoCredentialHint') }}</div>
+        </template>
 
         <template v-for="field in visibleFields" :key="field.key">
           <el-form-item :label="field.label" :required="field.required">
@@ -423,7 +427,11 @@ const form = reactive<CredentialForm>({ name: '', type: '', config: {}, remark: 
 const allSelected = computed(() => items.value.length > 0 && selectedIds.value.length === items.value.length)
 const someSelected = computed(() => selectedIds.value.length > 0 && !allSelected.value)
 
-const typeOptions = computed<ProviderDef[]>(() => (isDNS.value ? meta.value?.dns_providers : meta.value?.deploy_types) || [])
+const typeOptions = computed<ProviderDef[]>(() => {
+  if (isDNS.value) return meta.value?.dns_providers || []
+  // 本地文件无需凭据，不作为目标凭据类型出现；应直接在证书申请的部署节点中选择。
+  return (meta.value?.deploy_types || []).filter((item) => !item.credentialless)
+})
 const activeDef = computed(() => typeOptions.value.find((item) => item.value === form.type))
 const providerUnavailable = computed(() => activeDef.value?.available === false)
 // 历史账户可能引用当前不可用的服务商或部署目标（未编译、插件未安装或已停用）；
@@ -906,6 +914,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.deploy-local-tip {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .form-help {
   font-size: 12px;
   color: #94a3b8;

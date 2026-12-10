@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 版本号（留空则按 scripts/version.sh 生成日期版本）
+        description: 版本号（留空则按 scripts/version.py 生成日期版本）
         required: false
         type: string
 
@@ -59,7 +59,7 @@ jobs:
           elif [ -n "${INPUT_VERSION:-}" ]; then
             version="${INPUT_VERSION#v}"
           else
-            version=$(sh scripts/version.sh "$build_time")
+            version=$(python3 scripts/version.py "$build_time")
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build_time=$build_time" >> "$GITHUB_OUTPUT"

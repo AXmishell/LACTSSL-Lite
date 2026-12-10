@@ -1,4 +1,3 @@
--- lactssl-plugin-files: {"i18n.json":"b6247bce1634ad8efcf311899e6a5db53f3d6920630fefd5682cb4950c19a476","plugin.json":"eb2ccff0b0fa7caecdbff70dbfa1fad77107dc0aa18972a05b44373da32e7881"}
 local plugin = {}
 
 plugin.manifest = {

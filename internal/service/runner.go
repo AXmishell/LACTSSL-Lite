@@ -1092,6 +1092,43 @@ func (m *Manager) existingTaskCertificate(task *model.Task) *model.Certificate {
 	return nil
 }
 
+// resolveDeployNodeTarget 解析部署节点对应的执行目标。
+// 凭据型目标查询 deploy_accounts；无凭据目标（local）使用临时账号，
+// 历史 local 凭据也会在此转换为直连目标，执行链路不再依赖凭据。
+func (m *Manager) resolveDeployNodeTarget(node model.PipelineNode) (*model.DeployAccount, ProviderDef, error) {
+	deployType := strings.ToLower(strings.TrimSpace(node.Config.DeployType))
+	if deployType != "" {
+		def, found := DeployTypeInfo(deployType)
+		if !found {
+			return nil, ProviderDef{}, i18n.E("service.deploy.type_unsupported", "type", deployType)
+		}
+		if def.Credentialless {
+			if node.Config.DeployAccountID != 0 {
+				return nil, ProviderDef{}, i18n.E("task.error.deploy_target_conflict")
+			}
+			return CredentiallessDeployAccount(def, m.Locale()), def, nil
+		}
+	}
+	if node.Config.DeployAccountID <= 0 {
+		return nil, ProviderDef{}, i18n.E("task.error.deploy_node_no_target")
+	}
+	account, err := m.Store.GetDeployAccount(node.Config.DeployAccountID)
+	if err != nil {
+		return nil, ProviderDef{}, i18n.E("deploy.error.config_missing_id", "id", node.Config.DeployAccountID)
+	}
+	def, found := DeployTypeInfo(account.Type)
+	if !found {
+		return nil, ProviderDef{}, i18n.E("api.error.deploy_type_unsupported")
+	}
+	if def.Credentialless {
+		// 历史 local 凭据：临时账号用于记录展示，保留原配置供参数兜底。
+		temp := CredentiallessDeployAccount(def, m.Locale())
+		temp.Config = account.Config
+		return temp, def, nil
+	}
+	return account, def, nil
+}
+
 // runDeployNodes 依次执行任务流程中的部署模块，单个失败不会影响证书本身。
 func (m *Manager) runDeployNodes(ctx context.Context, task *model.Task, cert *model.Certificate, pipeline []model.PipelineNode) ([]string, int, error) {
 	deployErrors := []string{}
@@ -1103,14 +1140,21 @@ func (m *Manager) runDeployNodes(ctx context.Context, task *model.Task, cert *mo
 		if ctx.Err() != nil {
 			return deployErrors, deployed, errTaskStopped
 		}
-		accountID := node.Config.DeployAccountID
-		account, err := m.Store.GetDeployAccount(accountID)
+		account, def, err := m.resolveDeployNodeTarget(node)
 		if err != nil {
-			deployErrors = append(deployErrors, i18n.Tf(m.Locale(), "deploy.error.config_missing_id", "id", accountID))
+			deployErrors = append(deployErrors, i18n.ErrorText(m.Locale(), err))
 			m.Store.AddLogKey("deploy", task.ID, "error", "log.deploy.config_missing", map[string]any{"node": nodeName(node, m.Locale())})
 			continue
 		}
-		ok, _, deployErr := m.deployOne(ctx, task, cert, account, node.Config.DeployConfig, nodeName(node, m.Locale()))
+		deployCfg := node.Config.DeployConfig
+		if def.Credentialless {
+			deployCfg = FilterDeployConfig(def, deployCfg)
+			// 历史任务可能还没有把凭据中的部署参数迁移到节点。
+			if len(deployCfg) == 0 && len(account.Config) > 0 {
+				deployCfg = ExtractDeployConfig(def, account.Config)
+			}
+		}
+		ok, _, deployErr := m.deployOne(ctx, task, cert, account, deployCfg, nodeName(node, m.Locale()))
 		if ctx.Err() != nil {
 			return deployErrors, deployed, errTaskStopped
 		}

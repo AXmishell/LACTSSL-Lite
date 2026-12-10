@@ -43,6 +43,7 @@ coverage.txt
 /web/*.tsbuildinfo
 /internal/webui/dist/
 /internal/i18n/dist/
+/internal/plugin/internal/repo/dist/
 
 # 日志、PID 与临时文件
 *.log
@@ -54,7 +55,7 @@ coverage.txt
 *.rej
 
 # 内部文档
-/docs-internal/
+#/docs-internal/
 
 # Python（生成 favicon 等脚本）
 __pycache__/

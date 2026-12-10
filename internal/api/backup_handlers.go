@@ -54,7 +54,6 @@ func (s *Server) downloadBackup(c *gin.Context) {
 	var body struct {
 		Password        string `json:"password"`
 		AccountPassword string `json:"account_password"`
-		TOTP            string `json:"totp"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
@@ -77,7 +76,7 @@ func (s *Server) downloadBackup(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.backup_password_too_long")
 		return
 	}
-	if !s.requireSessionReauth(c, user, body.AccountPassword, body.TOTP) {
+	if !s.requireSessionReauth(c, user, body.AccountPassword) {
 		return
 	}
 	filePath, filename, cleanup, err := s.Backup.Export(password)
@@ -94,22 +93,16 @@ func (s *Server) downloadBackup(c *gin.Context) {
 }
 
 // restoreBackup 校验上传的备份包，写入待恢复目录并安排服务重启。
-const (
-	reauthPasswordHeader = "X-LACTSSL-Lite-REAUTH-PASSWORD"
-	reauthTOTPHeader     = "X-LACTSSL-Lite-REAUTH-TOTP"
-)
+const reauthPasswordHeader = "X-LACTSSL-Lite-REAUTH-PASSWORD"
 
 func (s *Server) restoreBackup(c *gin.Context) {
 	if s.Backup == nil {
 		failKey(c, http.StatusServiceUnavailable, "api.error.backup_unavailable")
 		return
 	}
-	// 在读取/解析 multipart 文件之前完成再认证，避免不知道密码/TOTP 的调用方
+	// 在读取/解析 multipart 文件之前完成再认证，避免不知道密码的调用方
 	// 通过反复上传大文件占满临时目录（文件此时尚未落盘）。
-	if !s.requireSessionReauth(c, getUser(c),
-		c.GetHeader(reauthPasswordHeader),
-		strings.TrimSpace(c.GetHeader(reauthTOTPHeader)),
-	) {
+	if !s.requireSessionReauth(c, getUser(c), c.GetHeader(reauthPasswordHeader)) {
 		return
 	}
 

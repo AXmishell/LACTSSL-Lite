@@ -288,13 +288,12 @@ func (s *Server) handleMe(c *gin.Context) {
 	ok(c, user)
 }
 
-// handleChangePassword 修改账户密码。必须现场再认证（密码 + 启用时的 TOTP）。
+// handleChangePassword 修改账户密码。只校验当前密码，TOTP 仅用于登录。
 func (s *Server) handleChangePassword(c *gin.Context) {
 	user := getUser(c)
 	var body struct {
 		Password    string `json:"password"`
 		OldPassword string `json:"old_password"`
-		TOTP        string `json:"totp"`
 		NewPassword string `json:"new_password"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
@@ -306,7 +305,7 @@ func (s *Server) handleChangePassword(c *gin.Context) {
 	if reauthPassword == "" {
 		reauthPassword = body.OldPassword
 	}
-	if !s.requireReauthFresh(c, user, reauthPassword, body.TOTP) {
+	if !s.requireReauthFresh(c, user, reauthPassword) {
 		return
 	}
 	if !validPassword(body.NewPassword) {
@@ -343,13 +342,12 @@ func (s *Server) handleChangeEmail(c *gin.Context) {
 	var body struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
-		TOTP     string `json:"totp"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	if !s.requireReauthFresh(c, user, body.Password, body.TOTP) {
+	if !s.requireReauthFresh(c, user, body.Password) {
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(body.Email))
@@ -401,14 +399,13 @@ func (s *Server) handleTOTPSetup(c *gin.Context) {
 	user := getUser(c)
 	var body struct {
 		Password string `json:"password"`
-		TOTP     string `json:"totp"`
 	}
 	// 兼容不带请求体的旧客户端；新增认证器必须先再认证。
 	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	if !s.requireReauthFresh(c, user, body.Password, body.TOTP) {
+	if !s.requireReauthFresh(c, user, body.Password) {
 		return
 	}
 	if user.TOTPEnabled {
@@ -432,15 +429,14 @@ func (s *Server) handleTOTPEnable(c *gin.Context) {
 	var body struct {
 		Code     string `json:"code"`
 		Password string `json:"password"`
-		TOTP     string `json:"totp"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
 	// 启用 TOTP 会把账号登录绑定到新的认证器，必须先证明当前身份。
-	// 此时 TOTP 尚未启用，requireReauthFresh 会校验当前密码。
-	if !s.requireReauthFresh(c, user, body.Password, body.TOTP) {
+	// 此时 TOTP 尚未启用，只校验当前密码。
+	if !s.requireReauthFresh(c, user, body.Password) {
 		return
 	}
 	// 启用前仍需校验一次验证码，确认新密钥已正确导入认证器。
@@ -471,7 +467,7 @@ func (s *Server) handleTOTPDisable(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	if !s.requireReauthFresh(c, user, body.Password, body.TOTP) {
+	if !s.requirePasswordOrTOTP(c, user, body.Password, body.TOTP) {
 		return
 	}
 	if err := s.Store.SetTOTP(user.ID, "", false); err != nil {

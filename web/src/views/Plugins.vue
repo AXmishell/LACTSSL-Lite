@@ -191,6 +191,14 @@
           <el-form-item :label="t('plugins.repositoryIndexUrl')">
             <el-input v-model="repoIndexUrl" placeholder="https://github.com/AXmishell/LACTSSL-Lite/raw/refs/heads/main/plugins/plugins.json" clearable />
           </el-form-item>
+          <el-form-item :label="t('plugins.repositoryIndexHash')">
+            <el-input
+              v-model="repoIndexSha256"
+              :placeholder="repoDefaultIndexSha256 || t('plugins.repositoryIndexHashPlaceholder')"
+              maxlength="64"
+              clearable
+            />
+          </el-form-item>
           <el-form-item :label="t('plugins.repositoryDownloadUrls')">
             <el-input
               v-model="repoDownloadText"
@@ -322,6 +330,10 @@ const repoVisible = ref(false)
 const repoLoading = ref(false)
 const repoSaving = ref(false)
 const repoIndexUrl = ref('')
+// 索引文件哈希可选；填写后后端每次同步都会校验。
+const repoIndexSha256 = ref('')
+// 构建时写入的官方索引哈希，作为输入框提示值。
+const repoDefaultIndexSha256 = ref('')
 // 下载地址每行一个，提交时拆分为列表。
 const repoDownloadText = ref('')
 const repoEntries = ref<PluginRepoEntry[]>([])
@@ -840,6 +852,8 @@ async function loadRepository(refresh = false): Promise<void> {
     const status = await api.get<PluginRepositoryStatus>(path)
     if (!status) return
     repoIndexUrl.value = status.index_url || ''
+    repoIndexSha256.value = status.index_sha256 || ''
+    repoDefaultIndexSha256.value = status.default_index_sha256 || ''
     repoDownloadText.value = (status.download_urls || []).join('\n')
     repoEntries.value = status.plugins || []
   } catch (error) {
@@ -857,12 +871,18 @@ function repoDownloadURLs(): string[] {
     .filter(Boolean)
 }
 
-// 保存索引地址与下载地址；后端会立即同步索引，失败时返回错误。
+// 保存索引地址、索引哈希与下载地址；后端会立即同步索引，失败时返回错误。
 async function saveRepository(): Promise<void> {
+  const indexSha256 = repoIndexSha256.value.trim().toLowerCase()
+  if (indexSha256 && !/^[a-f0-9]{64}$/.test(indexSha256)) {
+    ElMessage.error(t('plugins.repositoryIndexHashInvalid'))
+    return
+  }
   repoSaving.value = true
   try {
     await api.put('/plugins/repository', {
       index_url: repoIndexUrl.value.trim(),
+      index_sha256: indexSha256,
       download_urls: repoDownloadURLs()
     })
     ElMessage.success(t('plugins.repoSaved'))

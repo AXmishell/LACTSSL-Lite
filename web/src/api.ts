@@ -19,6 +19,13 @@ export const apiBase = window.__LACTSSL_LITE_API_BASE__ || '/api'
 export const loginPath = '/login'
 export const installPath = '/install'
 
+// 解锁页解锁后默认回到仪表盘，此时无需携带 redirect 查询参数。
+export function unlockLocation(redirect: string): { path: string; query?: Record<string, string> } {
+  return redirect && redirect !== '/dashboard'
+    ? { path: '/unlock', query: { redirect } }
+    : { path: '/unlock' }
+}
+
 const csrfHeader = 'X-LACTSSL-Lite-CSRF'
 
 // 读取单个 Cookie；同名的 __Host- 与非前缀 Cookie 可能同时存在。
@@ -55,11 +62,11 @@ http.interceptors.request.use((config) => {
 })
 
 // 会话级再认证：敏感操作返回 403 + reauth_required 时，统一弹出一次
-// 密码/TOTP 对话框，成功后自动重试原请求；5 分钟内不再重复询问。
+// 密码对话框，成功后自动重试原请求；5 分钟内不再重复询问。
+// TOTP 仅用于登录，其他敏感操作不再询问动态验证码。
 export const reauthState = reactive({
   visible: false,
   password: '',
-  totp: '',
   loading: false,
   error: ''
 })
@@ -72,7 +79,6 @@ export function ensureReauth(): Promise<boolean> {
   if (reauthPromise) return reauthPromise
   reauthState.visible = true
   reauthState.password = ''
-  reauthState.totp = ''
   reauthState.error = ''
   reauthPromise = new Promise<boolean>((resolve) => {
     resolveReauth = resolve
@@ -87,8 +93,7 @@ export async function submitReauth(): Promise<void> {
   reauthState.error = ''
   try {
     await http.post('/auth/reauth', {
-      password: reauthState.password,
-      totp: reauthState.totp
+      password: reauthState.password
     })
     reauthState.visible = false
     const resolve = resolveReauth

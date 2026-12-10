@@ -182,10 +182,17 @@ func (s *Server) listDeployAccounts(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	// 无凭据目标（local）不再作为目标凭据展示；历史行仍保留在数据库中，
+	// 不影响任务节点的直连配置与历史数据兼容。
+	out := make([]model.DeployAccount, 0, len(list))
 	for i := range list {
+		if def, found := service.DeployTypeInfo(list[i].Type); found && def.Credentialless {
+			continue
+		}
 		maskDeployAccount(&list[i])
+		out = append(out, list[i])
 	}
-	ok(c, list)
+	ok(c, out)
 }
 
 // maskDeployAccount 隐藏目标凭据中的密码、私钥和访问令牌。
@@ -221,6 +228,10 @@ func (b *deployAccountBody) validate(current i18n.Locale, base map[string]string
 	def, found := service.DeployTypeInfo(b.Type)
 	if !found {
 		return i18n.E("api.error.deploy_type_unsupported")
+	}
+	if def.Credentialless {
+		// local 等无凭据目标直接在任务部署节点中配置，不创建目标凭据。
+		return i18n.E("api.error.deploy_type_no_credential")
 	}
 	if b.Config == nil {
 		b.Config = map[string]string{}

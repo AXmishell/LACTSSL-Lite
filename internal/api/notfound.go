@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"html"
-	"io/fs"
 	"net/http"
 	"regexp"
 	"strings"
@@ -89,7 +88,7 @@ func (s *Server) notFoundPage(c *gin.Context) {
 
 // notFoundDocument 以构建后的 index.html 为模板，移除应用脚本并注入 404 内容。
 func (s *Server) notFoundDocument(body string, loc i18n.Locale) ([]byte, error) {
-	data, err := fs.ReadFile(s.WebFS, "index.html")
+	data, err := s.readWebFile("index.html")
 	if err != nil {
 		return nil, err
 	}

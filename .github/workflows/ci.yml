@@ -29,9 +29,13 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # 插件哈希检查：先校验 Lua 中的配套文件哈希，再校验索引中的 Lua 哈希。
+      # 插件哈希检查：只校验索引中的 Lua 哈希，配套文件不参与校验。
       - name: Verify plugin hashes
         run: go run ./tools/pluginindex check
+
+      # 索引文件哈希：plugins/plugins.json.sha256 必须与当前索引一致。
+      - name: Verify plugin index hash
+        run: python3 scripts/verify-plugin-index.py --quiet
 
       - name: Check Go formatting
         run: |

@@ -8,7 +8,8 @@
 # 目标依赖：assets -> web -> npm ci，最终由 build/linux/windows 产出二进制。
 #
 # 运行环境：Linux、macOS、WSL，或安装了 make 的 Git Bash/MSYS2。
-# 需要 sh、gzip、find、npm、go；Windows 原生 cmd/PowerShell 不支持这些 recipe。
+# 需要 sh、gzip、find、npm、go、python3；Windows 原生 cmd/PowerShell 不支持这些
+# recipe，请改用 scripts/build.py。
 # Windows 下建议在 Git Bash 中执行，例如：
 #   PATH="/usr/bin:$PATH" mingw32-make build
 
@@ -22,6 +23,7 @@ DIST_DIR  := dist
 WEB_DIR   := web
 WEBUI_DIR := internal/webui/dist
 I18N_DIR  := internal/i18n/dist
+INDEX_HASH_DIR := internal/plugin/internal/repo/dist
 TAGS      := embed nomsgpack validator_novalidatefn
 
 HOST_OS   := $(shell go env GOOS)
@@ -30,11 +32,12 @@ HOST_EXT  := $(if $(filter windows,$(HOST_OS)),.exe,)
 BIN       := $(DIST_DIR)/lactssl$(HOST_EXT)
 
 # 构建时间与版本号同源，取本地时间并带时区偏移（如 2026-12-06T19:25:00+08:00）；
-# 版本号使用其中的本地墙上时间，格式与 scripts/version.sh 保持一致。
-# 可通过 make VERSION=... BUILD_TIME=... 覆盖。
-BUILD_TIME ?= $(shell sh scripts/build-time.sh)
+# 版本号使用其中的本地墙上时间，格式与 scripts/version.py 保持一致。
+# 可通过 make VERSION=... BUILD_TIME=... PYTHON=... 覆盖。
+PYTHON    ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
+BUILD_TIME ?= $(shell $(PYTHON) scripts/build-time.py)
 BUILD_TIME := $(BUILD_TIME)
-VERSION ?= $(shell sh scripts/version.sh "$(BUILD_TIME)")
+VERSION ?= $(shell $(PYTHON) scripts/version.py "$(BUILD_TIME)")
 VERSION := $(VERSION)
 
 # ldflags 注入构建信息；参数为 GOOS/GOARCH。
@@ -59,7 +62,7 @@ WINDOWS_BIN  := $(DIST_DIR)/lactssl-windows-$(WINDOWS_ARCH).exe
 
 .DEFAULT_GOAL := help
 
-.PHONY: all help build web assets linux windows docker test test-sdk vet fmt fmt-check tidy clean distclean version
+.PHONY: all help build web assets linux windows docker test test-sdk plugin-index plugin-index-fix vet fmt fmt-check tidy clean distclean version
 
 all: build
 
@@ -72,6 +75,8 @@ help:
 	@echo "  make docker       构建 Docker 镜像"
 	@echo "  make test         运行主模块测试"
 	@echo "  make test-sdk     运行插件 SDK 测试"
+	@echo "  make plugin-index 校验插件索引、Lua 哈希与索引文件哈希"
+	@echo "  make plugin-index-fix 校正插件索引并写入索引文件哈希"
 	@echo "  make vet          运行 go vet"
 	@echo "  make fmt          格式化 Go 代码"
 	@echo "  make fmt-check    检查 Go 代码格式"
@@ -80,7 +85,7 @@ help:
 	@echo "  make distclean    删除构建产物与 node_modules"
 	@echo "  make version      显示本次构建的版本信息"
 	@echo ""
-	@echo "可覆盖变量：VERSION、BUILD_TIME、LINUX_ARCH、MUSL_CC、WINDOWS_ARCH、MINGW_CC"
+	@echo "可覆盖变量：VERSION、BUILD_TIME、PYTHON、LINUX_ARCH、MUSL_CC、WINDOWS_ARCH、MINGW_CC"
 	@echo "示例：make build VERSION=1.2.3 BUILD_TIME=2026-12-04T10:10:44+08:00"
 
 version:
@@ -98,7 +103,7 @@ web: $(WEB_DIR)/node_modules/.package-lock.json
 		BUILD_TIME="$(BUILD_TIME)" \
 		npm run build
 
-# 将前端产物复制进 embed 目录，并生成与 Dockerfile 一致的 gzip 旁路文件。
+# 将前端产物复制进 embed 目录，并只保留 gzip 表示（与 Dockerfile 一致）。
 assets: web
 	rm -rf $(WEBUI_DIR)
 	cp -R $(WEB_DIR)/dist $(WEBUI_DIR)
@@ -107,11 +112,17 @@ assets: web
 	for file in internal/i18n/locales/*.json; do \
 		gzip -9 -n -c "$$file" > "$(I18N_DIR)/$$(basename "$$file").gz"; \
 	done
+	@test -f plugins/plugins.json.sha256 || { \
+		echo "错误: 缺少 plugins/plugins.json.sha256，请先运行 $(PYTHON) scripts/verify-plugin-index.py --write" >&2; \
+		exit 1; \
+	}
+	@mkdir -p $(INDEX_HASH_DIR)
+	cp plugins/plugins.json.sha256 $(INDEX_HASH_DIR)/plugins.json.sha256
 	cd $(WEBUI_DIR) && \
-		find . -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' -o -name '*.json' -o -name '*.txt' -o -name '*.map' \) | \
+		find . -type f ! -name '*.gz' | \
 		while IFS= read -r file; do \
 			gzip -9 -n -c "$$file" > "$$file.gz"; \
-			if [ "$$(wc -c < "$$file.gz")" -ge "$$(wc -c < "$$file")" ]; then rm -f "$$file.gz"; fi; \
+			rm -f "$$file"; \
 		done
 
 build: assets
@@ -156,6 +167,14 @@ test:
 test-sdk:
 	cd internal/plugin/sdk && CGO_ENABLED=1 go test ./...
 
+plugin-index:
+	go run ./tools/pluginindex check
+	$(PYTHON) scripts/verify-plugin-index.py
+
+plugin-index-fix:
+	go run ./tools/pluginindex fix
+	$(PYTHON) scripts/verify-plugin-index.py --write
+
 vet:
 	CGO_ENABLED=1 go vet ./...
 
@@ -174,7 +193,7 @@ tidy:
 	go mod tidy
 
 clean:
-	rm -rf $(DIST_DIR) $(WEBUI_DIR) $(I18N_DIR) $(WEB_DIR)/dist
+	rm -rf $(DIST_DIR) $(WEBUI_DIR) $(I18N_DIR) $(INDEX_HASH_DIR) $(WEB_DIR)/dist
 
 distclean: clean
 	rm -rf $(WEB_DIR)/node_modules
