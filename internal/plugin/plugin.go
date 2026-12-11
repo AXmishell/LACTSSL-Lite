@@ -442,8 +442,8 @@ func SendNotify(channel string, cfg map[string]any, msg NotifyMessage) error {
 	return notifyimpl.Send(channel, cfg, msg)
 }
 
-// OfficialNotifyChannelIDs 返回官方通知渠道 ID 的副本。
-func OfficialNotifyChannelIDs() []string { return notifyimpl.OfficialChannelIDs() }
+// BuiltinNotifyChannelIDList 返回内置通知渠道 ID 列表的副本。
+func BuiltinNotifyChannelIDList() []string { return notifyimpl.BuiltinChannelIDList() }
 
 // NewWhitelist 创建一类插件白名单服务。
 func NewWhitelist(spec WhitelistSpec, settings WhitelistSettings) *WhitelistService {
@@ -544,16 +544,16 @@ type RepoDownloadOptions = repoimpl.DownloadOptions
 // RepoDownloadResult 是一次仓库插件下载的产物。
 type RepoDownloadResult = repoimpl.DownloadResult
 
-// DefaultRepoIndexURL 返回官方插件仓库索引地址。
+// DefaultRepoIndexURL 返回插件仓库索引地址。
 func DefaultRepoIndexURL() string { return repoimpl.DefaultIndexURL }
 
-// DefaultRepoIndexSHA256 返回构建时写入的官方索引哈希；未嵌入或非法时为空。
+// DefaultRepoIndexSHA256 返回构建时写入的索引哈希；未嵌入或非法时为空。
 func DefaultRepoIndexSHA256() string { return repoimpl.DefaultIndexSHA256() }
 
-// DefaultRepoDownloadURL 返回官方插件文件的首选下载基地址。
+// DefaultRepoDownloadURL 返回插件文件的首选下载基地址。
 func DefaultRepoDownloadURL() string { return repoimpl.DefaultDownloadURL }
 
-// DefaultRepoDownloadURLs 返回官方插件文件的默认下载基地址列表，按尝试顺序排列。
+// DefaultRepoDownloadURLs 返回插件文件的默认下载基地址列表，按尝试顺序排列。
 func DefaultRepoDownloadURLs() []string { return repoimpl.DefaultDownloadURLs() }
 
 // ParseRepoIndex 解析并校验插件仓库索引。

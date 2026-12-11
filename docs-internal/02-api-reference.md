@@ -315,7 +315,7 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | 方法 | 路径 | 作用 | 鉴权 |
 | --- | --- | --- | --- |
 | GET | `/settings` | 设置、会话策略、客户端 IP 候选、安全通知策略。 | 登录 |
-| PUT | `/settings` | 更新设置；影响出站/SMTP/通知/会话策略/来源偏好时要求提权。 | 登录；部分 Elevated |
+| PUT | `/settings` | 更新设置；影响出站/SMTP/通知/来源偏好时要求提权，会话策略仅需登录。 | 登录；部分 Elevated |
 | GET | `/settings/config` | 读取数据库中的运行配置：会话保持、限流、插件、系统日志。 | 登录 |
 | PUT | `/settings/config` | 更新运行配置；返回 `restart_required`。 | 登录 + Session 再认证 |
 | GET | `/panel-tls` | 面板 HTTPS 状态与证书元数据。 | 登录 |

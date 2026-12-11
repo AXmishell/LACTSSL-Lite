@@ -148,7 +148,7 @@ func clearLogsWithAudit(s *Server, c *gin.Context, spec clearLogSpec) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("settings", 0, "warning", spec.auditKey, map[string]any{"count": count})
+	s.addLog(c, "settings", 0, "warning", spec.auditKey, map[string]any{"count": count})
 	ok(c, gin.H{"deleted": count})
 }
 
@@ -208,6 +208,7 @@ func (s *Server) writeLogCSV(w io.Writer, filter store.LogFilter, maxID int64, l
 		i18n.T(lang, "log.export.time", nil),
 		i18n.T(lang, "log.export.level", nil),
 		i18n.T(lang, "log.export.source", nil),
+		i18n.T(lang, "log.export.ip", nil),
 		i18n.T(lang, "log.export.content", nil),
 		i18n.T(lang, "log.export.ref_id", nil),
 	}); err != nil {
@@ -218,6 +219,7 @@ func (s *Server) writeLogCSV(w io.Writer, filter store.LogFilter, maxID int64, l
 			formatLogTime(row.CreatedAt, location),
 			logLevelLabel(lang, row.Level),
 			logSourceLabel(lang, row.Source),
+			csvSafe(row.IP),
 			csvSafe(i18n.Render(lang, row.Message)),
 			strconv.FormatInt(row.RefID, 10),
 		})
@@ -234,6 +236,7 @@ type logExportEntry struct {
 	Source    string `json:"source"`
 	RefID     int64  `json:"ref_id"`
 	Level     string `json:"level"`
+	IP        string `json:"ip,omitempty"`
 	Message   string `json:"message"`
 	CreatedAt string `json:"created_at"`
 }
@@ -247,6 +250,7 @@ func (s *Server) writeLogJSON(w io.Writer, filter store.LogFilter, maxID int64, 
 			Source:    row.Source,
 			RefID:     row.RefID,
 			Level:     row.Level,
+			IP:        row.IP,
 			Message:   i18n.Render(lang, row.Message),
 			CreatedAt: row.CreatedAt.In(location).Format(time.RFC3339),
 		})

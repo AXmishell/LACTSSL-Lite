@@ -31,7 +31,7 @@ func ProviderI18n(scriptPath, providerID string) (map[string]string, map[string]
 }
 
 // ProviderCatalog 读取插件目录中的 i18n.json，返回 locale -> key -> 文案。
-// 官方插件的字段与选项文案随插件目录一起分发，宿主在发现插件时用它填充
+// 插件的字段与选项文案随插件目录一起分发，宿主在发现插件时用它填充
 // ManifestField 的 LabelI18n/PlaceholderI18n/HelpI18n 覆盖表。
 // 文件缺失或损坏时返回 nil，调用方保持 manifest 原样。
 func ProviderCatalog(scriptPath string) map[string]map[string]string {

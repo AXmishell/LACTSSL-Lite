@@ -155,7 +155,7 @@ func (s *Server) handleSetup(c *gin.Context) {
 		failKey(c, http.StatusInternalServerError, "api.error.token_failed")
 		return
 	}
-	s.Store.AddLogKey("auth", 0, "info", "log.auth.setup", map[string]any{"email": user.Email})
+	s.addLog(c, "auth", 0, "info", "log.auth.setup", map[string]any{"email": user.Email})
 	// 初始化只建立首个设备历史，不发提醒（此时通常还未配置 SMTP）。
 	s.notifyLogin(c, user, model.SecurityEventLoginPassword, "password", true)
 	resp := gin.H{"expire_at": expire, "user": user}
@@ -219,7 +219,7 @@ func (s *Server) handleLogin(c *gin.Context) {
 			rateLimited(c, wait)
 			return
 		}
-		s.Store.AddLogKey("auth", 0, "warning", "log.auth.login_failed", map[string]any{"ip": s.clientIP(c)})
+		s.addLog(c, "auth", 0, "warning", "log.auth.login_failed", nil)
 		failKey(c, http.StatusUnauthorized, "api.error.bad_credentials")
 		return
 	}
@@ -240,7 +240,7 @@ func (s *Server) handleLogin(c *gin.Context) {
 				rateLimited(c, wait)
 				return
 			}
-			s.Store.AddLogKey("auth", 0, "warning", "log.auth.totp_login_failed", map[string]any{"ip": s.clientIP(c)})
+			s.addLog(c, "auth", 0, "warning", "log.auth.totp_login_failed", nil)
 			failKey(c, http.StatusUnauthorized, "api.error.totp_invalid")
 			return
 		}
@@ -254,7 +254,7 @@ func (s *Server) handleLogin(c *gin.Context) {
 	s.limiter.Reset(ipKey)
 	s.limiter.Reset(acctKey)
 	s.resetLoginFailures(c, user.ID)
-	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.login_success", map[string]any{"ip": s.clientIP(c)})
+	s.addLog(c, "auth", user.ID, "info", "log.auth.login_success", nil)
 	s.notifyLogin(c, user, model.SecurityEventLoginPassword, "password", false)
 	// unlock_required 让前端在登录成功后确认是否先进入 /unlock。
 	ok(c, gin.H{"expire_at": expire, "user": user, "unlock_required": s.databaseLocked()})
@@ -329,7 +329,7 @@ func (s *Server) handleChangePassword(c *gin.Context) {
 	_ = s.Store.DeleteUserSessions(user.ID)
 	s.clearSessionCookie(c)
 	s.clearCSRFCookie(c)
-	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.password_changed", nil)
+	s.addLog(c, "auth", user.ID, "info", "log.auth.password_changed", nil)
 	s.notifySecurityEvent(c, user.ID, model.SecurityEventPasswordChanged, map[string]string{
 		"sessions": fmt.Sprint(len(sessions)),
 		"passkeys": fmt.Sprint(passkeys),
@@ -391,7 +391,7 @@ func (s *Server) handleChangeEmail(c *gin.Context) {
 		return
 	}
 	updated.StrongAuth = sessionStrongAuth(c)
-	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.email_changed", map[string]any{"email": email})
+	s.addLog(c, "auth", user.ID, "info", "log.auth.email_changed", map[string]any{"email": email})
 	ok(c, gin.H{"expire_at": expire, "user": updated})
 }
 
@@ -452,7 +452,7 @@ func (s *Server) handleTOTPEnable(c *gin.Context) {
 		failKey(c, http.StatusInternalServerError, "api.error.enable_totp_failed")
 		return
 	}
-	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.totp_enabled", nil)
+	s.addLog(c, "auth", user.ID, "info", "log.auth.totp_enabled", nil)
 	s.notifySecurityEvent(c, user.ID, model.SecurityEventTOTPEnabled, nil)
 	ok(c, gin.H{"enabled": true})
 }
@@ -474,7 +474,7 @@ func (s *Server) handleTOTPDisable(c *gin.Context) {
 		failKey(c, http.StatusInternalServerError, "api.error.disable_totp_failed")
 		return
 	}
-	s.Store.AddLogKey("auth", user.ID, "warning", "log.auth.totp_disabled", nil)
+	s.addLog(c, "auth", user.ID, "warning", "log.auth.totp_disabled", nil)
 	s.notifySecurityEvent(c, user.ID, model.SecurityEventTOTPDisabled, nil)
 	ok(c, gin.H{"enabled": false})
 }

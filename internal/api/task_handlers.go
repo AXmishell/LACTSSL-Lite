@@ -125,7 +125,7 @@ func (s *Server) createTask(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("task", task.ID, "info", "log.task.created", map[string]any{"name": task.Name})
+	s.addLog(c, "task", task.ID, "info", "log.task.created", map[string]any{"name": task.Name})
 	// 新建任务立即在后台执行一次签发；暂停状态的任务只保存，不触发签发和部署。
 	if task.Enabled {
 		snapshot := *task
@@ -253,7 +253,7 @@ func (s *Server) deleteTask(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("task", id, "warning", "log.task.deleted", nil)
+	s.addLog(c, "task", id, "warning", "log.task.deleted", nil)
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }
 
@@ -531,7 +531,7 @@ func (s *Server) clearTaskLogs(c *gin.Context) {
 		return
 	}
 	if deleted > 0 {
-		s.Store.AddLogKey("settings", 0, "warning", "log.settings.task_logs_cleared", map[string]any{
+		s.addLog(c, "settings", 0, "warning", "log.settings.task_logs_cleared", map[string]any{
 			"count":   deleted,
 			"name":    task.Name,
 			"task_id": id,

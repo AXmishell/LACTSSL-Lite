@@ -237,8 +237,8 @@ Remove-Item -Force config.yaml
 | 日志 | 位置 |
 | --- | --- |
 | 进程启动/HTTP/调度/插件/ACME | stdout，或 `log.file` 指定的文件 |
-| 系统日志页 | `logs` 表 `category='runtime'`（需 `log.system.enabled`） |
-| 操作日志 | `logs` 表 `category='operation'`，页面「日志」 |
+| 系统日志页 | `logs` 表 `category='runtime'`（需 `log.system.enabled`），含后台调度器启停 |
+| 操作日志 | `logs` 表 `category='operation'`，记录操作来源与客户端 IP，页面「日志」 |
 | 任务日志 | `/tasks/:id/logs`，「日志」页按任务筛选 |
 
 提高详细度：

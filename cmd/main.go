@@ -173,10 +173,23 @@ func run() error {
 		logging.SetSink(nil)
 	}
 
+	// 旧版本把后台调度器启停写入操作日志；升级后统一迁移到系统日志。
+	// 失败不阻止启动，下次启动会再次尝试。
+	if count, err := st.MigrateSchedulerOperationLogs(); err != nil {
+		logger.Warn("迁移后台调度器日志失败", "error", err)
+	} else if count > 0 {
+		logger.Info("已迁移后台调度器日志到系统日志", "count", count)
+	}
+
 	// 业务层初始化包含服务管理器、门禁入口与会话策略。
 	manager, entry, err := prepareRuntime(cfg, st, vault, exePath, exeErr == nil, logger)
 	if err != nil {
 		return err
+	}
+	// 旧版本曾把插件仓库默认地址保存为镜像；升级后恢复为 GitHub raw。
+	// 仅替换与旧默认值完全一致的配置，失败不阻止启动。
+	if err := manager.MigratePluginRepoDefaults(); err != nil {
+		logger.Warn("恢复插件仓库默认地址失败", "error", err)
 	}
 
 	// 会话保持开启时使用固定 jwt_secret 派生的子密钥，重启后旧令牌仍可通过校验；

@@ -83,7 +83,7 @@ func (s *Server) updateRuntimeConfig(c *gin.Context) {
 	s.Store.SystemLogRetentionDays = normalized.LogSystem.RetentionDays
 	s.Store.SystemLogMaxRows = normalized.LogSystem.MaxRows
 
-	s.Store.AddLogKey("settings", 0, "info", "log.settings.runtime_config_updated", map[string]any{
+	s.addLog(c, "settings", 0, "info", "log.settings.runtime_config_updated", map[string]any{
 		"restart_required": restartRequired,
 	})
 

@@ -153,7 +153,9 @@ def scan_plugins(root: Path, report: Report) -> List[dict]:
     return plugins
 
 
-def read_index(path: Path, report: Report) -> Optional[Tuple[dict, bytes]]:
+def read_index(
+    path: Path, report: Report, quiet: bool = False
+) -> Optional[Tuple[dict, bytes]]:
     try:
         data = path.read_bytes()
     except OSError as exc:
@@ -170,8 +172,9 @@ def read_index(path: Path, report: Report) -> Optional[Tuple[dict, bytes]]:
         report.error(f"索引 {path} 顶层必须是对象")
         return None
 
-    print(f"索引文件: {path}")
-    print(f"索引 SHA-256: {index_sha256(data)}")
+    if not quiet:
+        print(f"索引文件: {path}")
+        print(f"索引 SHA-256: {index_sha256(data)}")
     return index, data
 
 

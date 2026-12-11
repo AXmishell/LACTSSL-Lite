@@ -62,7 +62,7 @@ WINDOWS_BIN  := $(DIST_DIR)/lactssl-windows-$(WINDOWS_ARCH).exe
 
 .DEFAULT_GOAL := help
 
-.PHONY: all help build web assets linux windows docker test test-sdk plugin-index plugin-index-fix vet fmt fmt-check tidy clean distclean version
+.PHONY: all help build web assets linux windows docker test test-sdk plugin-index plugin-index-fix hooks vet fmt fmt-check tidy clean distclean version
 
 all: build
 
@@ -77,6 +77,7 @@ help:
 	@echo "  make test-sdk     运行插件 SDK 测试"
 	@echo "  make plugin-index 校验插件索引、Lua 哈希与索引文件哈希"
 	@echo "  make plugin-index-fix 校正插件索引并写入索引文件哈希"
+	@echo "  make hooks        启用 .githooks 预提交钩子（自动更新插件哈希）"
 	@echo "  make vet          运行 go vet"
 	@echo "  make fmt          格式化 Go 代码"
 	@echo "  make fmt-check    检查 Go 代码格式"
@@ -112,8 +113,9 @@ assets: web
 	for file in internal/i18n/locales/*.json; do \
 		gzip -9 -n -c "$$file" > "$(I18N_DIR)/$$(basename "$$file").gz"; \
 	done
+	$(PYTHON) scripts/fix-plugin-index.py --rebuild --quiet
 	@test -f plugins/plugins.json.sha256 || { \
-		echo "错误: 缺少 plugins/plugins.json.sha256，请先运行 $(PYTHON) scripts/verify-plugin-index.py --write" >&2; \
+		echo "错误: 缺少 plugins/plugins.json.sha256，请先运行 $(PYTHON) scripts/fix-plugin-index.py --rebuild" >&2; \
 		exit 1; \
 	}
 	@mkdir -p $(INDEX_HASH_DIR)
@@ -174,6 +176,9 @@ plugin-index:
 plugin-index-fix:
 	go run ./tools/pluginindex fix
 	$(PYTHON) scripts/verify-plugin-index.py --write
+
+hooks:
+	$(PYTHON) scripts/install-git-hooks.py
 
 vet:
 	CGO_ENABLED=1 go vet ./...

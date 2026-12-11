@@ -108,11 +108,11 @@ func (s *Server) verifyDNSAccount(c *gin.Context) {
 		domain = s.defaultDNSVerifyDomain(account.ID)
 	}
 	result := s.Manager.VerifyDNSAccount(c.Request.Context(), locale(c), strconv.FormatInt(account.ID, 10), account.Provider, account.Config, domain, body.Mode)
-	s.persistDNSVerify(account, result)
+	s.persistDNSVerify(c, account, result)
 	ok(c, result)
 }
 
-func (s *Server) persistDNSVerify(account *model.DNSAccount, result service.VerifyResult) {
+func (s *Server) persistDNSVerify(c *gin.Context, account *model.DNSAccount, result service.VerifyResult) {
 	status := verifyStatusOf(result)
 	var at *time.Time
 	if !result.VerifiedAt.IsZero() {
@@ -124,10 +124,10 @@ func (s *Server) persistDNSVerify(account *model.DNSAccount, result service.Veri
 		s.logger().Warn("保存 DNS 账户验证结果失败", "account", account.ID, "error", err)
 	}
 	if result.OK {
-		s.Store.AddLogKey("dns", account.ID, "info", "log.dns.verify_success", map[string]any{"name": account.Name, "mode": result.Mode})
+		s.addLog(c, "dns", account.ID, "info", "log.dns.verify_success", map[string]any{"name": account.Name, "mode": result.Mode})
 		return
 	}
-	s.Store.AddLogKey("dns", account.ID, "warning", "log.dns.verify_failed", map[string]any{"name": account.Name, "message": message})
+	s.addLog(c, "dns", account.ID, "warning", "log.dns.verify_failed", map[string]any{"name": account.Name, "message": message})
 }
 
 func (s *Server) verifyDeployAccount(c *gin.Context) {
@@ -153,7 +153,7 @@ func (s *Server) verifyDeployAccount(c *gin.Context) {
 		deployCfg = service.FilterDeployConfig(def, deployCfg)
 	}
 	result := s.Manager.VerifyDeployAccount(c.Request.Context(), locale(c), account.Type, account.Config, deployCfg, body.Mode, account)
-	s.persistDeployVerify(account, result)
+	s.persistDeployVerify(c, account, result)
 	ok(c, result)
 }
 
@@ -183,7 +183,7 @@ func (s *Server) verifyDeployTarget(c *gin.Context) {
 	ok(c, result)
 }
 
-func (s *Server) persistDeployVerify(account *model.DeployAccount, result service.VerifyResult) {
+func (s *Server) persistDeployVerify(c *gin.Context, account *model.DeployAccount, result service.VerifyResult) {
 	status := verifyStatusOf(result)
 	var at *time.Time
 	if !result.VerifiedAt.IsZero() {
@@ -195,10 +195,10 @@ func (s *Server) persistDeployVerify(account *model.DeployAccount, result servic
 		s.logger().Warn("保存目标凭据验证结果失败", "account", account.ID, "error", err)
 	}
 	if result.OK {
-		s.Store.AddLogKey("deploy", account.ID, "info", "log.deploy.verify_success", map[string]any{"name": account.Name, "mode": result.Mode})
+		s.addLog(c, "deploy", account.ID, "info", "log.deploy.verify_success", map[string]any{"name": account.Name, "mode": result.Mode})
 		return
 	}
-	s.Store.AddLogKey("deploy", account.ID, "warning", "log.deploy.verify_failed", map[string]any{"name": account.Name, "message": message})
+	s.addLog(c, "deploy", account.ID, "warning", "log.deploy.verify_failed", map[string]any{"name": account.Name, "message": message})
 }
 
 // 验证结果会写入账户表；更新配置时清空旧结论，避免“验证通过”指向旧凭据。

@@ -5,8 +5,9 @@
   1. 构建前端静态资源（web/dist）
   2. 复制到 internal/webui/dist 并只保留 .gz 预压缩文件
   3. 压缩 internal/i18n/locales 到 internal/i18n/dist
-  4. 复制 plugins/plugins.json.sha256 到 internal/plugin/internal/repo/dist
-  5. 使用 CGO + embed 标签编译目标平台二进制
+  4. 按 Lua 源码自动校正 plugins 索引哈希（plugins/plugins.json）
+  5. 复制 plugins/plugins.json.sha256 到 internal/plugin/internal/repo/dist
+  6. 使用 CGO + embed 标签编译目标平台二进制
 
 目标平台默认为当前系统，可通过 --target 交叉构建：
   Windows：amd64 -> dist/lactssl.exe，其它架构 -> dist/lactssl-<arch>.exe
@@ -45,6 +46,7 @@ from src.fsutil import (
 )
 from src.gobuild import build_binary
 from src.pluginindex import read_index_hash_file
+from src.pluginfix import rebuild as rebuild_plugin_index
 from src.toolchain import binary_name, default_arch, find_cc, host_os
 
 
@@ -96,6 +98,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--no-zip",
         action="store_true",
         help="只生成二进制与校验和，不打包 zip。",
+    )
+    parser.add_argument(
+        "--skip-index-fix",
+        action="store_true",
+        help="跳过插件索引哈希自动校正，直接使用现有索引与哈希文件。",
     )
     return parser.parse_args(argv)
 
@@ -182,11 +189,29 @@ def build(args: argparse.Namespace) -> int:
         raise ScriptError(f"未找到语言包：{i18n_locales}/*.json")
     gzip_files(locale_files, i18n_embed)
 
+    # ------------------------------------------------------------------
+    # 3. 插件索引哈希：按 Lua 源码自动校正后再嵌入
+    # ------------------------------------------------------------------
+    if args.skip_index_fix:
+        write_step("跳过插件索引哈希校正")
+    else:
+        write_step("按 Lua 源码校正插件索引哈希")
+        if (
+            rebuild_plugin_index(
+                REPO_ROOT / "plugins" / "main",
+                REPO_ROOT / "plugins" / "plugins.json",
+                index_hash_src,
+                quiet=True,
+            )
+            != 0
+        ):
+            raise ScriptError("插件索引哈希校正失败，请检查插件目录后重试。")
+
     write_step("写入插件索引哈希到 internal/plugin/internal/repo/dist")
     if not index_hash_src.is_file():
         raise ScriptError(
             "缺少 plugins/plugins.json.sha256，请先运行："
-            "python scripts/verify-plugin-index.py --write"
+            "python scripts/fix-plugin-index.py --rebuild"
         )
     read_index_hash_file(index_hash_src)
     reset_dir(index_hash_embed)

@@ -64,7 +64,7 @@ func (s *Server) createACMECA(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("ca", ca.ID, "info", "log.ca.acme_ca_created", map[string]any{"name": ca.Name})
+	s.addLog(c, "ca", ca.ID, "info", "log.ca.acme_ca_created", map[string]any{"name": ca.Name})
 	ok(c, ca)
 }
 
@@ -115,7 +115,7 @@ func (s *Server) updateACMECA(c *gin.Context) {
 		_ = s.Store.DeleteSetting(service.CAAccountKeySettingKey(service.ACMECAValue(ca.ID)))
 		_ = s.Store.DeleteSetting(service.CAAccountURISettingKey(service.ACMECAValue(ca.ID)))
 	}
-	s.Store.AddLogKey("ca", ca.ID, "info", "log.ca.acme_ca_updated", map[string]any{"name": ca.Name})
+	s.addLog(c, "ca", ca.ID, "info", "log.ca.acme_ca_updated", map[string]any{"name": ca.Name})
 	updated, err := s.Store.GetACMECA(ca.ID)
 	if err != nil {
 		ok(c, ca)
@@ -145,7 +145,7 @@ func (s *Server) deleteACMECA(c *gin.Context) {
 	}
 	_ = s.Store.DeleteSetting(service.CAAccountKeySettingKey(service.ACMECAValue(id)))
 	_ = s.Store.DeleteSetting(service.CAAccountURISettingKey(service.ACMECAValue(id)))
-	s.Store.AddLogKey("ca", id, "warning", "log.ca.acme_ca_deleted", map[string]any{"name": ca.Name})
+	s.addLog(c, "ca", id, "warning", "log.ca.acme_ca_deleted", map[string]any{"name": ca.Name})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }
 
@@ -173,7 +173,7 @@ func (s *Server) registerACMECA(c *gin.Context) {
 		failErr(c, http.StatusBadGateway, err)
 		return
 	}
-	s.Store.AddLogKey("ca", id, "info", "log.ca.acme_registered", map[string]any{"ca": ca.Name, "uri": reg.AccountURI})
+	s.addLog(c, "ca", id, "info", "log.ca.acme_registered", map[string]any{"ca": ca.Name, "uri": reg.AccountURI})
 	ok(c, gin.H{
 		"message":     i18n.T(locale(c), "api.ok.eab_registered", map[string]any{"ca": ca.Name}),
 		"account_uri": reg.AccountURI,

@@ -77,7 +77,6 @@
         :strategy="strategy"
         :extra-domains="extraDomains"
         :site-domains="siteDomains"
-        :key-type="keyType"
         @update-source="updateSource"
         @remove-source="removeSource"
         @toggle-site="toggleSite"
@@ -118,7 +117,6 @@ const props = defineProps<{
   deployAccounts: DeployAccount[]
   publicCa: boolean
   noKeyStorage?: boolean
-  keyType?: string
   flowMode?: FlowMode
   challenge?: ChallengeType
   fullscreen?: boolean

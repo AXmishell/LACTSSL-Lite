@@ -16,11 +16,7 @@
     "meta.field.sites.label": "Website names",
     "meta.field.skip_verify.label": "Skip TLS verification",
     "meta.field.skip_verify.option.false": "No",
-    "meta.field.skip_verify.option.true": "Yes",
-    "meta.field.sm2_enc_cert_path.label": "SM2 encryption certificate path",
-    "meta.field.sm2_enc_key_path.label": "SM2 encryption key path",
-    "meta.field.sm2_sign_cert_path.label": "SM2 signing certificate path",
-    "meta.field.sm2_sign_key_path.label": "SM2 signing key path"
+    "meta.field.skip_verify.option.true": "Yes"
   },
   "ja-JP": {
     "meta.deploy.baota.desc": "証明書を BaoTa パネルにアップロードし、Web サイト、Docker サイト、またはパネル自身の SSL 証明書に適用します",
@@ -39,11 +35,7 @@
     "meta.field.sites.label": "サイト名",
     "meta.field.skip_verify.label": "TLS 検証をスキップ",
     "meta.field.skip_verify.option.false": "いいえ",
-    "meta.field.skip_verify.option.true": "はい",
-    "meta.field.sm2_enc_cert_path.label": "SM2 暗号化証明書のパス",
-    "meta.field.sm2_enc_key_path.label": "SM2 暗号化秘密鍵のパス",
-    "meta.field.sm2_sign_cert_path.label": "SM2 署名証明書のパス",
-    "meta.field.sm2_sign_key_path.label": "SM2 署名秘密鍵のパス"
+    "meta.field.skip_verify.option.true": "はい"
   },
   "ru-RU": {
     "meta.deploy.baota.desc": "Загружает сертификат в панель BaoTa для сайта, сайта в Docker или SSL-сертификата самой панели.",
@@ -62,11 +54,7 @@
     "meta.field.sites.label": "Названия сайтов",
     "meta.field.skip_verify.label": "Пропустить проверку TLS",
     "meta.field.skip_verify.option.false": "Нет",
-    "meta.field.skip_verify.option.true": "Да",
-    "meta.field.sm2_enc_cert_path.label": "Путь к сертификату шифрования SM2",
-    "meta.field.sm2_enc_key_path.label": "Путь к ключу шифрования SM2",
-    "meta.field.sm2_sign_cert_path.label": "Путь к сертификату подписи SM2",
-    "meta.field.sm2_sign_key_path.label": "Путь к ключу подписи SM2"
+    "meta.field.skip_verify.option.true": "Да"
   },
   "zh-CN": {
     "meta.deploy.baota.desc": "上传证书到宝塔面板，可部署到指定网站、Docker 网站或替换面板自身的 SSL 证书",
@@ -85,11 +73,7 @@
     "meta.field.sites.label": "网站名称",
     "meta.field.skip_verify.label": "跳过 TLS 校验",
     "meta.field.skip_verify.option.false": "否",
-    "meta.field.skip_verify.option.true": "是",
-    "meta.field.sm2_enc_cert_path.label": "SM2 加密证书路径",
-    "meta.field.sm2_enc_key_path.label": "SM2 加密私钥路径",
-    "meta.field.sm2_sign_cert_path.label": "SM2 签名证书路径",
-    "meta.field.sm2_sign_key_path.label": "SM2 签名私钥路径"
+    "meta.field.skip_verify.option.true": "是"
   },
   "zh-TW": {
     "meta.deploy.baota.desc": "上傳憑證到寶塔面板，可部署到指定網站、Docker 網站或取代面板本身的 SSL 憑證",
@@ -108,10 +92,6 @@
     "meta.field.sites.label": "網站名稱",
     "meta.field.skip_verify.label": "略過 TLS 驗證",
     "meta.field.skip_verify.option.false": "否",
-    "meta.field.skip_verify.option.true": "是",
-    "meta.field.sm2_enc_cert_path.label": "SM2 加密證書路徑",
-    "meta.field.sm2_enc_key_path.label": "SM2 加密私鑰路徑",
-    "meta.field.sm2_sign_cert_path.label": "SM2 簽名證書路徑",
-    "meta.field.sm2_sign_key_path.label": "SM2 簽名私鑰路徑"
+    "meta.field.skip_verify.option.true": "是"
   }
 }

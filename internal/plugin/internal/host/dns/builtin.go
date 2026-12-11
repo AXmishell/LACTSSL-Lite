@@ -8,7 +8,7 @@ import (
 
 // builtinState 保存内置 DNS 服务商元数据的兼容缓存。
 //
-// 官方实现已迁移到 Lua 插件，缓存通常为空；保留该接口用于兼容
+// 内置实现已迁移到 Lua 插件，缓存通常为空；保留该接口用于兼容
 // 插件页、历史账号脱敏与切换开关的既有调用。
 var builtinState = struct {
 	sync.RWMutex

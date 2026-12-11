@@ -220,11 +220,7 @@ func (s *Server) updateSettings(c *gin.Context) {
 	if body.touchesOutbound() && !s.requireReauthElevated(c) {
 		return
 	}
-	// 会话安全策略决定谁能继续使用现有会话，属于安全敏感配置，
-	// 同样要求当前会话处于再认证有效期内，且必须早于任何写库。
-	if body.SessionPolicy != nil && !s.requireReauthElevated(c) {
-		return
-	}
+	// 会话安全策略允许已登录管理员直接保存，不再要求会话再认证。
 	// 来源偏好与信任层数只影响后续请求的 IP 解析，不涉及出站目标或权限变更，
 	// 由管理员在设置页直接调整即可，不再强制再认证。修改后仍会影响会话 IP
 	// 绑定、登录限流与审计日志，严格 IP 策略下当前会话可能需要重新登录。
@@ -402,7 +398,7 @@ func (s *Server) updateSettings(c *gin.Context) {
 		}
 		s.setClientIPPreference(clientIPPreferenceValue)
 		if previous != clientIPPreferenceValue {
-			s.Store.AddLogKey("settings", 0, "info", "log.settings.client_ip_preference_changed", map[string]any{
+			s.addLog(c, "settings", 0, "info", "log.settings.client_ip_preference_changed", map[string]any{
 				"from": previous,
 				"to":   clientIPPreferenceValue,
 			})
@@ -422,7 +418,7 @@ func (s *Server) updateSettings(c *gin.Context) {
 			return
 		}
 	}
-	s.Store.AddLogKey("settings", 0, "info", "log.settings.updated", nil)
+	s.addLog(c, "settings", 0, "info", "log.settings.updated", nil)
 	if user != nil {
 		changes := make([]string, 0, 3)
 		if body.SecurityNotify != nil && !oldPolicy.Equal(s.Manager.LoadSecurityNotifyPolicy(user.ID)) {
@@ -502,7 +498,7 @@ func (s *Server) testMail(c *gin.Context) {
 			failErr(c, http.StatusBadRequest, err)
 			return
 		}
-		s.Store.AddLogKey("settings", 0, "info", "log.settings.test_mail_sent", map[string]any{"to": to})
+		s.addLog(c, "settings", 0, "info", "log.settings.test_mail_sent", map[string]any{"to": to})
 	}
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.test_mail_sent", nil)})
 }
@@ -539,7 +535,7 @@ func (s *Server) testChannel(c *gin.Context) {
 		failErr(c, http.StatusBadRequest, err)
 		return
 	}
-	s.Store.AddLogKey("settings", 0, "info", "log.settings.test_channel_sent", map[string]any{"channel": channel})
+	s.addLog(c, "settings", 0, "info", "log.settings.test_channel_sent", map[string]any{"channel": channel})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.test_channel_sent", nil)})
 }
 
@@ -565,7 +561,7 @@ func (s *Server) testSecurityNotify(c *gin.Context) {
 		failErr(c, http.StatusBadRequest, err)
 		return
 	}
-	s.Store.AddLogKey("settings", user.ID, "info", "log.settings.test_security_notify_sent", nil)
+	s.addLog(c, "settings", user.ID, "info", "log.settings.test_security_notify_sent", nil)
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.security_test_queued", nil)})
 }
 
@@ -595,6 +591,6 @@ func (s *Server) changeEntry(c *gin.Context) {
 		return
 	}
 	s.SetEntry(entry)
-	s.Store.AddLogKey("settings", 0, "warning", "log.settings.entry_changed", map[string]any{"entry": util.MaskSecret(entry)})
+	s.addLog(c, "settings", 0, "warning", "log.settings.entry_changed", map[string]any{"entry": util.MaskSecret(entry)})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.entry_updated", nil)})
 }

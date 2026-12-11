@@ -274,7 +274,7 @@ func (s *Server) deleteCertificate(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("cert", id, "warning", "log.cert.deleted", nil)
+	s.addLog(c, "cert", id, "warning", "log.cert.deleted", nil)
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }
 
@@ -357,7 +357,7 @@ func (s *Server) cleanupCertificates(c *gin.Context) {
 		return
 	}
 	if deleted > 0 {
-		s.Store.AddLogKey("cert", 0, "warning", "log.cert.cleaned", map[string]any{"count": deleted})
+		s.addLog(c, "cert", 0, "warning", "log.cert.cleaned", map[string]any{"count": deleted})
 	}
 	ok(c, gin.H{
 		"deleted": deleted,
@@ -395,7 +395,7 @@ func (s *Server) clearDeployments(c *gin.Context) {
 		return
 	}
 	if count > 0 {
-		s.Store.AddLogKey("deploy", 0, "warning", "log.deploy.records_cleared", map[string]any{"count": count})
+		s.addLog(c, "deploy", 0, "warning", "log.deploy.records_cleared", map[string]any{"count": count})
 	}
 	ok(c, gin.H{"deleted": count})
 }
@@ -511,8 +511,7 @@ func (s *Server) deployCertificate(c *gin.Context) {
 		failKey(c, http.StatusNotFound, "api.error.cert_not_found")
 		return
 	}
-	// SM2 双证书不再整体拒绝：不支持的目标会在部署时只下发 ECC/RSA 主证书，
-	// 并在部署记录与日志中明确提示。
+	// SM2 双证书仅保存在证书库，部署时只下发 ECC/RSA 主证书。
 	// ACME Server 签发的证书没有服务端私钥，部署插件通常需要
 	// 私钥才能完成目标站点更新，这里统一拒绝，避免部分部署后才失败。
 	if !cert.KeyAvailable {
@@ -575,19 +574,15 @@ func (s *Server) deployToTarget(c *gin.Context, cert *model.Certificate, account
 		Status:          "success",
 		Message:         i18n.Encode("deploy.success_manual", nil),
 	}
-	fallbackSM2, err := s.Manager.DeployContextWithSM2Fallback(c.Request.Context(), cert, account, deployCfg)
+	err := s.Manager.DeployContext(c.Request.Context(), cert, account, deployCfg)
 	if err != nil {
 		result["success"] = false
 		result["message"] = i18n.ErrorText(locale(c), err)
 		record.Status = "failed"
 		record.Message = truncateText(i18n.EncodeError(err), 800)
-		s.Store.AddLogKey("deploy", cert.TaskID, "error", "log.deploy.manual_failed", map[string]any{"account": account.Name, "message": i18n.ErrorText(locale(c), err)})
-	} else if fallbackSM2 {
-		result["message"] = i18n.T(locale(c), "deploy.success_sm2_fallback", nil)
-		record.Message = i18n.Encode("deploy.success_sm2_fallback", nil)
-		s.Store.AddLogKey("deploy", cert.TaskID, "warning", "log.deploy.sm2_fallback_ecc_only_manual", map[string]any{"account": account.Name})
+		s.addLog(c, "deploy", cert.TaskID, "error", "log.deploy.manual_failed", map[string]any{"account": account.Name, "message": i18n.ErrorText(locale(c), err)})
 	} else {
-		s.Store.AddLogKey("deploy", cert.TaskID, "success", "log.deploy.manual_success", map[string]any{"account": account.Name})
+		s.addLog(c, "deploy", cert.TaskID, "success", "log.deploy.manual_success", map[string]any{"account": account.Name})
 	}
 	_ = s.Store.CreateDeployRecord(record)
 	return result

@@ -13,9 +13,8 @@ plugin.manifest = {
     { name = "planner", version = "1", methods = { "plan" } },
     { name = "options", version = "1", methods = { "options" } },
     { name = "challenger", version = "1", methods = { "challenge" } },
-    { name = "sm2.deploy", version = "1" },
   },
-  permissions = { "crypto:sm2", "network:http", "network:https", "network:private" },
+  permissions = { "network:http", "network:https", "network:private" },
   metadata = {
     deployers = {
       {
@@ -82,30 +81,6 @@ plugin.manifest = {
             },
             type = "text",
           },
-          {
-            key = "sm2_sign_cert_path",
-            label = "",
-            label_key = "meta.field.sm2_sign_cert_path.label",
-            type = "text",
-          },
-          {
-            key = "sm2_sign_key_path",
-            label = "",
-            label_key = "meta.field.sm2_sign_key_path.label",
-            type = "text",
-          },
-          {
-            key = "sm2_enc_cert_path",
-            label = "",
-            label_key = "meta.field.sm2_enc_cert_path.label",
-            type = "text",
-          },
-          {
-            key = "sm2_enc_key_path",
-            label = "",
-            label_key = "meta.field.sm2_enc_key_path.label",
-            type = "text",
-          },
         },
         fields = {
           {
@@ -160,9 +135,6 @@ local function merge(auth, config)
   return out
 end
 
--- 在 SM2 双证书部署时写入签名/加密证书与私钥；函数体在文件后部赋值。
-local deploy_sm2_files
-
 local function base_url(cfg)
   return lactssl.util.trim_right(lactssl.cfg.string(cfg, "panel_url", ""), "/")
 end
@@ -179,7 +151,7 @@ local function request_raw(cfg, api_path, action, data)
   local endpoint = base .. api_path
   if action and action ~= "" then
     endpoint = endpoint .. "?action=" .. lactssl.encoding.url_encode(action)
-    -- 官方文档要求 action 放在表单体中；同时保留 query 以兼容旧版面板。
+    -- 接口文档要求 action 放在表单体中；同时保留 query 以兼容旧版面板。
     data.action = action
   end
   local response, err = lactssl.http.request({
@@ -423,11 +395,7 @@ function plugin.deploy(ctx)
   if target == "site" then
     local ok, err = deploy_site(cfg, cert)
     if err then return nil, err end
-    local sm2_err = deploy_sm2_files(cfg, cert)
-    if sm2_err then return nil, sm2_err end
     return ok
-  elseif type(cert.sm2) == "table" then
-    return nil, "SM2 dual certificates are only supported for the site target"
   elseif target == "docker" then
     return deploy_docker(cfg, ctx.certificate or {})
   elseif target == "panel" then
@@ -580,94 +548,6 @@ end
 local function ensure_file(cfg, file_path)
   local _, err = panel_call(cfg, "/files", "CreateFile", { path = file_path })
   if err and not error_means_exists(err) then return err end
-  return nil
-end
-
--- 宝塔站点证书默认目录；SM2 路径未显式配置时写入该目录。
--- 站点名称来自面板 plan，必须拒绝路径分隔符，避免拼出证书目录之外。
-local function default_sm2_paths(site_name)
-  local name = lactssl.util.trim(tostring(site_name or ""))
-  if name == "" then return nil end
-  if string.find(name, "/", 1, true) or string.find(name, "\\", 1, true) or string.find(name, "..", 1, true) then
-    return nil
-  end
-  local dir = "/www/server/panel/vhost/cert/" .. name
-  return {
-    dir .. "/sm2_sign.pem",
-    dir .. "/sm2_sign.key",
-    dir .. "/sm2_enc.pem",
-    dir .. "/sm2_enc.key",
-  }
-end
-
-local function write_sm2_files(cfg, paths, sm2)
-  local files = {
-    { path = paths[1], data = sm2.sign_fullchain_pem or sm2.sign_cert_pem or "" },
-    { path = paths[2], data = sm2.sign_key_pem or "" },
-    { path = paths[3], data = sm2.enc_fullchain_pem or sm2.enc_cert_pem or "" },
-    { path = paths[4], data = sm2.enc_key_pem or "" },
-  }
-  for _, file in ipairs(files) do
-    file.path = lactssl.util.trim(tostring(file.path or ""))
-    if file.path == "" then
-      return "SM2 certificate paths are required when deploying an SM2 bundle"
-    end
-    if string.find(file.path, "..", 1, true) then
-      return "invalid SM2 certificate path"
-    end
-    if lactssl.util.trim(tostring(file.data or "")) == "" then
-      return "SM2 certificate or key content is empty"
-    end
-  end
-  for _, file in ipairs(files) do
-    local dir = string.match(file.path, "^(.*)/[^/]+$")
-    if dir and dir ~= "" then
-      local dir_err = ensure_dir(cfg, dir)
-      if dir_err then return dir_err end
-    end
-    local file_err = ensure_file(cfg, file.path)
-    if file_err then return file_err end
-    local _, save_err = panel_call(cfg, "/files", "SaveFileBody", {
-      path = file.path,
-      data = file.data,
-      encoding = "utf-8",
-    })
-    if save_err then return save_err end
-  end
-  return nil
-end
-
-deploy_sm2_files = function(cfg, cert)
-  local sm2 = cert.sm2
-  if type(sm2) ~= "table" then return nil end
-  local configured = {
-    lactssl.cfg.string(cfg, "sm2_sign_cert_path", ""),
-    lactssl.cfg.string(cfg, "sm2_sign_key_path", ""),
-    lactssl.cfg.string(cfg, "sm2_enc_cert_path", ""),
-    lactssl.cfg.string(cfg, "sm2_enc_key_path", ""),
-  }
-  local set_count = 0
-  for _, value in ipairs(configured) do
-    if lactssl.util.trim(tostring(value or "")) ~= "" then
-      set_count = set_count + 1
-    end
-  end
-  -- 显式配置优先；只要填写了任意一项，就要求四项齐全，避免部分覆盖。
-  if set_count > 0 then
-    return write_sm2_files(cfg, configured, sm2)
-  end
-  local sites = lactssl.cfg.list(cfg, "sites")
-  if #sites == 0 then
-    return "SM2 certificate paths are required when deploying an SM2 bundle"
-  end
-  for _, site in ipairs(sites) do
-    local paths = default_sm2_paths(site)
-    if not paths then
-      return "invalid SM2 certificate path"
-    end
-    local err = write_sm2_files(cfg, paths, sm2)
-    if err then return err end
-  end
   return nil
 end
 

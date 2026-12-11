@@ -17,7 +17,7 @@ import (
 
 // ensureSchema 创建缺失的表与索引。所有语句都是 IF NOT EXISTS，可重复执行。
 func ensureSchema(conn *Handle) error {
-	if err := ensureLogsCategoryColumn(conn); err != nil {
+	if err := ensureLogsColumns(conn); err != nil {
 		return err
 	}
 	if err := ensurePrivateCAIssuingColumn(conn); err != nil {
@@ -37,9 +37,9 @@ func ensureSchema(conn *Handle) error {
 	return nil
 }
 
-// ensureLogsCategoryColumn 为旧库中已存在但缺少 category 列的 logs 表补列。
+// ensureLogsColumns 为旧库中已存在但缺少 category/ip 列的 logs 表补列。
 // 全新库不会命中这里，交给后续的 CREATE TABLE 建表。
-func ensureLogsCategoryColumn(conn *Handle) error {
+func ensureLogsColumns(conn *Handle) error {
 	var table string
 	err := conn.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='logs'`).Scan(&table)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -52,8 +52,7 @@ func ensureLogsCategoryColumn(conn *Handle) error {
 	if err != nil {
 		return fmt.Errorf("读取 logs 表结构失败: %w", err)
 	}
-	defer rows.Close()
-	hasCategory := false
+	columns := map[string]bool{}
 	for rows.Next() {
 		var (
 			cid       int
@@ -64,13 +63,13 @@ func ensureLogsCategoryColumn(conn *Handle) error {
 			pk        int
 		)
 		if err := rows.Scan(&cid, &name, &columnTyp, &notNull, &defaultV, &pk); err != nil {
+			_ = rows.Close()
 			return fmt.Errorf("读取 logs 表结构失败: %w", err)
 		}
-		if name == "category" {
-			hasCategory = true
-		}
+		columns[name] = true
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
 		return fmt.Errorf("读取 logs 表结构失败: %w", err)
 	}
 	// 显式关闭结果集再执行 ALTER。连接池限制为 1，虽然后续 Next 返回 false
@@ -78,11 +77,15 @@ func ensureLogsCategoryColumn(conn *Handle) error {
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("读取 logs 表结构失败: %w", err)
 	}
-	if hasCategory {
-		return nil
+	if !columns["category"] {
+		if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN category TEXT NOT NULL DEFAULT 'operation'`); err != nil {
+			return fmt.Errorf("为 logs 表补充 category 列失败: %w", err)
+		}
 	}
-	if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN category TEXT NOT NULL DEFAULT 'operation'`); err != nil {
-		return fmt.Errorf("为 logs 表补充 category 列失败: %w", err)
+	if !columns["ip"] {
+		if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN ip TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("为 logs 表补充 ip 列失败: %w", err)
+		}
 	}
 	return nil
 }

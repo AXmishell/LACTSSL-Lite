@@ -566,7 +566,7 @@ func nearestExistingRemoteDir(client *sftp.Client, dir string) (string, bool) {
 	}
 }
 
-// verifyPluginDeploy 调用插件可选实现的 Verifier；当前官方插件尚未实现，
+// verifyPluginDeploy 调用插件可选实现的 Verifier；当前插件尚未实现，
 // 返回 unsupported 让用户明确知道“不是权限失败，而是插件版本不支持”。
 func verifyPluginDeploy(ctx context.Context, loc i18n.Locale, res *VerifyResult, canonical, accountType string, auth, merged map[string]string, account *model.DeployAccount) {
 	deployer, found := pluginapi.LookupDeployer(canonical)

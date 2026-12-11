@@ -287,7 +287,8 @@ const (
 )
 
 // LogEntry 是统一的日志记录。业务日志与进程日志都落入 logs 表：
-//   - 业务日志：Category=operation，Source 为业务来源，Message 是 i18n 信封；
+//   - 业务日志：Category=operation，Source 为业务来源，Message 是 i18n 信封，
+//     IP 记录触发操作的客户端地址（后台任务为空）；
 //   - 进程日志：Category=runtime，Source 为组件名，Fields 是结构化字段 JSON。
 type LogEntry struct {
 	ID        int64     `json:"id"`
@@ -299,6 +300,7 @@ type LogEntry struct {
 	Message   string    `json:"message"`
 	Fields    string    `json:"-"`
 	RequestID string    `json:"request_id,omitempty"`
+	IP        string    `json:"ip,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

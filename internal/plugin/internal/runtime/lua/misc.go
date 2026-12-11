@@ -27,7 +27,7 @@ import (
 // 支持 ZoTrus 风格的自定义记录：传入 recordName/recordValue 时直接返回该记录，
 // recordType 缺省为 TXT；未传 recordName 时回退到运行时注入的全局
 // __lactssl_record，从而让只写两参的旧脚本也能处理宿主下发的 record_* 字段。
-// 官方脚本在普通 ACME 流程中会把 ctx.record_name 等字段传成 nil，此时同样
+// 脚本在普通 ACME 流程中会把 ctx.record_name 等字段传成 nil，此时同样
 // 回退到全局记录（标准 _acme-challenge TXT），保持历史行为。
 func acmeModule(L *glua.LState) *glua.LTable {
 	module := L.NewTable()
@@ -41,7 +41,7 @@ func acmeModule(L *glua.LState) *glua.LTable {
 		recordRelativeName := ""
 		recordTTL := 0
 		if recordName == "" {
-			// 旧脚本只传两参（或官方脚本传 3 个 nil）时，从运行时注入的
+			// 旧脚本只传两参（或脚本传 3 个 nil）时，从运行时注入的
 			// 全局记录读取宿主下发的字段。
 			if record, ok := L.GetGlobal("__lactssl_record").(*glua.LTable); ok {
 				recordName = strings.TrimSpace(glua.LVAsString(record.RawGetString("name")))

@@ -126,9 +126,6 @@
                 @update:model-value="updateSourceConfig"
               />
             </el-form>
-            <div v-if="keyType === 'sm2'" class="tf-warning-row">
-              {{ t('tasks.keyTypeSM2DeployHint') }}
-            </div>
           </section>
 
           <section class="tf-section">
@@ -366,7 +363,6 @@ const props = defineProps<{
   strategy: CertStrategy
   extraDomains: Record<string, string[]>
   siteDomains: Record<string, string[]>
-  keyType?: string
 }>()
 
 const emit = defineEmits<{

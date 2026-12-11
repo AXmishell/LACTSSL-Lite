@@ -24,7 +24,7 @@ type caConfigView struct {
 	Registered bool   `json:"registered"`
 	AccountURI string `json:"account_uri,omitempty"`
 	IsDefault  bool   `json:"is_default"`
-	// RateLimit 仅用于展示公共 CA 官方公布的速率限制参考值，不参与任何限流逻辑。
+	// RateLimit 仅用于展示公共 CA 公布的速率限制参考值，不参与任何限流逻辑。
 	RateLimit caref.Profile `json:"rate_limit_reference"`
 }
 
@@ -85,7 +85,7 @@ func (s *Server) updateCAConfig(c *gin.Context) {
 		_ = s.Store.DeleteSetting(hmacKey)
 		_ = s.Store.DeleteSetting(service.CAAccountKeySettingKey(ca.Value))
 		_ = s.Store.DeleteSetting(service.CAAccountURISettingKey(ca.Value))
-		s.Store.AddLogKey("settings", 0, "warning", "log.ca.eab_cleared", map[string]any{"ca": ca.Label})
+		s.addLog(c, "settings", 0, "warning", "log.ca.eab_cleared", map[string]any{"ca": ca.Label})
 		ok(c, gin.H{"message": i18n.T(current, "api.ok.eab_cleared", nil)})
 		return
 	}
@@ -115,7 +115,7 @@ func (s *Server) updateCAConfig(c *gin.Context) {
 		_ = s.Store.DeleteSetting(service.CAAccountKeySettingKey(ca.Value))
 		_ = s.Store.DeleteSetting(service.CAAccountURISettingKey(ca.Value))
 	}
-	s.Store.AddLogKey("settings", 0, "info", "log.ca.eab_updated", map[string]any{"ca": ca.Label})
+	s.addLog(c, "settings", 0, "info", "log.ca.eab_updated", map[string]any{"ca": ca.Label})
 	ok(c, gin.H{"message": i18n.T(current, "api.ok.eab_saved", nil)})
 }
 
@@ -147,7 +147,7 @@ func (s *Server) registerCAConfig(c *gin.Context) {
 		failErr(c, http.StatusBadGateway, err)
 		return
 	}
-	s.Store.AddLogKey("ca", 0, "info", "log.ca.acme_registered", map[string]any{"ca": ca.Label, "uri": reg.AccountURI})
+	s.addLog(c, "ca", 0, "info", "log.ca.acme_registered", map[string]any{"ca": ca.Label, "uri": reg.AccountURI})
 	ok(c, gin.H{
 		"message":     i18n.T(current, "api.ok.eab_registered", map[string]any{"ca": ca.Label}),
 		"account_uri": reg.AccountURI,

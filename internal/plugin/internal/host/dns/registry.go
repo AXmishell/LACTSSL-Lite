@@ -1,6 +1,6 @@
 // Package dnsplugin 提供 DNS 服务商插件注册表。
 //
-// 官方与上传实现都以 Lua 插件脚本形式提供，由 Discover 在启动或手动重扫时
+// 内置与上传实现都以 Lua 插件脚本形式提供，由 Discover 在启动或手动重扫时
 // 注册；主程序不再包含 in-process Go DNS provider。
 package dnsplugin
 

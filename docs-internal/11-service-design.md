@@ -372,7 +372,7 @@ DNS 记录：
 `ParsePEMPrivateKey`（PKCS#8/PKCS#1/SEC1）、`ParsePEMBundle`、
 `CreateCSR`（DNS/IP SAN、OCSP Must-Staple）。
 
-`internal/caref` 的 `rate_limits.yaml` 只是公共 CA 官方限速参考，
+`internal/caref` 的 `rate_limits.yaml` 只是公共 CA 限速参考，
 不参与调度、重试或失败切换；真实管理端限流在 `internal/ratelimit`。
 
 ## 7. DNS 子系统
@@ -491,16 +491,17 @@ DNS 记录：
 
 ### 8.3 执行
 
-`DeployContextWithSM2Fallback`：
+`DeployContext`：
 
 1. 校验证书/全链/私钥；
 2. 复核证书链；
 3. 补全合并目标的部署对象；
 4. `deployerFor`；
 5. 旧插件不支持新部署对象时回退旧 ID；
-6. SM2 fallback：目标不支持双证书时只部署 ECC/RSA 主证书，
-   返回 `fallbackSM2=true`；
-7. 构造 `DeployRequest`。
+6. 构造 `DeployRequest`。
+
+SM2 双证书只保存在证书库，不参与部署：普通部署始终只下发 ECC/RSA
+主证书，签名/加密证书由用户在证书详情页下载。
 
 内置 `local`：
 
@@ -508,13 +509,13 @@ DNS 记录：
 - `validateLocalDeployPaths` 拒绝数据目录、配置目录、程序目录、
   `/proc`、`/sys`、`/dev/fd` 等；
 - 原子写入（证书 0644，私钥 0600）；
-- SM2 额外文件；`reload_command` 用受限环境执行。
+- `reload_command` 用受限环境执行。
 
 内置 `ssh`：
 
 - 密码/私钥认证；默认拒绝未知主机密钥（必须指纹或显式 TOFU）；
 - SFTP 临时文件、chmod、备份旧文件、替换、失败回滚；
-- SM2 额外文件；远端 reload；
+- 远端 reload；
 - `runCommand` 2 分钟超时、独立进程组、取消杀组、环境白名单、
   输出截断 64 KiB。
 
@@ -527,10 +528,10 @@ DNS 记录：
 
 `deployOne`：创建 `DeployRecord`，调用部署，写成功/失败与日志；
 local 记录的 `DeployAccountID=0`、`AccountName` 为本地文件当前语言名；
-SM2 fallback/成功有明确提示。
+SM2 证书包只保留在证书库，不参与部署。
 
 `deployTargetGroup`：按站点账户分组；多值字段一次提交整组，
-单值字段逐站点部署；统计 deployed/failed/SM2。
+单值字段逐站点部署；统计 deployed/failed。
 
 ### 8.5 批量部署
 
@@ -661,7 +662,7 @@ HTML 邮件；头换行清理；45s 超时；`writer.Close()` 成功即视为投
 | 新增特殊协议 CA | 参考 `internal/acme/zotrus` 实现客户端，在 `runApplyForDomainsChallenge` 加分支；错误需能被 `rateLimitErrorFrom`/`shouldFailoverCA` 识别。 |
 | 新增私有 CA 类型 | 扩展 `normalizePrivateCAKeyType`/`generateCAKey`/签发路径（当前仅 ECDSA/RSA）。 |
 | 新增 CA Pool 策略 | `SelectCACandidates` + `CAPoolStrategy*`。 |
-| 新增部署目标 | Lua 插件（`deployer`，可选 `planner`/`options`/`challenger`/`sm2.deploy`）；或 `builtinDeployers` + `DeployTypes`。 |
+| 新增部署目标 | Lua 插件（`deployer`，可选 `planner`/`options`/`challenger`）；或 `builtinDeployers` + `DeployTypes`。 |
 | 新增 DNS 服务商 | Lua 插件（`dns.provider`，可选 `dns.records`/`verify`）。 |
 | 新增通知渠道 | Lua 插件（`notifier`）。 |
 | 新增目标流程策略 | `model.Strategy*` + `RecommendCertStrategy`/`BuildCertGroups`。 |

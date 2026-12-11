@@ -1632,7 +1632,22 @@ func (s *Store) AddLog(source string, refID int64, level, message string) {
 
 // AddLogKey 写入一条语言无关的结构化日志，读取时按请求语言渲染。
 func (s *Store) AddLogKey(source string, refID int64, level, key string, params map[string]any) {
-	s.AddLog(source, refID, level, i18n.Encode(key, params))
+	s.AddLogKeyWithIP("", source, refID, level, key, params)
+}
+
+// AddLogKeyWithIP 写入一条附带客户端 IP 的结构化操作日志。
+// 仅用于经过 HTTP 请求的调用方；后台任务仍使用 AddLogKey。
+func (s *Store) AddLogKeyWithIP(ip, source string, refID int64, level, key string, params map[string]any) {
+	_ = s.AddLogEvent(model.LogEntry{
+		Category:  model.LogCategoryOperation,
+		Source:    source,
+		RefType:   source,
+		RefID:     refID,
+		Level:     level,
+		Message:   i18n.Encode(key, params),
+		IP:        ip,
+		CreatedAt: nowUTC(),
+	})
 }
 
 // AddLogEvent 写入一条统一日志。Category 为空时按操作日志处理，
@@ -1668,7 +1683,7 @@ func (s *Store) AddLogEvent(entry model.LogEntry) error {
 		return nil
 	}
 	_, err = s.DB.Exec(
-		`INSERT INTO logs(category,source,ref_type,ref_id,level,message,fields,request_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO logs(category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
 		util.TruncateRunes(category, 16),
 		util.TruncateRunes(source, 64),
 		util.TruncateRunes(refType, 32),
@@ -1677,9 +1692,82 @@ func (s *Store) AddLogEvent(entry model.LogEntry) error {
 		entry.Message,
 		entry.Fields,
 		util.TruncateRunes(entry.RequestID, 64),
+		util.TruncateRunes(strings.TrimSpace(entry.IP), 64),
 		createdAt.UTC(),
 	)
 	return err
+}
+
+// schedulerOperationLogKeys 是历史版本写入操作日志的调度器启停消息键。
+var schedulerOperationLogKeys = map[string]bool{
+	"log.system.scheduler_started": true,
+	"log.system.scheduler_stopped": true,
+}
+
+// schedulerLegacyTexts 是 i18n 改造前直接存储的默认语言调度器启停文本。
+var schedulerLegacyTexts = map[string]bool{
+	"后台调度器已启动": true,
+	"后台调度器已停止": true,
+}
+
+// MigrateSchedulerOperationLogs 把历史遗留的调度器启停记录从操作日志迁移到系统日志。
+// 迁移后统一使用 service 组件和纯文本消息，便于在「系统日志」页面直接查看。
+// 只处理 source='system' 的记录，重复执行不会产生副作用。
+func (s *Store) MigrateSchedulerOperationLogs() (int64, error) {
+	rows, err := s.DB.Query(
+		`SELECT id,message FROM logs WHERE category=? AND source=?`,
+		model.LogCategoryOperation, "system",
+	)
+	if err != nil {
+		return 0, err
+	}
+	type schedulerLog struct {
+		id      int64
+		message string
+	}
+	items := make([]schedulerLog, 0)
+	for rows.Next() {
+		var item schedulerLog
+		if err := rows.Scan(&item.id, &item.message); err != nil {
+			_ = rows.Close()
+			return 0, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return 0, err
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+
+	var updated int64
+	for _, item := range items {
+		key, _, encoded := i18n.Decode(item.message)
+		message := ""
+		switch {
+		case encoded && schedulerOperationLogKeys[key]:
+			message = i18n.Render(i18n.Default, item.message)
+		case schedulerLegacyTexts[item.message]:
+			message = item.message
+		default:
+			continue
+		}
+		result, err := s.DB.Exec(
+			`UPDATE logs SET category=?,source=?,ref_type='',level=?,message=? WHERE id=? AND category=?`,
+			model.LogCategoryRuntime, "service", "info", message, item.id, model.LogCategoryOperation,
+		)
+		if err != nil {
+			return updated, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return updated, err
+		}
+		updated += affected
+	}
+	return updated, nil
 }
 
 // ListLogsByRef 查询某个任务或对象的操作日志。
@@ -1688,7 +1776,7 @@ func (s *Store) ListLogsByRef(source string, refID int64, limit int) ([]model.Lo
 		limit = 200
 	}
 	rows, err := s.DB.Query(
-		`SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,created_at
+		`SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at
 		 FROM logs WHERE category=? AND source=? AND ref_id=?
 		 ORDER BY created_at DESC, id DESC LIMIT ?`,
 		model.LogCategoryOperation, source, refID, limit,
@@ -1812,7 +1900,7 @@ func (s *Store) ListLogsFiltered(filter LogFilter, limit, offset int) ([]model.L
 	}
 	args := append(append([]any{}, whereArgs...), limit, offset)
 	rows, err := s.DB.Query(
-		`SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,created_at
+		`SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at
 		 FROM logs`+where+` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
 		args...,
 	)
@@ -1924,7 +2012,7 @@ func (s *Store) ExportLogs(filter LogFilter, maxID, beforeID int64, limit int) (
 		clauses = append(clauses, strings.TrimPrefix(where, " WHERE "))
 		args = append(args, whereArgs...)
 	}
-	sql := `SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,created_at
+	sql := `SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at
 		FROM logs WHERE ` + strings.Join(clauses, " AND ") + ` ORDER BY id DESC LIMIT ?`
 	args = append(args, limit)
 	rows, err := s.DB.Query(sql, args...)
@@ -1956,6 +2044,7 @@ func scanLogEntry(scanner interface{ Scan(...any) error }) (model.LogEntry, erro
 		&entry.Message,
 		&entry.Fields,
 		&entry.RequestID,
+		&entry.IP,
 		&entry.CreatedAt,
 	)
 	return entry, err
@@ -2049,8 +2138,8 @@ func (s *Store) AddSystemLogs(entries []model.SystemLogEntry) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	stmt, err := tx.Prepare(
-		`INSERT INTO logs(category,source,ref_type,ref_id,level,message,fields,request_id,created_at)
-		 VALUES(?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO logs(category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?)`,
 	)
 	if err != nil {
 		return err
@@ -2078,6 +2167,7 @@ func (s *Store) AddSystemLogs(entries []model.SystemLogEntry) error {
 			util.TruncateRunes(entry.Message, 2000),
 			util.TruncateRunes(entry.Fields, 64000),
 			util.TruncateRunes(strings.TrimSpace(entry.RequestID), 64),
+			"",
 			createdAt.UTC(),
 		); err != nil {
 			return err

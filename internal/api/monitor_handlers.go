@@ -172,7 +172,7 @@ func (s *Server) createMonitor(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("monitor", monitor.ID, "info", "log.monitor.created", map[string]any{"target": monitor.Target})
+	s.addLog(c, "monitor", monitor.ID, "info", "log.monitor.created", map[string]any{"target": monitor.Target})
 	if monitor.Enabled {
 		s.goSafe("monitor-check", func() { _ = s.Manager.CheckMonitor(monitor.ID) })
 	}

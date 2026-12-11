@@ -50,7 +50,7 @@ internal/api        Gin 路由、中间件、处理器、SPA 托管
 | `internal/webui` | embed 前端资源 | `assets_embed.go`、`assets_dev.go` |
 | `internal/util` | 通用工具、旧版 v1 加密 | `util` 包 |
 | `web` | Vue 3 SPA | 见 09 |
-| `plugins` | 官方 Lua 插件源码与索引 | `plugins.json`、`main/{dns,deploy,notify}` |
+| `plugins` | Lua 插件源码与索引 | `plugins.json`、`main/{dns,deploy,notify}` |
 
 ## 3. 启动流程
 
@@ -199,14 +199,14 @@ requestID → resolveClientIP → accessLog → recovery → bodyLimit
 
 ## 8. 插件运行时
 
-- 三类：DNS、部署、通知。官方 DNS/部署/通知能力均由 Lua 插件提供；
+- 三类：DNS、部署、通知。DNS/部署/通知能力均由 Lua 插件提供；
   `local`/`ssh` 是业务层内置部署类型，不经过插件注册表。
   外部 Lua 插件通过子进程 + stdin/stdout JSON 协议执行。
 - 契约 `lactssl.plugin/v2` 声明 kind/id/version/runtime/interfaces/permissions/metadata。
 - 权限未声明时对应 `lactssl.*` 模块不注册；manifest 阶段禁止网络。
 - `strict` 沙箱在 Linux 使用 Landlock + `no_new_privs` + rlimit；
   其他平台降级为 basic。strict 不含 seccomp/网络命名空间/降权。
-- 官方仓库安装会校验 Lua 与配套文件的 SHA-256，配套哈希来自 Lua 首行注释。
+- 仓库安装会校验 Lua 的 SHA-256；配套文件不做哈希校验。
 
 详见 [05-plugin-system.md](05-plugin-system.md)。
 
@@ -215,7 +215,7 @@ requestID → resolveClientIP → accessLog → recovery → bodyLimit
 | 需求 | 推荐方式 |
 | --- | --- |
 | 新增 DNS 服务商 | 写 Lua DNS 插件（`dns.provider` / `dns.records`），或实现 Go `DNSPlugin` 并注册。 |
-| 新增部署目标 | 写 Lua 部署插件（`deployer`，按需 `planner`/`options`/`challenger`/`sm2.deploy`）。 |
+| 新增部署目标 | 写 Lua 部署插件（`deployer`，按需 `planner`/`options`/`challenger`）。 |
 | 新增通知渠道 | 写 Lua 通知插件（`notifier`）。 |
 | 新增公共 CA | 设置页添加自定义 ACME CA（`acme_cas`），或接入 CA 池。 |
 | 新增私有 CA 能力 | `internal/service/privateca*.go` + `internal/certcrypto`。 |

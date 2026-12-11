@@ -313,6 +313,7 @@ SM2 双证书订单的附加材料，`order_id` 主键；签名/加密两套
 | `message` | 业务日志是 i18n 信封文本；系统日志是消息。 |
 | `fields` | 结构化字段 JSON（系统日志）。 |
 | `request_id` | 请求关联 ID。 |
+| `ip` | 触发操作的客户端 IP；后台任务与系统日志为空。 |
 | `created_at` | UTC。 |
 
 索引按 `category` 前缀设计：`(category,created_at,id)`、

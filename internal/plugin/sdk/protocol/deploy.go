@@ -97,7 +97,7 @@ type Deployer struct {
 
 // DeployField 描述外部部署目标的配置字段。
 // LabelKey/PlaceholderKey/HelpKey 的文案由插件自己的 i18n.json（或 manifest
-// 中的 *_i18n 覆盖表）提供，宿主不再从官方语言包解析；
+// 中的 *_i18n 覆盖表）提供，宿主不再从内置语言包解析；
 // 第三方插件也可以直接使用 Label/Placeholder/Help 字面量。
 type DeployField struct {
 	Key             string            `json:"key"`

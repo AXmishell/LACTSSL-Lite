@@ -34,7 +34,7 @@ const (
 	// legacyFilesCommentPrefix 是旧版写入 Lua 首行的配套文件哈希注释前缀。
 	// 仅用于校正时删除历史注释，不再生成或校验。
 	legacyFilesCommentPrefix = "-- lactssl-plugin-files: "
-	// defaultBaseURL 是官方插件仓库索引声明的原始文件下载基地址。
+	// defaultBaseURL 是插件仓库索引声明的原始文件下载基地址。
 	defaultBaseURL = "https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins/"
 )
 

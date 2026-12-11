@@ -62,7 +62,7 @@ func (s *Server) pluginManagerOptions() pluginapi.ManagerOptions {
 				}
 				return ids
 			case pluginapi.KindNotify:
-				// 官方通知渠道已改为 Lua 脚本，不再用 Go 内置 ID 保留命名空间。
+				// 内置通知渠道已改为 Lua 脚本，不再用 Go 内置 ID 保留命名空间。
 				return nil
 			default:
 				return nil

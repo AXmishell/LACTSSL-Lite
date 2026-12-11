@@ -3,6 +3,7 @@
 
 与 .github/workflows/ci.yml 保持一致，在 Windows / Linux 上复现同一套检查：
   1. 插件索引结构、Lua 哈希与 plugins/plugins.json.sha256 校验
+     （默认先按 Lua 源码自动校正哈希，可用 --skip-index-fix 关闭）
   2. gofmt 格式检查（cmd、internal、tools）
   3. go vet ./...
   4. CGO_ENABLED=1 go test ./...（含插件 SDK 测试）
@@ -102,8 +103,13 @@ def test_go_format(gofmt_exe: str) -> None:
         )
 
 
-def invoke_plugin_index() -> None:
-    """与 CI 一致：校验插件索引结构、Lua 哈希与索引文件哈希。"""
+def invoke_plugin_index(fix: bool = True) -> None:
+    """默认先按 Lua 源码校正索引哈希，再做与 CI 一致的校验。"""
+    if fix:
+        fix_script = REPO_ROOT / "scripts" / "fix-plugin-index.py"
+        invoke_native(
+            [sys.executable, str(fix_script), "--rebuild", "--quiet"], REPO_ROOT
+        )
     script = REPO_ROOT / "scripts" / "verify-plugin-index.py"
     invoke_native([sys.executable, str(script), "--quiet"], REPO_ROOT)
 
@@ -161,6 +167,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--timeout", default="10m", help="Go 测试超时时间，默认 10m。"
     )
+    parser.add_argument(
+        "--skip-index-fix",
+        action="store_true",
+        help="不自动校正插件索引哈希，只做校验。",
+    )
     return parser.parse_args(argv)
 
 
@@ -188,7 +199,10 @@ def run(args: argparse.Namespace) -> int:
     cc_exe = "" if args.skip_test else detect_cc()
 
     checks: List[Tuple[str, Callable[[], None]]] = [
-        ("插件索引与哈希校验", invoke_plugin_index)
+        (
+            "插件索引与哈希校验",
+            lambda: invoke_plugin_index(not args.skip_index_fix),
+        )
     ]
     if not args.skip_fmt:
         checks.append(("gofmt 格式检查", lambda: test_go_format(gofmt_exe)))

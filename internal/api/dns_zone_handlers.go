@@ -103,7 +103,7 @@ func (s *Server) replaceDNSAccountZones(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("dns", id, "info", "log.dns.zones_saved", map[string]any{"count": len(bindings)})
+	s.addLog(c, "dns", id, "info", "log.dns.zones_saved", map[string]any{"count": len(bindings)})
 	list, err := s.Store.ListDNSZoneBindingsByAccount(id)
 	if err != nil {
 		failErr(c, http.StatusInternalServerError, err)

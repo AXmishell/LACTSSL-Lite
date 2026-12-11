@@ -238,7 +238,7 @@ func (s *Server) handlePasskeyLoginFinish(c *gin.Context) {
 	}
 	webauthnUser, credential, err := instance.ValidatePasskeyLogin(s.findPasskeyUser, ceremony.Session, parsed)
 	if err != nil {
-		s.Store.AddLogKey("auth", 0, "warning", "log.auth.passkey_login_failed", map[string]any{"ip": s.clientIP(c)})
+		s.addLog(c, "auth", 0, "warning", "log.auth.passkey_login_failed", nil)
 		s.notifyLoginFailure(c, 0, "passkey")
 		if allowed, wait := s.allow(ratelimit.PasskeyLoginFail, "passkey:login:fail:"+s.clientRateKey(c)); !allowed {
 			rateLimited(c, wait)
@@ -266,7 +266,7 @@ func (s *Server) handlePasskeyLoginFinish(c *gin.Context) {
 	s.limiter.Reset("passkey:login:fail:" + s.clientRateKey(c))
 	user.StrongAuth = true
 	s.resetLoginFailures(c, user.ID)
-	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.passkey_login_success", map[string]any{"ip": s.clientIP(c)})
+	s.addLog(c, "auth", user.ID, "info", "log.auth.passkey_login_success", nil)
 	s.notifyLogin(c, user, model.SecurityEventLoginPasskey, "passkey", false)
 	ok(c, gin.H{"expire_at": expire, "user": user, "unlock_required": s.databaseLocked()})
 }
@@ -412,7 +412,7 @@ func (s *Server) handlePasskeyRegisterFinish(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.passkey_save_failed")
 		return
 	}
-	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.passkey_added", map[string]any{"name": item.Name})
+	s.addLog(c, "auth", user.ID, "info", "log.auth.passkey_added", map[string]any{"name": item.Name})
 	remaining, _ := s.Store.CountPasskeys(user.ID)
 	s.notifySecurityEvent(c, user.ID, model.SecurityEventPasskeyAdded, map[string]string{
 		"name":      item.Name,
@@ -449,7 +449,7 @@ func (s *Server) handlePasskeyDelete(c *gin.Context) {
 		return
 	}
 	count, _ := s.Store.CountPasskeys(user.ID)
-	s.Store.AddLogKey("auth", user.ID, "warning", "log.auth.passkey_deleted", nil)
+	s.addLog(c, "auth", user.ID, "warning", "log.auth.passkey_deleted", nil)
 	s.notifySecurityEvent(c, user.ID, model.SecurityEventPasskeyDeleted, map[string]string{
 		"remaining": fmt.Sprint(count),
 	})

@@ -6,7 +6,7 @@ export interface NotifyChannelMeta {
   label?: string
 }
 
-// 官方通知渠道的本地化 key。插件返回的 name 只作为第三方渠道的兜底展示。
+// 内置通知渠道的本地化 key。插件返回的 name 只作为第三方渠道的兜底展示。
 const channelLabelKeys: Record<string, string> = {
   mail: 'notifications.channelMail',
   gotify: 'notifications.channelGotify',

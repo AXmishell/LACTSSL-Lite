@@ -195,7 +195,7 @@ interface ChannelDef {
 const text = (key: string, labelKey: string, placeholder?: string): NotifyChannelField => ({ key, label_key: labelKey, placeholder })
 const secret = (key: string, labelKey: string): NotifyChannelField => ({ key, label_key: labelKey, type: 'password' })
 
-// 字段级本地化兜底：插件可以只提供 label，官方渠道使用 label_key。
+// 字段级本地化兜底：插件可以只提供 label，内置渠道使用 label_key。
 const fieldLabelKeys: Record<string, string> = {
   url: 'notifications.fieldUrl',
   server_url: 'notifications.fieldServerUrl',
@@ -230,7 +230,7 @@ const fieldLabelKeys: Record<string, string> = {
   version: 'notifications.fieldVersion'
 }
 
-// 没有插件元数据时的官方渠道字段定义，用于旧插件清单缺少字段的兼容场景。
+// 没有插件元数据时的内置渠道字段定义，用于旧插件清单缺少字段的兼容场景。
 const legacyFieldDefs: Record<string, NotifyChannelField[]> = {
   ntfy: [text('url', 'notifications.fieldServerUrl', 'https://ntfy.sh'), text('topic', 'notifications.fieldTopic'), secret('token', 'notifications.fieldToken'), { key: 'priority', label_key: 'notifications.fieldPriority', type: 'number' }],
   gocqhttp: [text('url', 'notifications.fieldServerUrl', 'http://127.0.0.1:5700'), secret('access_token', 'notifications.fieldAccessToken'), text('target_type', 'notifications.fieldTargetType'), text('target_id', 'notifications.fieldTargetId')],

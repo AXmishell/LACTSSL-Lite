@@ -124,20 +124,20 @@ func (s *Server) cryptoUnlock(c *gin.Context) {
 		switch {
 		case errors.Is(err, keyring.ErrInvalidPassphrase):
 			s.unlockGuard.RecordFailure(time.Now())
-			s.Store.AddLogKey("auth", 0, "warning", "log.auth.unlock_failed", map[string]any{"ip": s.clientIP(c)})
+			s.addLog(c, "auth", 0, "warning", "log.auth.unlock_failed", nil)
 			failKey(c, http.StatusBadRequest, "api.error.passphrase_invalid")
 		case errors.Is(err, keyring.ErrNotInitialized):
 			failKey(c, http.StatusBadRequest, "api.error.encryption_not_initialized")
 		default:
 			s.logger().Warn("解锁数据库加密失败", "error", err, "request_id", c.GetString(requestIDKey))
-			s.Store.AddLogKey("auth", 0, "warning", "log.auth.unlock_failed", map[string]any{"ip": s.clientIP(c)})
+			s.addLog(c, "auth", 0, "warning", "log.auth.unlock_failed", nil)
 			failKey(c, http.StatusInternalServerError, "api.error.operation_failed")
 		}
 		return
 	}
 	s.limiter.Reset(rateKey)
 	s.unlockGuard.Reset()
-	s.Store.AddLogKey("auth", 0, "info", "log.auth.unlock_success", map[string]any{"ip": s.clientIP(c)})
+	s.addLog(c, "auth", 0, "info", "log.auth.unlock_success", nil)
 	s.startSecretMigration()
 	ok(c, gin.H{"unlocked": true})
 }
@@ -179,19 +179,19 @@ func (s *Server) cryptoRecover(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, keyring.ErrInvalidRecoveryKey):
-			s.Store.AddLogKey("auth", 0, "warning", "log.auth.recover_failed", map[string]any{"ip": s.clientIP(c)})
+			s.addLog(c, "auth", 0, "warning", "log.auth.recover_failed", nil)
 			failKey(c, http.StatusBadRequest, "api.error.recovery_key_invalid")
 		case errors.Is(err, keyring.ErrNotInitialized):
 			failKey(c, http.StatusBadRequest, "api.error.encryption_not_initialized")
 		default:
 			s.logger().Warn("使用恢复密钥重置数据库加密失败", "error", err, "request_id", c.GetString(requestIDKey))
-			s.Store.AddLogKey("auth", 0, "warning", "log.auth.recover_failed", map[string]any{"ip": s.clientIP(c)})
+			s.addLog(c, "auth", 0, "warning", "log.auth.recover_failed", nil)
 			failKey(c, http.StatusInternalServerError, "api.error.operation_failed")
 		}
 		return
 	}
 	s.limiter.Reset(rateKey)
-	s.Store.AddLogKey("auth", 0, "info", "log.auth.recover_success", map[string]any{"ip": s.clientIP(c)})
+	s.addLog(c, "auth", 0, "info", "log.auth.recover_success", nil)
 	s.startSecretMigration()
 	ok(c, gin.H{"unlocked": true, "recovery_key": newKey})
 }

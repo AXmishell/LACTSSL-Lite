@@ -62,7 +62,7 @@ type Server struct {
 	clientIPPref atomic.Value
 	// clientIPHops 是设置页保存的信任代理层数。
 	clientIPHops atomic.Value
-	// BuiltinPluginsEnabled 控制是否注册编译进主程序的官方插件实现。
+	// BuiltinPluginsEnabled 控制是否注册编译进主程序的内置插件实现。
 	// 测试或只使用上传插件的构建可以关闭；生产由 main 注入。
 	BuiltinPluginsEnabled bool
 	// PluginsEnabled 与插件目录/限制由 main 从配置注入。

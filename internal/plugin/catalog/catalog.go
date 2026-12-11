@@ -1,7 +1,7 @@
-// Package catalog 保存官方 DNS / 部署插件的静态元数据。
+// Package catalog 保存内置 DNS / 部署插件的静态元数据。
 //
-// 数据源自历史官方插件定义，字段结构需与 internal/plugin/internal/host 的
-// 插件协议保持兼容。官方实现已迁移到 Lua 插件，本包仅作为元数据源供
+// 数据源自历史插件定义，字段结构需与 internal/plugin/internal/host 的
+// 插件协议保持兼容。内置实现已迁移到 Lua 插件，本包仅作为元数据源供
 // 插件构建工具与元数据校验使用，不参与运行时；因此放在 façade 的公开子包，
 // 而不是 internal/plugin/internal，避免主程序嵌入 data.json。
 package catalog
@@ -88,7 +88,7 @@ func init() {
 	}
 }
 
-// DNSProviders 返回全部官方 DNS 服务商元数据，按 provider ID 排序。
+// DNSProviders 返回全部内置 DNS 服务商元数据，按 provider ID 排序。
 func DNSProviders() []Provider {
 	out := make([]Provider, len(loaded.DNS))
 	for i, item := range loaded.DNS {
@@ -97,7 +97,7 @@ func DNSProviders() []Provider {
 	return out
 }
 
-// Deployers 返回全部官方部署目标元数据，按 provider ID 排序。
+// Deployers 返回全部内置部署目标元数据，按 provider ID 排序。
 func Deployers() []Provider {
 	out := make([]Provider, len(loaded.Deploy))
 	for i, item := range loaded.Deploy {

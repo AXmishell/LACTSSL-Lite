@@ -528,10 +528,6 @@ var DeployTypes = []ProviderDef{
 		DeployFields: []FieldDef{
 			{Key: "cert_path", LabelKey: "meta.field.cert_path.label", PlaceholderKey: "meta.field.cert_path.placeholder", Type: "text", Required: true},
 			{Key: "key_path", LabelKey: "meta.field.key_path.label", PlaceholderKey: "meta.field.key_path.placeholder", Type: "text", Required: true},
-			{Key: "sm2_sign_cert_path", LabelKey: "meta.field.sm2_sign_cert_path.label", Type: "text"},
-			{Key: "sm2_sign_key_path", LabelKey: "meta.field.sm2_sign_key_path.label", Type: "text"},
-			{Key: "sm2_enc_cert_path", LabelKey: "meta.field.sm2_enc_cert_path.label", Type: "text"},
-			{Key: "sm2_enc_key_path", LabelKey: "meta.field.sm2_enc_key_path.label", Type: "text"},
 			{Key: "reload_command", LabelKey: "meta.field.reload_command.label", PlaceholderKey: "meta.field.reload_command.placeholder", HelpKey: "meta.field.reload_command.help", Type: "text"},
 		},
 	},
@@ -550,10 +546,6 @@ var DeployTypes = []ProviderDef{
 		DeployFields: []FieldDef{
 			{Key: "cert_path", LabelKey: "meta.field.remote_cert_path.label", PlaceholderKey: "meta.field.remote_cert_path.placeholder", Type: "text", Required: true},
 			{Key: "key_path", LabelKey: "meta.field.remote_key_path.label", PlaceholderKey: "meta.field.remote_key_path.placeholder", Type: "text", Required: true},
-			{Key: "sm2_sign_cert_path", LabelKey: "meta.field.sm2_sign_cert_path.label", Type: "text"},
-			{Key: "sm2_sign_key_path", LabelKey: "meta.field.sm2_sign_key_path.label", Type: "text"},
-			{Key: "sm2_enc_cert_path", LabelKey: "meta.field.sm2_enc_cert_path.label", Type: "text"},
-			{Key: "sm2_enc_key_path", LabelKey: "meta.field.sm2_enc_key_path.label", Type: "text"},
 			{Key: "reload_command", LabelKey: "meta.field.reload_command.label", PlaceholderKey: "meta.field.reload_command.placeholder", Type: "text"},
 		},
 	},

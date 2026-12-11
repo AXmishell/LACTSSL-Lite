@@ -2,7 +2,7 @@
   "en-US": {
     "meta.dns.dnsimple.desc": "DNSimple DNS using an OAuth Token and an optional custom API base URL",
     "meta.dns.dnsimple.label": "DNSimple",
-    "meta.field.base_url.help": "Optional base URL for a compatible provider API; leave empty to use the official endpoint",
+    "meta.field.base_url.help": "Optional base URL for a compatible provider API; leave empty to use the default endpoint",
     "meta.field.base_url.label": "API upstream URL",
     "meta.field.base_url.placeholder": "https://api.example.com",
     "meta.field.oauth_token.label": "OAuth Token"
@@ -10,7 +10,7 @@
   "ja-JP": {
     "meta.dns.dnsimple.desc": "OAuth トークンと任意のカスタム API ベース URL を使用する DNSimple DNS",
     "meta.dns.dnsimple.label": "DNSimple",
-    "meta.field.base_url.help": "任意。互換プロバイダー API のベース URL。空欄の場合は公式アドレスを使用します",
+    "meta.field.base_url.help": "任意。互換プロバイダー API のベース URL。空欄の場合は既定のアドレスを使用します",
     "meta.field.base_url.label": "API 上流 URL",
     "meta.field.base_url.placeholder": "https://api.example.com",
     "meta.field.oauth_token.label": "OAuth Token"
@@ -18,7 +18,7 @@
   "ru-RU": {
     "meta.dns.dnsimple.desc": "DNSimple DNS с использованием OAuth-токена и необязательного собственного базового URL API",
     "meta.dns.dnsimple.label": "DNSimple",
-    "meta.field.base_url.help": "Необязательный базовый URL совместимого API провайдера; оставьте пустым для официального адреса",
+    "meta.field.base_url.help": "Необязательный базовый URL совместимого API провайдера; оставьте пустым для адреса по умолчанию",
     "meta.field.base_url.label": "URL вышестоящего API",
     "meta.field.base_url.placeholder": "https://api.example.com",
     "meta.field.oauth_token.label": "OAuth Token"
@@ -26,7 +26,7 @@
   "zh-CN": {
     "meta.dns.dnsimple.desc": "DNSimple DNS，使用 OAuth Token，可自定义 API 地址",
     "meta.dns.dnsimple.label": "DNSimple",
-    "meta.field.base_url.help": "可选，填写兼容服务商 API 的 Base URL；留空使用官方地址",
+    "meta.field.base_url.help": "可选，填写兼容服务商 API 的 Base URL；留空使用默认地址",
     "meta.field.base_url.label": "API 上游地址",
     "meta.field.base_url.placeholder": "https://api.example.com",
     "meta.field.oauth_token.label": "OAuth Token"
@@ -34,7 +34,7 @@
   "zh-TW": {
     "meta.dns.dnsimple.desc": "使用 OAuth 權杖與選填自訂 API 基礎網址的 DNSimple DNS",
     "meta.dns.dnsimple.label": "DNSimple",
-    "meta.field.base_url.help": "選填，填寫相容服務商 API 的 Base URL；留空則使用官方位址",
+    "meta.field.base_url.help": "選填，填寫相容服務商 API 的 Base URL；留空則使用預設位址",
     "meta.field.base_url.label": "API 上游位址",
     "meta.field.base_url.placeholder": "https://api.example.com",
     "meta.field.oauth_token.label": "OAuth Token"

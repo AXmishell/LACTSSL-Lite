@@ -128,17 +128,18 @@ Linux 为 `lactssl` / `lactssl-<arch>`。
 | `toolchain` | 目标平台/架构、C 编译器候选与产出文件名。 |
 | `gobuild` | ldflags、CGO 环境变量与 `go build`。 |
 | `pluginindex` | 插件索引、Lua 哈希与索引文件哈希校验。 |
+| `pluginfix` | 按 Lua 源码校正索引哈希（保守修复与 `--rebuild` 重建）。 |
 
 `build.py`、`test.py`、`dev.py`、`version.py`、`build-time.py`、
-`verify-plugin-index.py` 均为薄入口；`Dockerfile` 的 version 阶段会
-额外复制 `scripts/src/`。
+`verify-plugin-index.py`、`fix-plugin-index.py`、`install-git-hooks.py`
+均为薄入口；`Dockerfile` 的 version 阶段会额外复制 `scripts/src/`。
 
-本地 CI 检查：
+本地 CI 检查（默认先自动校正插件索引哈希，`--skip-index-fix` 可关闭）：
 
 ```bash
 python scripts/test.py \
   [--skip-fmt] [--skip-vet] [--skip-test] [--skip-web] \
-  [--no-install] [--cover] [--race] [--timeout 10m]
+  [--no-install] [--cover] [--race] [--timeout 10m] [--skip-index-fix]
 ```
 
 ## 4. Docker
@@ -250,7 +251,7 @@ go test -race ./internal/...        # 并发敏感改动
 - [ ] `go vet ./...` 通过
 - [ ] `go test ./...` 通过
 - [ ] `cd web && npm run build` 通过
-- [ ] 插件哈希：`go run ./tools/pluginindex check`
+- [ ] 插件哈希：`python scripts/fix-plugin-index.py --rebuild`（构建时也会自动校正）
 - [ ] 索引文件哈希：`python scripts/verify-plugin-index.py --quiet`
 - [ ] 版本号/构建时间符合 `YYYY.MM.DD-HHmmss` / RFC3339
 - [ ] `internal/webui/dist` 已更新（生产构建）

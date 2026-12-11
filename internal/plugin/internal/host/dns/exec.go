@@ -114,7 +114,7 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 	for _, item := range candidates {
 		accepted := 0
 		builtinIDs := BuiltinProviderIDs()
-		// 官方插件的 i18n.json 与其 manifest 引用同一批 key，整个脚本只需
+		// 插件的 i18n.json 与其 manifest 引用同一批 key，整个脚本只需
 		// 读取一次，供其中全部服务商共用。
 		catalog := hostcommon.ProviderCatalog(item.Path)
 		for providerIndex := range item.Manifest.Providers {
@@ -127,7 +127,7 @@ func Discover(cfg DiscoverConfig) DiscoverResult {
 				result.Skipped = append(result.Skipped, provider.ID)
 				continue
 			}
-			// 官方插件的名称/说明随插件目录分发，直接读取 plugin.json 与
+			// 插件的名称/说明随插件目录分发，直接读取 plugin.json 与
 			// i18n.json；插件 manifest 已提供多语言覆盖时不覆盖。
 			if provider.NameI18n == nil || provider.DescriptionI18n == nil {
 				nameI18n, descI18n := hostcommon.ProviderI18n(item.Path, provider.ID)
@@ -740,7 +740,7 @@ func cloneConfig(cfg map[string]string) map[string]string {
 }
 
 // applyCatalogI18n 用插件目录 i18n.json 的文案填充字段与选项的多语言覆盖表。
-// 官方插件只在 manifest 中声明 label_key/placeholder_key/help_key，实际文案
+// 插件只在 manifest 中声明 label_key/placeholder_key/help_key，实际文案
 // 随插件包分发；manifest 已显式提供的 *I18n 表优先，不被覆盖。
 func applyCatalogI18n(catalog map[string]map[string]string, fields []ManifestField) {
 	if len(catalog) == 0 {

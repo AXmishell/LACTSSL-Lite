@@ -113,16 +113,6 @@ func pluginCertificate(cert *model.Certificate) pluginapi.DeployCertificate {
 	if !cert.NotAfter.IsZero() {
 		out.NotAfter = cert.NotAfter.Format(time.RFC3339)
 	}
-	if cert.SM2Bundle != nil {
-		out.SM2 = &pluginapi.SM2Certificate{
-			SignCertPEM:      cert.SM2Bundle.SM2SignCertPEM,
-			SignKeyPEM:       cert.SM2Bundle.SM2SignKeyPEM,
-			SignFullchainPEM: cert.SM2Bundle.SM2SignFullchainPEM,
-			EncCertPEM:       cert.SM2Bundle.SM2EncCertPEM,
-			EncKeyPEM:        cert.SM2Bundle.SM2EncKeyPEM,
-			EncFullchainPEM:  cert.SM2Bundle.SM2EncFullchainPEM,
-		}
-	}
 	return out
 }
 
@@ -148,17 +138,6 @@ func certificateFromRequest(value pluginapi.DeployCertificate) *model.Certificat
 	if value.NotAfter != "" {
 		if parsed, err := time.Parse(time.RFC3339, value.NotAfter); err == nil {
 			out.NotAfter = parsed
-		}
-	}
-	if value.SM2 != nil {
-		out.HasSM2 = true
-		out.SM2Bundle = &model.CertificateBundle{
-			SM2SignCertPEM:      value.SM2.SignCertPEM,
-			SM2SignKeyPEM:       value.SM2.SignKeyPEM,
-			SM2SignFullchainPEM: value.SM2.SignFullchainPEM,
-			SM2EncCertPEM:       value.SM2.EncCertPEM,
-			SM2EncKeyPEM:        value.SM2.EncKeyPEM,
-			SM2EncFullchainPEM:  value.SM2.EncFullchainPEM,
 		}
 	}
 	return out

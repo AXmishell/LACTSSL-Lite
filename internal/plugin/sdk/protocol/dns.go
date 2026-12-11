@@ -91,7 +91,7 @@ type DNSProvider struct {
 
 // DNSField 描述外部服务商的配置字段，与内置 FieldDef 的 JSON 结构保持兼容。
 // LabelKey/PlaceholderKey/HelpKey 的文案由插件自己的 i18n.json（或 manifest
-// 中的 *_i18n 覆盖表）提供，宿主不再从官方语言包解析；
+// 中的 *_i18n 覆盖表）提供，宿主不再从内置语言包解析；
 // 第三方插件也可以直接使用 Label/Placeholder/Help 字面量。
 type DNSField struct {
 	Key             string            `json:"key"`

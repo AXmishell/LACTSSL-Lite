@@ -1,10 +1,10 @@
 # 05 · 插件系统与开发指南
 
 LACTSSL-Lite 的 DNS 服务商、部署目标、通知渠道都可以由 **Lua 插件**提供。
-官方 DNS/部署/通知能力已全部迁移为 Lua 脚本；主程序只保留少量非插件实现
+DNS/部署/通知能力已全部迁移为 Lua 脚本；主程序只保留少量非插件实现
 （例如内置邮件通道与 `local`/`ssh` 部署类型）。
 
-当前官方索引 `plugins/plugins.json`（schema 3）包含：
+当前索引 `plugins/plugins.json`（schema 3）包含：
 
 - 25 个部署插件
 - 227 个 DNS 插件
@@ -27,7 +27,7 @@ LACTSSL-Lite 的 DNS 服务商、部署目标、通知渠道都可以由 **Lua �
 ```
 data/plugins/deploy/1panel/
 ├── 1panel.lua        # 入口脚本，目录内必须恰好一个非隐藏 .lua
-├── plugin.json       # 官方插件名称/描述 i18n（可选；运行时以 Lua manifest 为准）
+├── plugin.json       # 插件名称/描述 i18n（可选；运行时以 Lua manifest 为准）
 ├── i18n.json         # 多语言文案（可选）
 └── icon.svg          # 图标（可选，也支持 png/webp）
 ```
@@ -132,7 +132,6 @@ Lua 首行必须写：
 | `planner` | deploy | `plan` | — | 读取目标系统可部署对象。 |
 | `challenger` | deploy | `challenge` | — | HTTP-01 验证文件写入/清理。 |
 | `options` | deploy | `options` | — | 动态配置选项。 |
-| `sm2.deploy` | deploy | （无） | `crypto:sm2` | 零信 SM2 双证书包部署。 |
 
 接口版本当前都是 `1`。宿主按主版本兼容协商。
 
@@ -148,7 +147,6 @@ Lua 首行必须写：
 | `smtp` | `lactssl.smtp.send_cert` |
 | `ftp` | `lactssl.ftp.upload` |
 | `fs:write` | 文件写入能力（预留） |
-| `crypto:sm2` | SM2 相关能力（由 `sm2.deploy` 隐含） |
 | `notify:send` | `lactssl.notify.*` |
 
 **权限未声明时模块根本不会注册到 `lactssl` 表**，脚本调用会得到 `nil`。
@@ -228,11 +226,7 @@ end
     "not_after": "...",
     "cert_pem": "-----BEGIN CERTIFICATE-----...",
     "fullchain_pem": "-----BEGIN CERTIFICATE-----...",
-    "key_pem": "-----BEGIN PRIVATE KEY-----...",
-    "sm2": {
-      "sign_cert_pem": "...", "sign_key_pem": "...", "sign_fullchain_pem": "...",
-      "enc_cert_pem": "...", "enc_key_pem": "...", "enc_fullchain_pem": "..."
-    }
+    "key_pem": "-----BEGIN PRIVATE KEY-----..."
   }
 }
 ```
@@ -280,7 +274,7 @@ object_rules = {
 }
 ```
 
-成功返回 `true`；失败返回 `nil, err`。官方 `telegram` 示例：
+成功返回 `true`；失败返回 `nil, err`。`telegram` 示例：
 
 ```lua
 function plugin.send(ctx)
@@ -468,14 +462,14 @@ TLS 最低 1.2，响应体受全局与 `max_response_bytes` 限制。
 
 仓库安装则按索引下载 Lua 与三个允许的配套文件。
 
-### 7.3 官方仓库
+### 7.3 插件仓库
 
 索引 schema 3（`plugins/plugins.json`）：
 
 ```json
 {
   "schema": 3,
-  "base_url": "https://raw.githubusercontent.com/.../plugins/",
+  "base_url": "https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins",
   "plugins": [
     { "kind": "deploy", "id": "1panel", "version": "1.0.0",
       "name": "1Panel", "path": "main/deploy/1panel/1panel.lua",
@@ -483,6 +477,11 @@ TLS 最低 1.2，响应体受全局与 `max_response_bytes` 限制。
   ]
 }
 ```
+
+默认索引地址为
+`https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins/plugins.json`，
+默认下载基地址为
+`https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins`。
 
 下载基地址候选顺序：
 
@@ -495,12 +494,12 @@ TLS 最低 1.2，响应体受全局与 `max_response_bytes` 限制。
 
 索引文件哈希记录在 `plugins/plugins.json.sha256`（纯 64 位十六进制）。
 发布构建会把该文件复制到 `internal/plugin/internal/repo/dist` 并通过
-`-tags embed` 写入二进制；官方默认索引在用户未配置哈希时自动使用该
+`-tags embed` 写入二进制；默认索引在用户未配置哈希时自动使用该
 内置值，每次同步按 LF 规范化计算远程索引的 SHA-256，不匹配则拒绝使用。
-管理端「插件仓库 → 插件索引地址」下方仍可填写哈希，用于覆盖官方值或
+管理端「插件仓库 → 插件索引地址」下方仍可填写哈希，用于覆盖内置值或
 校验自定义索引；自定义索引留空表示不校验。索引变更后用
 `python scripts/verify-plugin-index.py --write` 更新哈希文件。
-官方索引更新后，旧版本二进制会因内置哈希不匹配而拒绝同步；可在管理端
+索引更新后，旧版本二进制会因内置哈希不匹配而拒绝同步；可在管理端
 填入新哈希临时放行，或升级到包含新哈希的版本。
 
 当前完整性模型是「HTTPS + 内置/可选索引文件哈希 + Lua SHA-256」，**没有索引
@@ -561,10 +560,14 @@ strict 的可读路径包括 `/usr`、`/lib`、`/bin`、`/etc/ssl`、`/etc/pki`�
 5. 添加 `i18n.json`（至少 `zh-CN`、`en-US`），字段用 `label_key` 引用。
 6. 检查并校正索引中的 Lua 哈希：
    ```bash
-   go run ./tools/pluginindex check        # 检查
-   go run ./tools/pluginindex fix          # 修复
-   python scripts/verify-plugin-index.py   # 结构 + Lua + 索引文件哈希
+   python scripts/fix-plugin-index.py --rebuild   # 全自动重建索引哈希
+   python scripts/verify-plugin-index.py          # 结构 + Lua + 索引文件哈希
    ```
+   `--rebuild` 会按磁盘源码新增/删除条目并同步 path/lua/version/name；
+   不加参数时只修 `sha256`，`--dry-run` 可预览。Go 版等价工具为
+   `go run ./tools/pluginindex check|fix`。
+   启用 `python scripts/install-git-hooks.py`（或 `make hooks`）后，
+   提交涉及 `plugins/` 的改动时会自动重建并重新暂存索引。
 7. 在 `plugins/plugins.json` 增加索引条目（kind/id/version/name/path/lua/sha256），
    然后运行 `python scripts/verify-plugin-index.py --write` 更新
    `plugins/plugins.json.sha256`。

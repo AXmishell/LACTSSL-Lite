@@ -175,11 +175,11 @@ func sessionRevokedError(reason string) error {
 }
 
 // revokeConcurrentSession 撤销会话并写入并发 IP 日志。
-func (s *Server) revokeConcurrentSession(session *model.Session, currentIP, requestIP string) error {
+func (s *Server) revokeConcurrentSession(c *gin.Context, session *model.Session, currentIP, requestIP string) error {
 	if _, err := s.Store.RevokeSession(session.UserID, session.ID, sessionRevokedConcurrentIP); err != nil {
 		return err
 	}
-	s.Store.AddLogKey("auth", session.UserID, "warning", "log.auth.session_ip_concurrent",
+	s.addLog(c, "auth", session.UserID, "warning", "log.auth.session_ip_concurrent",
 		map[string]any{"ip": currentIP, "new_ip": requestIP})
 	return errSessionConcurrentIP
 }
@@ -216,7 +216,7 @@ func (s *Server) checkSessionIP(c *gin.Context, session *model.Session, policy m
 		if _, err := s.Store.RevokeSession(session.UserID, session.ID, sessionRevokedIPChanged); err != nil {
 			return err
 		}
-		s.Store.AddLogKey("auth", session.UserID, "warning", "log.auth.session_ip_changed",
+		s.addLog(c, "auth", session.UserID, "warning", "log.auth.session_ip_changed",
 			map[string]any{"ip": storedIP, "new_ip": requestIP})
 		return errSessionIPChanged
 
@@ -227,10 +227,10 @@ func (s *Server) checkSessionIP(c *gin.Context, session *model.Session, policy m
 		if inWindow && previousIP != "" {
 			// 切换窗口内旧 IP 再次出现，判定为多个客户端并发使用同一会话。
 			if requestIP == previousIP {
-				return s.revokeConcurrentSession(session, storedIP, requestIP)
+				return s.revokeConcurrentSession(c, session, storedIP, requestIP)
 			}
 			// 窗口内出现第三个 IP 同样视为并发。
-			return s.revokeConcurrentSession(session, storedIP, requestIP)
+			return s.revokeConcurrentSession(c, session, storedIP, requestIP)
 		}
 
 		oldIP := session.IP
@@ -250,9 +250,9 @@ func (s *Server) checkSessionIP(c *gin.Context, session *model.Session, policy m
 			if normalizeSessionIP(latest.IP, policy.IPv6Prefix) == requestIP {
 				return nil
 			}
-			return s.revokeConcurrentSession(latest, latest.IP, requestIP)
+			return s.revokeConcurrentSession(c, latest, latest.IP, requestIP)
 		}
-		s.Store.AddLogKey("auth", session.UserID, "info", "log.auth.session_ip_switched",
+		s.addLog(c, "auth", session.UserID, "info", "log.auth.session_ip_switched",
 			map[string]any{"ip": storedIP, "new_ip": requestIP})
 		session.IP = requestIP
 		session.PreviousIP = oldIP
@@ -273,7 +273,7 @@ func (s *Server) applySessionPolicy(c *gin.Context, policy model.SessionPolicy) 
 	if user != nil && currentID != "" {
 		if policy.Mode == model.SessionModeSingle {
 			if count, err := s.Store.RevokeOtherSessions(user.ID, currentID, sessionRevokedReplaced); err == nil && count > 0 {
-				s.Store.AddLogKey("auth", user.ID, "info", "log.auth.sessions_replaced",
+				s.addLog(c, "auth", user.ID, "info", "log.auth.sessions_replaced",
 					map[string]any{"count": count})
 			}
 		}
@@ -287,5 +287,5 @@ func (s *Server) applySessionPolicy(c *gin.Context, policy model.SessionPolicy) 
 	if user != nil {
 		refID = user.ID
 	}
-	s.Store.AddLogKey("auth", refID, "info", "log.auth.session_policy_changed", nil)
+	s.addLog(c, "auth", refID, "info", "log.auth.session_policy_changed", nil)
 }

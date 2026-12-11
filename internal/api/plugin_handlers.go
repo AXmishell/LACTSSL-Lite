@@ -315,21 +315,21 @@ func (s *Server) rescanPlugins(c *gin.Context) {
 	deployResult := s.DiscoverDeployPlugins()
 	notifyResult := s.DiscoverNotifyPlugins()
 	if s.PluginsEnabled {
-		s.Store.AddLogKey("settings", 0, "info", "log.settings.plugins_rescanned", map[string]any{
+		s.addLog(c, "settings", 0, "info", "log.settings.plugins_rescanned", map[string]any{
 			"providers": dnsResult.Providers,
 			"scripts":   dnsResult.Scripts,
 			"errors":    len(dnsResult.Errors),
 		})
 	}
 	if s.DeployPluginsEnabled {
-		s.Store.AddLogKey("settings", 0, "info", "log.settings.deploy_plugins_rescanned", map[string]any{
+		s.addLog(c, "settings", 0, "info", "log.settings.deploy_plugins_rescanned", map[string]any{
 			"deployers": deployResult.Deployers,
 			"scripts":   deployResult.Scripts,
 			"errors":    len(deployResult.Errors),
 		})
 	}
 	if s.NotifyPluginsEnabled {
-		s.Store.AddLogKey("settings", 0, "info", "log.settings.notify_plugins_rescanned", map[string]any{
+		s.addLog(c, "settings", 0, "info", "log.settings.notify_plugins_rescanned", map[string]any{
 			"channels": notifyResult.Channels,
 			"scripts":  notifyResult.Scripts,
 			"errors":   len(notifyResult.Errors),
@@ -473,7 +473,7 @@ func (s *Server) deletePluginFile(c *gin.Context) {
 	}
 	s.removePluginFileData(kind, name, items)
 	scanErrors := s.rescanPluginKind(kind)
-	s.Store.AddLogKey("settings", 0, "warning", "log.settings.plugin_file_deleted", map[string]any{
+	s.addLog(c, "settings", 0, "warning", "log.settings.plugin_file_deleted", map[string]any{
 		"kind":  kind,
 		"file":  name,
 		"items": len(items),
@@ -641,7 +641,7 @@ func (s *Server) setPluginProviderEnabled(c *gin.Context) {
 	if *body.Enabled {
 		action = "log.settings.plugin_provider_enabled"
 	}
-	s.Store.AddLogKey("settings", 0, "info", action, map[string]any{"provider": id})
+	s.addLog(c, "settings", 0, "info", action, map[string]any{"provider": id})
 	ok(c, gin.H{
 		"id":      id,
 		"enabled": *body.Enabled,
@@ -695,7 +695,7 @@ func (s *Server) setPluginProvidersEnabled(c *gin.Context) {
 	result := pluginapi.DNSDiscoverResult{}
 	if len(updated) > 0 {
 		result = s.DiscoverPlugins()
-		s.Store.AddLogKey("settings", 0, "info", "log.settings.plugin_providers_updated", map[string]any{
+		s.addLog(c, "settings", 0, "info", "log.settings.plugin_providers_updated", map[string]any{
 			"count": len(updated),
 		})
 	}
@@ -752,7 +752,7 @@ func (s *Server) setDeployPluginDeployerEnabled(c *gin.Context) {
 	if *body.Enabled {
 		action = "log.settings.deploy_plugin_deployer_enabled"
 	}
-	s.Store.AddLogKey("settings", 0, "info", action, map[string]any{"deployer": id})
+	s.addLog(c, "settings", 0, "info", action, map[string]any{"deployer": id})
 	ok(c, gin.H{
 		"id":      id,
 		"enabled": *body.Enabled,
@@ -806,7 +806,7 @@ func (s *Server) setDeployPluginDeployersEnabled(c *gin.Context) {
 	result := pluginapi.DeployDiscoverResult{}
 	if len(updated) > 0 {
 		result = s.DiscoverDeployPlugins()
-		s.Store.AddLogKey("settings", 0, "info", "log.settings.deploy_plugin_deployers_updated", map[string]any{
+		s.addLog(c, "settings", 0, "info", "log.settings.deploy_plugin_deployers_updated", map[string]any{
 			"count": len(updated),
 		})
 	}
@@ -864,7 +864,7 @@ func (s *Server) setNotifyPluginChannelEnabled(c *gin.Context) {
 	if *body.Enabled {
 		action = "log.settings.notify_plugin_channel_enabled"
 	}
-	s.Store.AddLogKey("settings", 0, "info", action, map[string]any{"channel": id})
+	s.addLog(c, "settings", 0, "info", action, map[string]any{"channel": id})
 	ok(c, gin.H{
 		"id":      id,
 		"enabled": *body.Enabled,
@@ -918,7 +918,7 @@ func (s *Server) setNotifyPluginChannelsEnabled(c *gin.Context) {
 	result := pluginapi.NotifyDiscoverResult{}
 	if len(updated) > 0 {
 		result = s.DiscoverNotifyPlugins()
-		s.Store.AddLogKey("settings", 0, "info", "log.settings.notify_plugin_channels_updated", map[string]any{
+		s.addLog(c, "settings", 0, "info", "log.settings.notify_plugin_channels_updated", map[string]any{
 			"count": len(updated),
 		})
 	}

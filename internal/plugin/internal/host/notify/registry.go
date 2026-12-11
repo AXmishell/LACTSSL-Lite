@@ -1,6 +1,6 @@
 // Package notifyplugin 提供通知渠道的插件注册表。
 //
-// 官方与外部渠道都以 Lua 插件脚本形式提供，由 Discover 在启动或手动重扫时
+// 内置与外部渠道都以 Lua 插件脚本形式提供，由 Discover 在启动或手动重扫时
 // 注册；主程序不再包含 in-process Go 通知实现。
 package notifyplugin
 

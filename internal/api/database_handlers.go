@@ -70,7 +70,7 @@ func (s *Server) vacuumDatabase(c *gin.Context) {
 	if freed < 0 {
 		freed = 0
 	}
-	s.Store.AddLogKey("settings", 0, "info", "log.settings.database_vacuum", nil)
+	s.addLog(c, "settings", 0, "info", "log.settings.database_vacuum", nil)
 
 	payload := gin.H{
 		"before_bytes": before,

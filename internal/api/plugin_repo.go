@@ -26,7 +26,7 @@ const (
 	// pluginRepoURLSetting 保存插件仓库索引地址。
 	pluginRepoURLSetting = "plugins.repo.url"
 	// pluginRepoSHA256Setting 保存用户显式配置的索引文件 SHA-256。
-	// 留空时官方默认索引使用构建时嵌入的哈希。
+	// 留空时默认索引使用构建时嵌入的哈希。
 	pluginRepoSHA256Setting = "plugins.repo.sha256"
 	// pluginRepoDownloadsSetting 保存插件文件下载基地址列表（JSON 数组）。
 	pluginRepoDownloadsSetting = "plugins.repo.downloads"
@@ -64,7 +64,7 @@ func (s *Server) repoIndexStoredSHA256() string {
 }
 
 // repoIndexSHA256 返回实际用于校验的索引哈希。
-// 用户显式配置优先；官方默认索引在未配置时使用构建时嵌入的哈希。
+// 用户显式配置优先；默认索引在未配置时使用构建时嵌入的哈希。
 func (s *Server) repoIndexSHA256(indexURL string) string {
 	if value := s.repoIndexStoredSHA256(); value != "" {
 		return value
@@ -287,7 +287,7 @@ func (s *Server) updatePluginRepository(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("settings", 0, "info", "log.settings.plugin_repo_updated", map[string]any{
+	s.addLog(c, "settings", 0, "info", "log.settings.plugin_repo_updated", map[string]any{
 		"url":       indexURL,
 		"downloads": len(downloadURLs),
 		"hash":      s.repoIndexSHA256(indexURL) != "",
@@ -483,12 +483,12 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 	// 升级保留原文件级启停状态；全新安装默认停用文件。
 	if existed {
 		if err := s.updatePluginFileEnabled(kind, entry.Lua, !wasDisabled); err != nil {
-			s.Store.AddLogKey("settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
+			s.addLog(c, "settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
 				"kind": kind, "file": entry.Lua, "error": service.SafeError(err),
 			})
 		}
 	} else if err := s.updatePluginFileEnabled(kind, entry.Lua, false); err != nil {
-		s.Store.AddLogKey("settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
+		s.addLog(c, "settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
 			"kind": kind, "file": entry.Lua, "error": service.SafeError(err),
 		})
 	}
@@ -525,7 +525,7 @@ func (s *Server) installPluginRepository(c *gin.Context) {
 	if companionCount < 0 {
 		companionCount = 0
 	}
-	s.Store.AddLogKey("settings", 0, "info", "log.settings.plugin_installed", map[string]any{
+	s.addLog(c, "settings", 0, "info", "log.settings.plugin_installed", map[string]any{
 		"kind":          kind,
 		"id":            entry.ID,
 		"version":       info.version,

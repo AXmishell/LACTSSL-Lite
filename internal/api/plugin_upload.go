@@ -471,7 +471,7 @@ func (s *Server) installPluginArchive(c *gin.Context, archivePath, uploadName st
 		s.prunePluginEnabledWhitelist(src.kind)
 		if src.existed && src.oldLua != "" {
 			if err := s.updatePluginFileEnabled(src.kind, src.lua, !src.wasDisabled); err != nil {
-				s.Store.AddLogKey("settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
+				s.addLog(c, "settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
 					"kind": src.kind, "file": src.lua, "error": service.SafeError(err),
 				})
 			}
@@ -481,7 +481,7 @@ func (s *Server) installPluginArchive(c *gin.Context, archivePath, uploadName st
 		} else {
 			s.disablePluginItemsForNewFile(src.kind, src.lua, src.info.items)
 			if err := s.updatePluginFileEnabled(src.kind, src.lua, false); err != nil {
-				s.Store.AddLogKey("settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
+				s.addLog(c, "settings", 0, "warning", "log.settings.plugin_file_state_failed", map[string]any{
 					"kind": src.kind, "file": src.lua, "error": service.SafeError(err),
 				})
 			}
@@ -507,7 +507,7 @@ func (s *Server) installPluginArchive(c *gin.Context, archivePath, uploadName st
 			SHA256:   src.info.digest,
 			Items:    src.info.items,
 		})
-		s.Store.AddLogKey("settings", 0, "warning", pluginUploadLogKey(src.kind), map[string]any{
+		s.addLog(c, "settings", 0, "warning", pluginUploadLogKey(src.kind), map[string]any{
 			"kind":      src.kind,
 			"plugin_id": src.info.pluginID,
 			"file":      src.lua,

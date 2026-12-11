@@ -57,7 +57,7 @@ func (s *Server) createCAPool(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("ca", pool.ID, "info", "log.ca.pool_created", map[string]any{"name": pool.Name})
+	s.addLog(c, "ca", pool.ID, "info", "log.ca.pool_created", map[string]any{"name": pool.Name})
 	ok(c, pool)
 }
 
@@ -92,7 +92,7 @@ func (s *Server) updateCAPool(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("ca", pool.ID, "info", "log.ca.pool_updated", map[string]any{"name": pool.Name})
+	s.addLog(c, "ca", pool.ID, "info", "log.ca.pool_updated", map[string]any{"name": pool.Name})
 	updated, err := s.Store.GetCAPool(pool.ID)
 	if err != nil {
 		ok(c, pool)
@@ -128,7 +128,7 @@ func (s *Server) deleteCAPool(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("ca", id, "warning", "log.ca.pool_deleted", map[string]any{"name": pool.Name})
+	s.addLog(c, "ca", id, "warning", "log.ca.pool_deleted", map[string]any{"name": pool.Name})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }
 

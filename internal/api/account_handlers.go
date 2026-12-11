@@ -104,7 +104,7 @@ func (s *Server) createDNSAccount(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("dns", item.ID, "info", "log.dns.created", map[string]any{"name": item.Name})
+	s.addLog(c, "dns", item.ID, "info", "log.dns.created", map[string]any{"name": item.Name})
 	maskDNSAccount(item)
 	ok(c, item)
 }
@@ -260,7 +260,7 @@ func (s *Server) createDeployAccount(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	s.Store.AddLogKey("deploy", item.ID, "info", "log.deploy.created", map[string]any{"name": item.Name})
+	s.addLog(c, "deploy", item.ID, "info", "log.deploy.created", map[string]any{"name": item.Name})
 	maskDeployAccount(item)
 	ok(c, item)
 }

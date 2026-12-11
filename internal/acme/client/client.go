@@ -502,6 +502,7 @@ type challengeTask struct {
 	authzURL      string
 	challengeURL  string
 	domain        string
+	wildcard      bool
 	token         string
 	keyAuth       string
 	challengeType string
@@ -550,7 +551,8 @@ func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, pres
 			return nil, authorizationError(authz, authz.Identifier.Value)
 		}
 
-		if challengeType == challengeTypeHTTP01 && isWildcardAuthorization(authz) {
+		wildcard := isWildcardAuthorization(authz)
+		if challengeType == challengeTypeHTTP01 && wildcard {
 			return nil, fmt.Errorf("http-01 challenge is not supported for wildcard authorization %s", authz.Identifier.Value)
 		}
 
@@ -593,9 +595,11 @@ func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, pres
 				}
 				presentedRecords[presentKey] = struct{}{}
 
-				acmeLogger().Info("HTTP-01 挑战文件写入成功",
+				acmeLogger().Info("HTTP-01 挑战文件写入成功: "+challengeLogDomain(authz.Identifier.Value, wildcard),
 					"layer", "client",
 					"domain", authz.Identifier.Value,
+					"wildcard", wildcard,
+					"authz_url", authzURL,
 					"token", challenge.Token,
 					"token_path", presentation.TokenPath,
 					"token_type", presentation.TokenType,
@@ -635,9 +639,11 @@ func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, pres
 				}
 				presentedRecords[presentKey] = struct{}{}
 
-				acmeLogger().Info("DNS-01 挑战记录写入成功",
+				acmeLogger().Info("DNS-01 挑战记录写入成功: "+challengeLogDomain(authz.Identifier.Value, wildcard),
 					"layer", "client",
 					"domain", authz.Identifier.Value,
+					"wildcard", wildcard,
+					"authz_url", authzURL,
 					"record_name", record.Name,
 					"record_type", record.Type,
 				)
@@ -650,6 +656,7 @@ func (c *Client) presentChallenges(ctx context.Context, authzURLs []string, pres
 			authzURL:      authzURL,
 			challengeURL:  challenge.URL,
 			domain:        authz.Identifier.Value,
+			wildcard:      wildcard,
 			token:         challenge.Token,
 			keyAuth:       keyAuth,
 			challengeType: challengeType,
@@ -674,6 +681,17 @@ func findChallenge(challenges []acme.Challenge, challengeType string) (acme.Chal
 // because some CAs echo the wildcard in the identifier value.
 func isWildcardAuthorization(authz acme.Authorization) bool {
 	return authz.Wildcard || strings.HasPrefix(authz.Identifier.Value, "*.")
+}
+
+// challengeLogDomain formats an authorization identifier for log messages,
+// prefixing wildcard authorizations with "*.". The prefix is added only once
+// because some CAs already echo it in the identifier value.
+func challengeLogDomain(domain string, wildcard bool) string {
+	if !wildcard || strings.HasPrefix(domain, "*.") {
+		return domain
+	}
+
+	return "*." + domain
 }
 
 // dns01TXTValue returns the TXT record value for a dns-01 key authorization:
@@ -704,9 +722,11 @@ func (c *Client) submitChallenges(ctx context.Context, tasks []*challengeTask) e
 
 		task.retryAfter = c.retryAfter(challenge.RetryAfter, defaultChallengeRetryAfter)
 
-		acmeLogger().Info("ACME 挑战提交成功",
+		acmeLogger().Info("ACME 挑战提交成功: "+challengeLogDomain(task.domain, task.wildcard),
 			"layer", "client",
 			"domain", task.domain,
+			"wildcard", task.wildcard,
+			"authz_url", task.authzURL,
 			"challenge_type", task.challengeType,
 			"retry_after", task.retryAfter,
 		)
@@ -746,9 +766,11 @@ func (c *Client) waitForAuthorization(ctx context.Context, task *challengeTask) 
 
 		switch authz.Status {
 		case acme.StatusValid:
-			acmeLogger().Info("ACME 授权验证通过",
+			acmeLogger().Info("ACME 授权验证通过: "+challengeLogDomain(task.domain, task.wildcard),
 				"layer", "client",
 				"domain", task.domain,
+				"wildcard", task.wildcard,
+				"authz_url", task.authzURL,
 			)
 
 			return nil

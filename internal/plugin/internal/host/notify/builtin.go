@@ -6,7 +6,7 @@ import (
 )
 
 // builtinState 保存内置通知渠道元数据的兼容缓存。
-// 官方实现已迁移到 Lua 插件，缓存通常为空。
+// 内置实现已迁移到 Lua 插件，缓存通常为空。
 var builtinState = struct {
 	sync.RWMutex
 	channels map[string]ExternalChannel

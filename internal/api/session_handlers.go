@@ -49,7 +49,7 @@ func (s *Server) issueSessionStrong(c *gin.Context, user *model.User, strong boo
 			return time.Time{}, err
 		}
 		if revoked > 0 {
-			s.Store.AddLogKey("auth", user.ID, "info", "log.auth.sessions_replaced",
+			s.addLog(c, "auth", user.ID, "info", "log.auth.sessions_replaced",
 				map[string]any{"count": revoked})
 		}
 	} else if err := s.Store.CreateSession(session); err != nil {
@@ -116,7 +116,7 @@ func (s *Server) revokeSession(c *gin.Context) {
 		failKey(c, http.StatusNotFound, "api.error.session_not_found")
 		return
 	}
-	s.Store.AddLogKey("auth", user.ID, "info", "log.auth.session_revoked", nil)
+	s.addLog(c, "auth", user.ID, "info", "log.auth.session_revoked", nil)
 	ok(c, gin.H{"ok": true})
 }
 
@@ -129,7 +129,7 @@ func (s *Server) revokeOtherSessions(c *gin.Context) {
 		return
 	}
 	if count > 0 {
-		s.Store.AddLogKey("auth", user.ID, "info", "log.auth.sessions_revoked", map[string]any{"count": count})
+		s.addLog(c, "auth", user.ID, "info", "log.auth.sessions_revoked", map[string]any{"count": count})
 	}
 	ok(c, gin.H{"revoked": count})
 }

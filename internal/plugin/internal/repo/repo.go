@@ -1,4 +1,4 @@
-// Package pluginrepo 实现官方插件仓库索引的解析、拉取与文件下载校验。
+// Package pluginrepo 实现插件仓库索引的解析、拉取与文件下载校验。
 //
 // 索引 schema 3 只描述每个插件目录中的 Lua 及其 SHA-256；安装时只校验
 // Lua 文件的哈希，配套文件（plugin.json / i18n.json / icon）按固定文件名
@@ -25,22 +25,20 @@ import (
 )
 
 const (
-	// DefaultIndexURL 是官方插件仓库索引地址。
-	DefaultIndexURL = "https://mirrors.gpcn.cc/LACTSSL/plugins.json"
-	// DefaultDownloadURL 是官方插件文件的首选下载基地址。
-	DefaultDownloadURL = "https://mirrors.gpcn.cc/LACTSSL"
+	// DefaultIndexURL 是插件仓库索引地址。
+	DefaultIndexURL = "https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins/plugins.json"
+	// DefaultDownloadURL 是插件文件的默认下载基地址。
+	DefaultDownloadURL = "https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins"
 	// Schema 是当前支持的索引版本。
 	Schema = 3
 )
 
-// defaultDownloadURLs 是未配置下载地址时按顺序尝试的官方下载基地址。
-// 镜像排在首位，jsDelivr 作为备用地址。
+// defaultDownloadURLs 是未配置下载地址时尝试的下载基地址。
 var defaultDownloadURLs = []string{
 	DefaultDownloadURL,
-	"https://cdn.jsdelivr.net/gh/AXmishell/LACTSSL-Lite@main/plugins",
 }
 
-// DefaultDownloadURLs 返回一份官方默认下载基地址列表副本。
+// DefaultDownloadURLs 返回一份默认下载基地址列表副本。
 func DefaultDownloadURLs() []string {
 	return append([]string(nil), defaultDownloadURLs...)
 }

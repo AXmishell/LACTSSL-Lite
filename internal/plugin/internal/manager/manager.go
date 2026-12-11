@@ -205,7 +205,7 @@ func (m *Manager) DiscoverNotify() notifyplugin.DiscoverResult {
 	defer m.discoverMu.Unlock()
 
 	notifyplugin.UnregisterSource(notifyplugin.SourceLua)
-	// 官方通知渠道已迁移为 Lua 脚本；这里清空 Go 内置注册，避免与脚本 ID 冲突。
+	// 内置通知渠道已迁移为 Lua 脚本；这里清空 Go 内置注册，避免与脚本 ID 冲突。
 	// Lua 脚本由部署方放入通知插件目录后，统一走外部插件扫描流程。
 	notifyplugin.UnregisterSource(notifyplugin.SourceBuiltin)
 	notifyplugin.SetBuiltinChannels(nil)

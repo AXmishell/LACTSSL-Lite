@@ -1,4 +1,4 @@
-// Package luaplugin 提供官方插件的 Lua 运行时。
+// Package luaplugin 提供插件的 Lua 运行时。
 //
 // 脚本以单文件形式分发，由主程序的 __lua_run 隐藏子命令在现有插件沙箱中
 // 执行。脚本只能访问本包注册的 lactssl.* 能力，不开放 io/os/package/debug，

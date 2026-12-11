@@ -189,7 +189,7 @@
       <el-form label-position="left" label-width="132px" class="repo-settings">
         <div class="repo-form-row">
           <el-form-item :label="t('plugins.repositoryIndexUrl')">
-            <el-input v-model="repoIndexUrl" placeholder="https://mirrors.gpcn.cc/LACTSSL/plugins.json" clearable />
+            <el-input v-model="repoIndexUrl" placeholder="https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins/plugins.json" clearable />
           </el-form-item>
           <el-form-item :label="t('plugins.repositoryIndexHash')">
             <el-input
@@ -204,7 +204,7 @@
               v-model="repoDownloadText"
               type="textarea"
               :rows="3"
-              placeholder="https://mirrors.gpcn.cc/LACTSSL"
+              placeholder="https://raw.githubusercontent.com/AXmishell/LACTSSL-Lite/refs/heads/main/plugins"
             />
             <div class="form-help">{{ t('plugins.repositoryDownloadHelp') }}</div>
           </el-form-item>
@@ -332,7 +332,7 @@ const repoSaving = ref(false)
 const repoIndexUrl = ref('')
 // 索引文件哈希可选；填写后后端每次同步都会校验。
 const repoIndexSha256 = ref('')
-// 构建时写入的官方索引哈希，作为输入框提示值。
+// 构建时写入的索引哈希，作为输入框提示值。
 const repoDefaultIndexSha256 = ref('')
 // 下载地址每行一个，提交时拆分为列表。
 const repoDownloadText = ref('')

@@ -912,6 +912,14 @@ func (m *Manager) renderSecurityEmail(event model.SecurityEvent) (string, string
 	title := i18n.T(locale, titleKey, nil)
 	subject := i18n.T(locale, "email.security.subject", map[string]any{"title": title})
 	account := strings.TrimSpace(event.AccountEmail)
+	// 事件在 worker 中是从 outbox 表重新读出的，AccountEmail 只是入队时的
+	// 内存字段、并不落库；这里按 UserID 回查账户邮箱，否则邮件/渠道消息
+	// 会一直显示“未知账户”。
+	if account == "" && event.UserID > 0 {
+		if user, err := m.Store.GetUserByID(event.UserID); err == nil && user != nil {
+			account = strings.TrimSpace(user.Email)
+		}
+	}
 	if account == "" {
 		account = i18n.T(locale, "email.security.unknown_account", nil)
 	}

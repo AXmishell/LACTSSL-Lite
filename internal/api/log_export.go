@@ -144,7 +144,7 @@ func exportLogFile[T any](s *Server, c *gin.Context, spec logExportSpec[T]) {
 	}
 	defer os.Remove(path)
 
-	s.Store.AddLogKey("settings", 0, "info", spec.auditKey, map[string]any{"count": count})
+	s.addLog(c, "settings", 0, "info", spec.auditKey, map[string]any{"count": count})
 	filename := spec.filenamePrefix + "-" + time.Now().In(location).Format("20060102-150405") + "." + format
 	contentType := "text/csv; charset=utf-8"
 	if format == "json" {

@@ -60,7 +60,8 @@ func (m *Manager) Start(ctx context.Context) {
 		for {
 			select {
 			case <-ctx.Done():
-				m.Store.AddLogKey("system", 0, "info", "log.system.scheduler_stopped", nil)
+				// 调度器启停属于进程运行事件，写入系统日志而不是操作日志。
+				logger().Info("后台调度器已停止")
 				return
 			case <-ticker.C:
 				m.tick()
@@ -100,7 +101,8 @@ func (m *Manager) ensureResumed() {
 		// 启动时清理上次进程遗留的 DNS 挑战记录；异步执行避免阻塞调度启动。
 		go m.ReconcileDNSCleanup(time.Now().UTC())
 		// 进程崩溃可能让挑战停在 processing；普通重启（不触发升级迁移）时
-		m.Store.AddLogKey("system", 0, "info", "log.system.scheduler_started", nil)
+		// 调度器启停属于进程运行事件，写入系统日志而不是操作日志。
+		logger().Info("后台调度器已启动")
 	})
 }
 

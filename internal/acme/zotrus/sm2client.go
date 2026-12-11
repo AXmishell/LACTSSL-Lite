@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	// zotrusSM2UserAgent 与零信官方客户端保持一致的请求标识。
+	// zotrusSM2UserAgent 与零信客户端保持一致的请求标识。
 	zotrusSM2UserAgent = "LACTSSL-Lite/1.0"
 	// zotrusSM2MaxBody 限制单个 ACME 响应体大小。
 	zotrusSM2MaxBody = 1 << 20
@@ -182,7 +182,7 @@ func (c *SM2Client) loadDirectory(directoryURL string) error {
 	return nil
 }
 
-// NewOrder 创建零信 SM2 三证书订单。三个 CSR 都是 DER 字节，按官方客户端
+// NewOrder 创建零信 SM2 三证书订单。三个 CSR 都是 DER 字节，按零信客户端
 // 使用带 padding 的 base64url 编码。保留此方法以兼容既有 SM2 调用。
 func (c *SM2Client) NewOrder(domains []string, challengeType string, eccCSR, signCSR, encCSR []byte, notBefore, notAfter time.Time) (*SM2Order, string, error) {
 	if len(eccCSR) == 0 || len(signCSR) == 0 || len(encCSR) == 0 {

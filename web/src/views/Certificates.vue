@@ -680,7 +680,7 @@ function hasPrivateKey(cert?: Certificate | null): boolean {
 }
 
 function canDeploy(cert?: Certificate | null): boolean {
-  return hasPrivateKey(cert) && !cert?.has_sm2
+  return hasPrivateKey(cert)
 }
 
 function caLabel(value?: string): string {

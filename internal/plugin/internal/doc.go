@@ -8,7 +8,7 @@
 //	proto/              插件协议线格式（internal/plugin/sdk/protocol 的宿主侧 alias）
 //	repo/               插件仓库索引解析、Lua 下载与哈希校验
 //	whitelist/          条目启用白名单
-//	luaplugins/         官方插件迁移与退役 ID 清单
+//	luaplugins/         内置插件迁移与退役 ID 清单
 //	runtime/            exec、sandbox、lua、discovery、registry、metadata、install、icon
 //	sdk/                插件协议、出站请求与消息 i18n（可被 internal 其他包直接引用）
 //

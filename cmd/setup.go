@@ -169,7 +169,7 @@ func newAPIServer(cfg *config.Config, st *store.Store, authManager *auth.Manager
 	server.Logger = logging.Component("http")
 	server.SystemLogEnabled = cfg.Log.SystemEnabled
 	server.ConfigTLSCert = cfg.ServerTLS.Cert
-	// 官方插件源码已合并进主仓库，默认注册内置实现；
+	// 插件源码已合并进主仓库，默认注册内置实现；
 	// 仍可通过类别开关与条目白名单按需启用。
 	server.BuiltinPluginsEnabled = true
 	server.PluginsEnabled = cfg.Plugins.Enabled

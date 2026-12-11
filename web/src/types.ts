@@ -1015,6 +1015,7 @@ export interface LogEntry {
   ref_id: number
   level: string
   message: string
+  ip?: string
   created_at: string
 }
 

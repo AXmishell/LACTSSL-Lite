@@ -1,6 +1,6 @@
 // Package deployplugin 提供证书部署目标的插件注册表。
 //
-// 官方与外部目标都以 Lua 插件脚本形式提供，由 Discover 在启动或手动重扫时
+// 内置与外部目标都以 Lua 插件脚本形式提供，由 Discover 在启动或手动重扫时
 // 注册；主程序不再包含 in-process Go 部署实现。
 package deployplugin
 

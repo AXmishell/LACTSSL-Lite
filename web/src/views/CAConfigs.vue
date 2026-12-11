@@ -329,8 +329,15 @@
       </el-form>
       <template #footer>
         <el-button @click="genericDialogVisible = false">{{ t('ca.cancel') }}</el-button>
-        <el-button :disabled="genericSaving || registering" @click="saveGeneric(false)">{{ t('ca.saveOnly') }}</el-button>
-        <el-button type="primary" :loading="genericSaving || registering" @click="saveGeneric(true)">
+        <el-button :disabled="genericAction !== ''" :loading="genericAction === 'save'" @click="saveGeneric(false)">
+          {{ t('ca.saveOnly') }}
+        </el-button>
+        <el-button
+          type="primary"
+          :disabled="genericAction !== ''"
+          :loading="genericAction === 'register'"
+          @click="saveGeneric(true)"
+        >
           {{ t('ca.saveAndRegister') }}
         </el-button>
       </template>
@@ -373,14 +380,24 @@
           v-if="editing?.eab_kid || editing?.eab_hmac_set"
           type="danger"
           plain
-          :loading="saving"
+          :disabled="eabAction !== ''"
+          :loading="eabAction === 'clear'"
           @click="clearEAB"
         >
           {{ t('ca.clear') }}
         </el-button>
         <el-button @click="dialogVisible = false">{{ t('ca.cancel') }}</el-button>
-        <el-button :disabled="saving || registering" @click="saveEAB(false)">{{ t('ca.saveOnly') }}</el-button>
-        <el-button type="primary" :loading="saving || registering" @click="saveEAB(true)">{{ t('ca.saveAndRegister') }}</el-button>
+        <el-button :disabled="eabAction !== ''" :loading="eabAction === 'save'" @click="saveEAB(false)">
+          {{ t('ca.saveOnly') }}
+        </el-button>
+        <el-button
+          type="primary"
+          :disabled="eabAction !== ''"
+          :loading="eabAction === 'register'"
+          @click="saveEAB(true)"
+        >
+          {{ t('ca.saveAndRegister') }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -523,6 +540,8 @@ const poolEditingId = ref<number | null>(null)
 const saving = ref(false)
 const savingACME = ref(false)
 const registering = ref(false)
+// 与 genericAction 同理：区分保存、注册、清除，按动作显示对应按钮的 loading。
+const eabAction = ref<'' | 'save' | 'register' | 'clear'>('')
 const registeringCA = ref('')
 const dialogVisible = ref(false)
 const editing = ref<CAConfig | null>(null)
@@ -532,6 +551,8 @@ const upstreamKeyword = ref('')
 
 const genericDialogVisible = ref(false)
 const genericSaving = ref(false)
+// 记录当前点击的是“保存”还是“保存并注册”，避免保存时注册按钮也显示转圈。
+const genericAction = ref<'' | 'save' | 'register'>('')
 const genericEditingId = ref<number | null>(null)
 const genericEditing = ref<ACMECA | null>(null)
 
@@ -943,6 +964,7 @@ async function saveGeneric(register = false): Promise<void> {
     }
   }
   genericSaving.value = true
+  genericAction.value = register ? 'register' : 'save'
   try {
     const payload = {
       name: genericForm.name.trim(),
@@ -966,6 +988,7 @@ async function saveGeneric(register = false): Promise<void> {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     genericSaving.value = false
+    genericAction.value = ''
   }
 }
 
@@ -1054,6 +1077,7 @@ async function saveEAB(register = false): Promise<void> {
     return
   }
   saving.value = true
+  eabAction.value = register ? 'register' : 'save'
   try {
     const data = await api.put<MessageResult>(`/ca-configs/${currentCA.value}`, {
       eab_kid: form.eab_kid.trim(),
@@ -1075,6 +1099,7 @@ async function saveEAB(register = false): Promise<void> {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     saving.value = false
+    eabAction.value = ''
   }
 }
 
@@ -1091,6 +1116,7 @@ async function clearEAB(): Promise<void> {
     return
   }
   saving.value = true
+  eabAction.value = 'clear'
   try {
     const data = await api.put<MessageResult>(`/ca-configs/${currentCA.value}`, { clear: true })
     if (data === null) return
@@ -1101,6 +1127,7 @@ async function clearEAB(): Promise<void> {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     saving.value = false
+    eabAction.value = ''
   }
 }
 

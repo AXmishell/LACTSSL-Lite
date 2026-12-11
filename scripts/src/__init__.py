@@ -10,4 +10,5 @@
   toolchain   目标平台、架构与 C 工具链探测
   gobuild     Go 二进制构建（ldflags 与环境变量）
   pluginindex 插件索引、Lua 哈希与索引文件哈希校验
+  pluginfix   按 Lua 源码校正索引中的哈希
 """

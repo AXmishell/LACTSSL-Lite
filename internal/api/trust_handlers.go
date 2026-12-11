@@ -72,7 +72,7 @@ func (s *Server) importTrustedCA(c *gin.Context) {
 		return
 	}
 	for _, item := range items {
-		s.Store.AddLogKey("settings", item.ID, "warning", "log.trusted_ca.imported",
+		s.addLog(c, "settings", item.ID, "warning", "log.trusted_ca.imported",
 			map[string]any{"name": item.Name, "subject": item.Subject, "fingerprint": item.Fingerprint})
 	}
 	ok(c, gin.H{
@@ -101,7 +101,7 @@ func (s *Server) deleteTrustedCA(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, i18n.E("api.error.trust_bundle_sync_failed", "error", err.Error()))
 		return
 	}
-	s.Store.AddLogKey("settings", id, "warning", "log.trusted_ca.deleted",
+	s.addLog(c, "settings", id, "warning", "log.trusted_ca.deleted",
 		map[string]any{"name": ca.Name, "subject": ca.Subject, "fingerprint": ca.Fingerprint})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.trusted_ca_deleted", nil)})
 }

@@ -45,7 +45,7 @@
       "name": "BT Panel",
       "path": "main/deploy/baota/baota.lua",
       "lua": "baota.lua",
-      "sha256": "d15a1feeb55e2cb65a4a72ec1a039ead0096ad2f2071de0e61e9791b467a134c"
+      "sha256": "ff497e0fedf3e458cb18337bcd81cb1a5c044977960f39cb5521328cbf7fe03c"
     },
     {
       "kind": "deploy",

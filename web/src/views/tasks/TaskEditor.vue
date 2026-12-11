@@ -222,7 +222,6 @@
                     <el-option v-for="item in keyTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
                   </el-select>
                   <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2Hint') }}</div>
-                  <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2DeployHint') }}</div>
                 </el-form-item>
               </div>
               <div class="grid grid-2" style="gap: 0 16px">
@@ -267,9 +266,6 @@
                   {{ t('tasks.localDeployHint') }}
                 </div>
               </el-form-item>
-              <div v-if="form.key_type === 'sm2'" class="form-help" style="margin-bottom: 12px">
-                {{ t('tasks.keyTypeSM2DeployHint') }}
-              </div>
               <DeployConfigFields
                 v-if="selectedDeployAccount"
                 :key="`${selectedNode.id}:${selectedNode.config.deploy_type || 'account'}`"
@@ -373,7 +369,6 @@
           :deploy-accounts="deployAccounts"
           :public-ca="!isPrivateCA"
           :no-key-storage="form.no_key_storage"
-          :key-type="form.key_type"
           :flow-mode="form.flow_mode"
           :challenge="isHTTP01 ? 'http01' : 'dns01'"
           :fullscreen="true"
@@ -445,7 +440,6 @@
                 <el-option v-for="item in keyTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
               <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2Hint') }}</div>
-              <div v-if="form.key_type === 'sm2'" class="form-help">{{ t('tasks.keyTypeSM2DeployHint') }}</div>
             </el-form-item>
           </div>
           <el-form-item v-if="isHTTP01" :label="t('tasks.http01Title')">
@@ -911,7 +905,6 @@ function nodeSummary(node: PipelineNode): string {
       const path =
         node.config.deploy_config?.cert_path ||
         node.config.deploy_config?.key_path ||
-        node.config.deploy_config?.sm2_sign_cert_path ||
         ''
       return path ? `${localDeployLabel.value} · ${path}` : localDeployLabel.value
     }

@@ -1,0 +1,28 @@
+#!/bin/sh
+# 预提交钩子：暂存区涉及 plugins/ 时，按 Lua 源码自动重建索引哈希。
+# 启用：python scripts/install-git-hooks.py（或 make hooks）
+set -eu
+
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -q '^plugins/'; then
+  exit 0
+fi
+
+# Windows 的 App Execution Alias 也存在于 PATH，需要实际执行一次才算可用。
+PYTHON=
+for candidate in python3 python py; do
+  if command -v "$candidate" >/dev/null 2>&1 &&
+    "$candidate" -c "import sys" >/dev/null 2>&1; then
+    PYTHON=$candidate
+    break
+  fi
+done
+if [ -z "$PYTHON" ]; then
+  echo "错误: 未找到可用的 Python 3，无法更新插件索引哈希。" >&2
+  exit 1
+fi
+
+"$PYTHON" scripts/fix-plugin-index.py --rebuild --quiet
+
+# 索引或哈希文件有变化时一并暂存，避免漏提交。
+git add plugins/plugins.json plugins/plugins.json.sha256
+exit 0

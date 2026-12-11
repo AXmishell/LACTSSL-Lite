@@ -182,8 +182,7 @@ func (m *Manager) executeTask(ctx context.Context, run *taskRun, task *model.Tas
 		return errTaskStopped
 	}
 
-	// SM2 双证书由部署目标自行决定是否接收：不支持的目标只部署 ECC/RSA
-	// 主证书，并在部署记录与任务日志中明确提示，不再整体拒绝部署。
+	// SM2 双证书仅保存在证书库，部署时只下发 ECC/RSA 主证书。
 	deployErrors, deployedCount, deployErr := m.runDeployNodes(ctx, task, cert, pipeline)
 	if applyNode.Config.NoKeyStorage || task.NoKeyStorage {
 		// 部署已经完成，及时丢弃内存中的明文私钥，缩短密钥驻留时间。
@@ -426,7 +425,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 	usedZotrusOrderID := int64(0)
 	issued := false
 	// 零信 HTTP-01 走 zotrusacme 独立实现：使用 tokenPath/tokenType 扩展，
-	// 并按官方客户端行为写入 token。
+	// 并按零信客户端行为写入 token。
 	if poolID == 0 && strings.TrimSpace(caValue) == "zotrus" && challenge != nil && strings.EqualFold(challenge.Type, "http01") {
 		var sm2ChallengeBundle *model.CertificateBundle
 		result, sm2ChallengeBundle, err = m.obtainZotrusHTTP01(ctx, task, caValue, domains, keyType, challenge.HTTP01, noKeyStorage)
@@ -1154,7 +1153,7 @@ func (m *Manager) runDeployNodes(ctx context.Context, task *model.Task, cert *mo
 				deployCfg = ExtractDeployConfig(def, account.Config)
 			}
 		}
-		ok, _, deployErr := m.deployOne(ctx, task, cert, account, deployCfg, nodeName(node, m.Locale()))
+		ok, deployErr := m.deployOne(ctx, task, cert, account, deployCfg, nodeName(node, m.Locale()))
 		if ctx.Err() != nil {
 			return deployErrors, deployed, errTaskStopped
 		}
@@ -1168,9 +1167,8 @@ func (m *Manager) runDeployNodes(ctx context.Context, task *model.Task, cert *mo
 }
 
 // deployOne 执行一次部署并写入部署记录。普通流程与目标流程 Beta 共用，
-// 保证部署记录、日志和失败处理口径一致。第二个返回值表示目标不支持 SM2
-// 双证书，本次只部署了 ECC/RSA 主证书。
-func (m *Manager) deployOne(ctx context.Context, task *model.Task, cert *model.Certificate, account *model.DeployAccount, deployCfg map[string]string, displayName string) (bool, bool, error) {
+// 保证部署记录、日志和失败处理口径一致。
+func (m *Manager) deployOne(ctx context.Context, task *model.Task, cert *model.Certificate, account *model.DeployAccount, deployCfg map[string]string, displayName string) (bool, error) {
 	record := &model.DeployRecord{
 		CertID:          cert.ID,
 		DeployAccountID: account.ID,
@@ -1178,32 +1176,22 @@ func (m *Manager) deployOne(ctx context.Context, task *model.Task, cert *model.C
 		TaskID:          task.ID,
 		Status:          "success",
 	}
-	fallbackSM2, err := m.DeployContextWithSM2Fallback(ctx, cert, account, deployCfg)
+	err := m.DeployContext(ctx, cert, account, deployCfg)
 	if ctx.Err() != nil {
 		// 停止任务期间不做部署失败记录，避免把用户主动停止误报为部署失败。
-		return false, false, errTaskStopped
+		return false, errTaskStopped
 	}
 	if err != nil {
 		record.Status = "failed"
 		record.Message = truncate(i18n.EncodeError(err), 800)
 		m.Store.AddLogKey("deploy", task.ID, "error", "log.deploy.failed", map[string]any{"node": displayName, "account": account.Name, "message": i18n.ErrorText(m.Locale(), err)})
 		logger().Warn("部署失败", "task_id", task.ID, "cert_id", cert.ID, "account", account.Name, "node", displayName, "error", SafeError(err))
-	} else if fallbackSM2 {
-		// 目标不支持 SM2 双证书：只下发了 ECC/RSA 主证书，必须明确提示，
-		// 避免用户误以为国密证书已经生效。
-		record.Message = i18n.Encode("deploy.success_sm2_fallback", nil)
-		m.Store.AddLogKey("deploy", task.ID, "warning", "log.deploy.sm2_fallback_ecc_only", map[string]any{"node": displayName, "account": account.Name})
-	} else if cert.SM2Bundle != nil {
-		// SM2 双证书还需要目标服务器上的 Nginx 启用国密模块并配置签名/加密证书，
-		// 这里明确提示，避免部署静默成功但国密握手未生效。
-		record.Message = i18n.Encode("deploy.success_sm2_warning", nil)
-		m.Store.AddLogKey("deploy", task.ID, "warning", "log.deploy.sm2_nginx_required", map[string]any{"node": displayName, "account": account.Name})
 	} else {
 		record.Message = i18n.Encode("deploy.success", nil)
 		m.Store.AddLogKey("deploy", task.ID, "success", "log.deploy.success", map[string]any{"node": displayName, "account": account.Name, "type": account.Type})
 	}
 	_ = m.Store.CreateDeployRecord(record)
-	return err == nil, fallbackSM2, err
+	return err == nil, err
 }
 
 // executeTargetFlow 执行目标流程 Beta：
@@ -1334,15 +1322,7 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 		}
 		certs = append(certs, cert)
 		uniqueCerts[cert.ID] = true
-		groupDeployed, groupFailed, groupErrors, groupSM2Deployed := m.deployTargetGroup(ctx, task, cert, group, cfg.Sources, locale)
-		if cert.SM2Bundle != nil && groupDeployed > 0 && groupSM2Deployed == 0 {
-			// 目标都不支持 SM2 双证书，本次只部署了 ECC/RSA 主证书。
-			discovery.Warnings = appendWarningOnce(discovery.Warnings, i18n.T(locale, "task.target_flow.sm2_fallback_ecc_only", nil))
-		}
-		if groupSM2Deployed > 0 {
-			// 多个证书组可能共用同一 SM2 证书包，提示只需保留一条。
-			discovery.Warnings = appendWarningOnce(discovery.Warnings, i18n.T(locale, "task.target_flow.sm2_nginx_required", nil))
-		}
+		groupDeployed, groupFailed, groupErrors := m.deployTargetGroup(ctx, task, cert, group, cfg.Sources, locale)
 		if applyNode.Config.NoKeyStorage || task.NoKeyStorage {
 			// 该证书组部署结束，释放仅存在于内存中的私钥。
 			cert.KeyPEM = ""
@@ -1433,7 +1413,7 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 
 // deployTargetGroup 将一个证书组部署到组内所有站点。
 // 多值字段可以一次提交整组站点；单值字段则逐个站点部署，避免互相覆盖。
-func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert *model.Certificate, group model.CertGroup, sources []model.TargetSource, locale i18n.Locale) (int, int, []string, int) {
+func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert *model.Certificate, group model.CertGroup, sources []model.TargetSource, locale i18n.Locale) (int, int, []string) {
 	byAccount := make(map[int64]map[string]string, len(sources))
 	for _, source := range sources {
 		byAccount[source.DeployAccountID] = source.DeployConfig
@@ -1446,11 +1426,11 @@ func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert 
 		}
 		bySiteAccount[site.AccountID] = append(bySiteAccount[site.AccountID], site)
 	}
-	deployed, failed, sm2Deployed := 0, 0, 0
+	deployed, failed := 0, 0
 	deployErrors := make([]string, 0)
 	for _, accountID := range order {
 		if ctx.Err() != nil {
-			return deployed, failed, deployErrors, sm2Deployed
+			return deployed, failed, deployErrors
 		}
 		sites := bySiteAccount[accountID]
 		account, err := m.Store.GetDeployAccount(accountID)
@@ -1490,15 +1470,12 @@ func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert 
 			}
 			unitCfg := cloneStringMap(deployCfg)
 			unitCfg[fieldKey] = strings.Join(values, ",")
-			okDeploy, fallbackSM2, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": strings.Join(values, ", ")}))
+			okDeploy, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": strings.Join(values, ", ")}))
 			if ctx.Err() != nil {
-				return deployed, failed, deployErrors, sm2Deployed
+				return deployed, failed, deployErrors
 			}
 			if okDeploy {
 				deployed += len(sites)
-				if cert.SM2Bundle != nil && !fallbackSM2 {
-					sm2Deployed += len(sites)
-				}
 			} else {
 				failed += len(sites)
 				deployErrors = append(deployErrors, account.Name+": "+truncate(i18n.ErrorText(locale, deployErr), 200))
@@ -1507,26 +1484,23 @@ func (m *Manager) deployTargetGroup(ctx context.Context, task *model.Task, cert 
 		}
 		for _, site := range sites {
 			if ctx.Err() != nil {
-				return deployed, failed, deployErrors, sm2Deployed
+				return deployed, failed, deployErrors
 			}
 			unitCfg := cloneStringMap(deployCfg)
 			unitCfg[fieldKey] = site.Value
-			okDeploy, fallbackSM2, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": siteLabel(site)}))
+			okDeploy, deployErr := m.deployOne(ctx, task, cert, account, unitCfg, i18n.T(locale, "task.target_flow.deploy_node", map[string]any{"site": siteLabel(site)}))
 			if ctx.Err() != nil {
-				return deployed, failed, deployErrors, sm2Deployed
+				return deployed, failed, deployErrors
 			}
 			if okDeploy {
 				deployed++
-				if cert.SM2Bundle != nil && !fallbackSM2 {
-					sm2Deployed++
-				}
 			} else {
 				failed++
 				deployErrors = append(deployErrors, account.Name+"/"+siteLabel(site)+": "+truncate(i18n.ErrorText(locale, deployErr), 200))
 			}
 		}
 	}
-	return deployed, failed, deployErrors, sm2Deployed
+	return deployed, failed, deployErrors
 }
 
 // targetFlowAllowedCAs 返回目标流程可复用的 CA 集合，避免任务切换 CA 后

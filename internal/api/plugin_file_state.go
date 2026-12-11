@@ -173,7 +173,7 @@ func (s *Server) setPluginFileEnabled(c *gin.Context) {
 	if *body.Enabled {
 		action = "log.settings.plugin_file_enabled"
 	}
-	s.Store.AddLogKey("settings", 0, "info", action, map[string]any{
+	s.addLog(c, "settings", 0, "info", action, map[string]any{
 		"kind": kind,
 		"file": file,
 	})

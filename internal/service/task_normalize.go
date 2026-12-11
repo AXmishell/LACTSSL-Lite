@@ -404,8 +404,7 @@ func (s *TaskService) normalizeTargetFlow(body *TaskInput) error {
 		}
 		merged := MergeDeployConfig(def, account.Config, source.DeployConfig)
 		deployCfg := FilterDeployConfig(def, merged)
-		// SM2 双证书允许先保存到任意部署目标：不支持的目标会在部署时自动
-		// 降级为只部署 ECC/RSA 主证书，并在日志中明确提示。
+		// SM2 双证书只保存在证书库，不参与部署；部署节点仍可正常保存。
 		// 部署参数落库前剔除声明为密钥的字段，认证信息只保留在目标凭据中。
 		for _, field := range def.DeployFields {
 			if field.Secret {

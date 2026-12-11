@@ -1,6 +1,6 @@
-// Package luaplugins 提供官方插件迁移与退役 ID 清单。
+// Package luaplugins 提供内置插件迁移与退役 ID 清单。
 //
-// 官方 Lua 脚本不再随程序构建嵌入，由部署方按需放入插件目录，
+// Lua 脚本不再随程序构建嵌入，由部署方按需放入插件目录，
 // 再走统一的外部插件扫描流程。
 package luaplugins
 

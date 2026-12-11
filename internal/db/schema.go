@@ -293,6 +293,7 @@ func sqliteStatements() []string {
 			message TEXT NOT NULL,
 			fields TEXT NOT NULL DEFAULT '',
 			request_id TEXT NOT NULL DEFAULT '',
+			ip TEXT NOT NULL DEFAULT '',
 			created_at DATETIME NOT NULL
 		)`,
 		`CREATE TABLE IF NOT EXISTS acme_cas (

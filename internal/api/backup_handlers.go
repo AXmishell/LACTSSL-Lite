@@ -88,7 +88,7 @@ func (s *Server) downloadBackup(c *gin.Context) {
 	defer cleanup()
 
 	_ = s.Store.SetSetting("backup.last_at", time.Now().UTC().Format(time.RFC3339))
-	s.Store.AddLogKey("settings", 0, "info", "log.settings.backup_downloaded", nil)
+	s.addLog(c, "settings", 0, "info", "log.settings.backup_downloaded", nil)
 	c.FileAttachment(filePath, filename)
 }
 
@@ -137,7 +137,7 @@ func (s *Server) restoreBackup(c *gin.Context) {
 		return
 	}
 
-	s.Store.AddLogKey("settings", 0, "warning", "log.settings.backup_restored", nil)
+	s.addLog(c, "settings", 0, "warning", "log.settings.backup_restored", nil)
 	restarting := s.Restart != nil
 	ok(c, gin.H{
 		"message":    i18n.T(locale(c), "api.ok.backup_restored", nil),

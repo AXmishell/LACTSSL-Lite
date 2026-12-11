@@ -128,6 +128,20 @@
               <span class="muted">{{ componentLabel(row.component) }}</span>
             </template>
           </el-table-column>
+          <!-- 通知日志来源固定为 notify，不重复显示来源列，保留等宽占位避免列横移。 -->
+          <el-table-column v-else width="130" />
+          <el-table-column
+            v-if="tab === 'operation'"
+            width="150"
+            show-overflow-tooltip
+            :label="t('logs.ip')"
+          >
+            <template #default="{ row }">
+              <span class="muted mono">{{ row.ip || '-' }}</span>
+            </template>
+          </el-table-column>
+          <!-- 通知日志属于服务端投递记录，系统日志没有客户端 IP，保留等宽占位避免列横移。 -->
+          <el-table-column v-else width="150" />
           <el-table-column
             min-width="380"
             :label="tab === 'system' ? t('systemLogs.message') : t('logs.content')"
@@ -193,6 +207,7 @@ interface LogRow {
   created_at: string
   source?: string
   component?: string
+  ip?: string
   fields?: Record<string, unknown> | null
 }
 

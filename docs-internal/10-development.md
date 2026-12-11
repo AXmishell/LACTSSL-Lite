@@ -57,6 +57,9 @@ cd web && npm run typecheck
 cd web && npm run build
 
 # 插件索引/哈希
+python scripts/fix-plugin-index.py              # 保守修复 Lua 哈希并同步 .sha256
+python scripts/fix-plugin-index.py --rebuild    # 全自动重建索引（新增/删除/同步字段）
+python scripts/install-git-hooks.py             # 启用预提交钩子，提交时自动更新
 go run ./tools/pluginindex check
 go run ./tools/pluginindex fix
 python scripts/verify-plugin-index.py          # 结构 + Lua + 索引文件哈希
@@ -94,8 +97,10 @@ python scripts/test.py
 ### 4.2 错误与日志
 
 - 返回错误时带上下文：`fmt.Errorf("...: %w", err)`。
-- 业务日志用 `Store.AddLogKey(source, refID, level, i18nKey, fields)`，
-  文案走 i18n；进程日志用 `logging.Component(...)` 的 slog。
+- HTTP 处理器的业务日志用 `s.addLog(c, source, refID, level, i18nKey, fields)`，
+  自动记录客户端 IP；后台任务的业务事件用 `Store.AddLogKey(...)`，文案走 i18n；
+  进程生命周期、调度器启停等运行事件用 `logging.Component(...)` 的 slog，
+  写入「系统日志」。
 - 不要记录口令、私钥、token、门禁入口明文；用 `util.MaskSecret` 或省略。
 - 对外错误统一 `{ success:false, message, code? }`，避免泄露内部路径。
 
@@ -170,7 +175,7 @@ python scripts/test.py
 2. 运行时 `internal/plugin/internal/runtime/lua` 注册能力与权限。
 3. 主机 `internal/plugin/internal/host/{dns,deploy,notify}` 接入动作。
 4. 协议 `internal/plugin/sdk/protocol` 增字段。
-5. 更新 05 文档与官方脚本。
+5. 更新 05 文档与插件脚本。
 6. 测试：契约校验、权限拒绝、真实脚本 smoke。
 
 ## 6. 调试技巧

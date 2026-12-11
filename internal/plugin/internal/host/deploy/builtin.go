@@ -6,7 +6,7 @@ import (
 )
 
 // builtinState 保存内置部署目标元数据的兼容缓存。
-// 官方实现已迁移到 Lua 插件，缓存通常为空；保留接口用于插件页展示、
+// 内置实现已迁移到 Lua 插件，缓存通常为空；保留接口用于插件页展示、
 // 历史账号脱敏和开关切换。
 var builtinState = struct {
 	sync.RWMutex

@@ -196,6 +196,12 @@ func (s *Server) clientIP(c *gin.Context) string {
 	return result.IP.String()
 }
 
+// addLog 写入一条操作日志，并记录当前请求解析出的客户端 IP。
+// 后台任务没有 HTTP 请求上下文，应继续使用 Store.AddLogKey。
+func (s *Server) addLog(c *gin.Context, source string, refID int64, level, key string, params map[string]any) {
+	s.Store.AddLogKeyWithIP(s.clientIP(c), source, refID, level, key, params)
+}
+
 // clientIPResult 返回包含来源与告警的完整解析结果。
 func (s *Server) clientIPResult(c *gin.Context) netutil.Result {
 	if c == nil {

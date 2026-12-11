@@ -36,40 +36,34 @@ func CredentiallessDeployAccount(def ProviderDef, locale i18n.Locale) *model.Dep
 // Deploy 将证书部署到指定目标。deployConfig 由任务流程部署节点提供，
 // 与凭据中的认证信息合并后交给具体部署实现。保留可变参数以兼容旧的调用方式。
 func (m *Manager) Deploy(cert *model.Certificate, account *model.DeployAccount, deployConfigs ...map[string]string) error {
-	_, err := m.DeployContextWithSM2Fallback(context.Background(), cert, account, deployConfigs...)
-	return err
+	return m.DeployContext(context.Background(), cert, account, deployConfigs...)
 }
 
 // DeployContext 与 Deploy 相同，但允许调用方传入请求/任务上下文，
 // 便于服务关停或客户端断开时中止部署命令。
+//
+// SM2 双证书当前只保存在证书库，不参与部署：这里始终只向目标下发
+// ECC/RSA 主证书，签名/加密证书由用户在证书详情页自行下载。
 func (m *Manager) DeployContext(ctx context.Context, cert *model.Certificate, account *model.DeployAccount, deployConfigs ...map[string]string) error {
-	_, err := m.DeployContextWithSM2Fallback(ctx, cert, account, deployConfigs...)
-	return err
-}
-
-// DeployContextWithSM2Fallback 执行部署，并报告是否因为目标不支持零信 SM2
-// 双证书而只下发了 ECC/RSA 主证书。部署记录与任务日志据此明确提示用户，
-// 避免静默丢弃 SM2 签名/加密证书。
-func (m *Manager) DeployContextWithSM2Fallback(ctx context.Context, cert *model.Certificate, account *model.DeployAccount, deployConfigs ...map[string]string) (bool, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if cert == nil || account == nil {
-		return false, i18n.E("service.deploy.certificate_or_account_missing")
+		return i18n.E("service.deploy.certificate_or_account_missing")
 	}
 	if strings.TrimSpace(cert.FullchainPEM) == "" {
 		if strings.TrimSpace(cert.CertPEM) == "" {
-			return false, i18n.E("service.deploy.certificate_empty")
+			return i18n.E("service.deploy.certificate_empty")
 		}
 		cert.FullchainPEM = cert.CertPEM
 	}
 	if strings.TrimSpace(cert.KeyPEM) == "" {
-		return false, i18n.E("service.deploy.private_key_missing")
+		return i18n.E("service.deploy.private_key_missing")
 	}
 	// 历史数据或上游 CA 响应可能包含 PEM 之外的尾随内容。部署前统一复核，
 	// 避免把任意文本写到调用方指定的路径。
 	if err := ValidateCertificateChainPEM(cert.FullchainPEM); err != nil {
-		return false, i18n.E("service.deploy.certificate_invalid", "error", err.Error())
+		return i18n.E("service.deploy.certificate_invalid", "error", err.Error())
 	}
 	var deployConfig map[string]string
 	if len(deployConfigs) > 0 {
@@ -95,62 +89,15 @@ func (m *Manager) DeployContextWithSM2Fallback(ctx context.Context, cert *model.
 		}
 	}
 	if !found {
-		return false, i18n.E("service.deploy.type_unsupported", "type", account.Type)
+		return i18n.E("service.deploy.type_unsupported", "type", account.Type)
 	}
 
-	// 目标不支持 SM2 双证书时，只把 ECC/RSA 主证书交给插件；签名/加密证书
-	// 仍保留在证书库中，可由用户下载后手动配置。绝不能静默丢弃而不提示。
-	fallbackSM2 := false
-	deployCert := cert
-	if cert.SM2Bundle != nil && !deployerSupportsSM2(deployer, account.Type, deployConfig) {
-		fallbackSM2 = true
-		clone := *cert
-		clone.SM2Bundle = nil
-		clone.HasSM2 = false
-		deployCert = &clone
-		logger().Info("部署目标不支持 SM2 双证书，仅部署 ECC/RSA 主证书", "type", account.Type, "account", account.Name)
-	}
-	return fallbackSM2, deployer.Deploy(ctx, pluginapi.DeployRequest{
+	return deployer.Deploy(ctx, pluginapi.DeployRequest{
 		AccountID:   account.ID,
 		Auth:        account.Config,
 		Config:      deployConfig,
-		Certificate: pluginCertificate(deployCert),
+		Certificate: pluginCertificate(cert),
 	})
-}
-
-// deployerSupportsSM2 判断当前部署实现能否接收零信 SM2 双证书包。
-// 内置 local/ssh 由主程序直接写入 SM2 文件；插件目标必须声明 sm2 部署接口。
-// 宝塔只有站点对象支持双证书，面板自身与 Docker 站点按不支持处理。
-func deployerSupportsSM2(deployer pluginapi.Deployer, accountType string, cfg map[string]string) bool {
-	if deployer != nil && deployer.Source() == pluginapi.SourceBuiltin {
-		return true
-	}
-	def, foundDef := DeployTypeInfo(accountType)
-	if foundDef && def.Source == "" {
-		// 内置目标（local/ssh）没有插件能力，但主程序自身支持双证书。
-		return true
-	}
-	supported := false
-	if provider, ok := deployer.(interface {
-		Info() pluginapi.DeployExternalDeployer
-	}); ok {
-		supported = hasDeployInterface(provider.Info().Interfaces, pluginapi.InterfaceSM2Deploy)
-	} else if foundDef {
-		supported = hasDeployInterface(def.Interfaces, pluginapi.InterfaceSM2Deploy)
-	}
-	if !supported {
-		return false
-	}
-	if foundDef && def.Value == "baota" {
-		target := strings.TrimSpace(cfg["target"])
-		if target == "" {
-			target = "site"
-		}
-		if !strings.EqualFold(target, "site") {
-			return false
-		}
-	}
-	return true
 }
 
 // legacyDeployerID 把合并目标映射回旧部署目标 ID，用于旧版 Lua 插件兼容。
@@ -378,60 +325,10 @@ func deployLocal(ctx context.Context, m *Manager, cert *model.Certificate, cfg m
 	if err := writeFileAtomic(keyPath, []byte(cert.KeyPEM), 0o600); err != nil {
 		return i18n.E("service.deploy.write_key_failed", "error", err.Error())
 	}
-	if cert.SM2Bundle != nil {
-		signCertPath, signKeyPath, encCertPath, encKeyPath := sm2DeployPaths(certPath, keyPath, cfg)
-		if err := validateLocalDeployPaths(m, signCertPath, signKeyPath, encCertPath, encKeyPath); err != nil {
-			return err
-		}
-		files := []struct {
-			path string
-			data string
-			mode os.FileMode
-		}{
-			{signCertPath, sm2CertPEM(cert.SM2Bundle.SM2SignFullchainPEM, cert.SM2Bundle.SM2SignCertPEM), 0o644},
-			{signKeyPath, cert.SM2Bundle.SM2SignKeyPEM, 0o600},
-			{encCertPath, sm2CertPEM(cert.SM2Bundle.SM2EncFullchainPEM, cert.SM2Bundle.SM2EncCertPEM), 0o644},
-			{encKeyPath, cert.SM2Bundle.SM2EncKeyPEM, 0o600},
-		}
-		for _, file := range files {
-			if err := writeFileAtomic(file.path, []byte(file.data), file.mode); err != nil {
-				return i18n.E("service.deploy.write_cert_failed", "error", err.Error())
-			}
-		}
-	}
 	if err := runCommand(ctx, cfg["reload_command"]); err != nil {
 		return i18n.E("service.deploy.reload_failed", "error", err.Error())
 	}
 	return nil
-}
-
-// sm2DeployPaths 返回 SM2 签名/加密证书与私钥的落盘路径。
-// 未显式配置时按主证书路径追加固定后缀，便于 Nginx 等网关引用。
-func sm2DeployPaths(certPath, keyPath string, cfg map[string]string) (string, string, string, string) {
-	signCert := strings.TrimSpace(cfg["sm2_sign_cert_path"])
-	if signCert == "" {
-		signCert = certPath + ".sm2-sign.pem"
-	}
-	signKey := strings.TrimSpace(cfg["sm2_sign_key_path"])
-	if signKey == "" {
-		signKey = keyPath + ".sm2-sign.key"
-	}
-	encCert := strings.TrimSpace(cfg["sm2_enc_cert_path"])
-	if encCert == "" {
-		encCert = certPath + ".sm2-enc.pem"
-	}
-	encKey := strings.TrimSpace(cfg["sm2_enc_key_path"])
-	if encKey == "" {
-		encKey = keyPath + ".sm2-enc.key"
-	}
-	return signCert, signKey, encCert, encKey
-}
-
-func sm2CertPEM(fullchain, certPEM string) string {
-	if strings.TrimSpace(fullchain) != "" {
-		return fullchain
-	}
-	return certPEM
 }
 
 // validateLocalDeployPaths 拒绝把证书/私钥写入数据目录、配置目录或程序目录，
@@ -778,55 +675,6 @@ func deploySSH(ctx context.Context, m *Manager, cert *model.Certificate, cfg map
 	for _, target := range targets {
 		if target.hadOld {
 			_ = sftpClient.Remove(target.backup)
-		}
-	}
-
-	if cert.SM2Bundle != nil {
-		signCertPath, signKeyPath, encCertPath, encKeyPath := sm2DeployPaths(certPath, keyPath, cfg)
-		extras := []struct {
-			path string
-			data string
-			mode os.FileMode
-		}{
-			{signCertPath, sm2CertPEM(cert.SM2Bundle.SM2SignFullchainPEM, cert.SM2Bundle.SM2SignCertPEM), 0o644},
-			{signKeyPath, cert.SM2Bundle.SM2SignKeyPEM, 0o600},
-			{encCertPath, sm2CertPEM(cert.SM2Bundle.SM2EncFullchainPEM, cert.SM2Bundle.SM2EncCertPEM), 0o644},
-			{encKeyPath, cert.SM2Bundle.SM2EncKeyPEM, 0o600},
-		}
-		for _, extra := range extras {
-			if err := ctx.Err(); err != nil {
-				return i18n.E("service.deploy.command_canceled")
-			}
-			tmp, err := stageFile(extra.path, []byte(extra.data), extra.mode)
-			if err != nil {
-				return err
-			}
-			backup := ""
-			if _, statErr := sftpClient.Lstat(extra.path); statErr == nil {
-				var suffix [6]byte
-				if _, err := rand.Read(suffix[:]); err != nil {
-					_ = sftpClient.Remove(tmp)
-					return i18n.E("service.deploy.remote_rename_failed", "error", err.Error())
-				}
-				backup = extra.path + ".lactssl.bak." + hex.EncodeToString(suffix[:])
-				if err := sftpClient.Rename(extra.path, backup); err != nil {
-					_ = sftpClient.Remove(tmp)
-					return i18n.E("service.deploy.remote_rename_failed", "error", err.Error())
-				}
-			} else if !os.IsNotExist(statErr) {
-				_ = sftpClient.Remove(tmp)
-				return i18n.E("service.deploy.remote_rename_failed", "error", statErr.Error())
-			}
-			if err := sftpClient.Rename(tmp, extra.path); err != nil {
-				if backup != "" {
-					_ = sftpClient.Rename(backup, extra.path)
-				}
-				_ = sftpClient.Remove(tmp)
-				return i18n.E("service.deploy.remote_rename_failed", "error", err.Error())
-			}
-			if backup != "" {
-				_ = sftpClient.Remove(backup)
-			}
 		}
 	}
 
