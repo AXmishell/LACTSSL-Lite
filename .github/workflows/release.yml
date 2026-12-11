@@ -27,6 +27,10 @@ concurrency:
 permissions:
   contents: read
 
+# 所有 JavaScript Action 默认使用 Node 24 运行时，不依赖 runner 的默认版本。
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   prepare:
     name: 计算版本
@@ -121,7 +125,7 @@ jobs:
             -trimpath -buildvcs=false -buildmode=exe \
             -tags "embed nomsgpack validator_novalidatefn" \
             -ldflags "-s -w -X 'lactssl/internal/api.Version=${VERSION}' -X 'lactssl/internal/api.BuildTime=${BUILD_TIME}' -X 'lactssl/internal/api.BuildArch=linux/amd64' -linkmode=external -extldflags '-static'" \
-            -o dist/lactssl-linux-amd64 ./cmd/server
+            -o dist/lactssl-linux-amd64 ./cmd
 
       - name: 构建 Linux arm64
         env:
@@ -135,7 +139,7 @@ jobs:
             -trimpath -buildvcs=false -buildmode=exe \
             -tags "embed nomsgpack validator_novalidatefn" \
             -ldflags "-s -w -X 'lactssl/internal/api.Version=${VERSION}' -X 'lactssl/internal/api.BuildTime=${BUILD_TIME}' -X 'lactssl/internal/api.BuildArch=linux/arm64' -linkmode=external -extldflags '-static'" \
-            -o dist/lactssl-linux-arm64 ./cmd/server
+            -o dist/lactssl-linux-arm64 ./cmd
 
       - name: 构建 Windows amd64
         env:
@@ -148,7 +152,7 @@ jobs:
             -trimpath -buildvcs=false -buildmode=exe \
             -tags "embed nomsgpack validator_novalidatefn" \
             -ldflags "-s -w -X 'lactssl/internal/api.Version=${VERSION}' -X 'lactssl/internal/api.BuildTime=${BUILD_TIME}' -X 'lactssl/internal/api.BuildArch=windows/amd64' -extldflags '-static'" \
-            -o dist/lactssl-windows-amd64.exe ./cmd/server
+            -o dist/lactssl-windows-amd64.exe ./cmd
 
       - name: 打包发行文件
         run: |

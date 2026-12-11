@@ -24,14 +24,14 @@ internal/api        Gin 路由、中间件、处理器、SPA 托管
   └── internal/webui     前端 embed 资源
 ```
 
-`cmd/server` 只负责进程生命周期：加载配置、打开数据库、组装依赖、监听、
+`cmd` 只负责进程生命周期：加载配置、打开数据库、组装依赖、监听、
 优雅关闭；业务逻辑不下沉到 `cmd`。
 
 ## 2. 模块职责
 
 | 目录 | 职责 | 关键文件 |
 | --- | --- | --- |
-| `cmd/server` | 入口、启动/关闭、数据库打开、恢复应用、初始化令牌、命令行文案 | `main.go`、`setup.go`、`dbopen.go`、`restore.go`、`banner.go` |
+| `cmd` | 入口、启动/关闭、数据库打开、恢复应用、初始化令牌、命令行文案与 CLI 管理 | `main.go`、`setup.go`、`dbopen.go`、`restore.go`、`banner.go`、`cli.go`、`cli_process_*.go` |
 | `internal/api` | 路由、认证/来源/CSRF/限流中间件、所有 HTTP 处理器、SPA 与 404 | `server.go`、`api_security.go`、`session.go`、`*_handlers.go` |
 | `internal/service` | 任务执行、ACME、私有 CA、零信、DNS 路由/清理、部署、监控、通知、安全事件、调度 | `acme.go`、`runner.go`、`targetflow.go`、`zotrus*.go`、`deploy.go`、`scheduler.go` |
 | `internal/store` | SQL 与事务、字段加解密、状态查询、清理 | `store.go` 及按领域拆分的文件 |
@@ -54,12 +54,15 @@ internal/api        Gin 路由、中间件、处理器、SPA 托管
 
 ## 3. 启动流程
 
-核心顺序（`cmd/server/main.go`）：
+核心顺序（`cmd/main.go`）：
 
-1. **隐藏子命令分流**
+1. **子命令分流**
    - `__plugin_sandbox`：插件沙箱包装器（Landlock/rlimit 后 exec）。
    - `__lua_run`：Lua 运行器，复用沙箱边界。
-   两者不进入正常服务流程。
+   - `cli` 与 `start/stop/restart`：交互式管理菜单；CLI 可通过 PID 文件
+     `data/lactssl.pid` 后台启停自身二进制，其他管理命令直接读写数据库/配置。
+     `cli 3` 用于修改 `settings.security.entry`。
+   前两者是内部隐藏命令；其余命令不进入服务启动流程。
 2. **解析 `-config`**，加载引导配置（不存在则复制模板；补 `jwt_secret`）。
    数据库路径固定为 `data/lactssl.db`，不再从文件读取。
 3. **应用待恢复备份** `applyPendingRestore(cfg)`：必须在打开数据库之前，

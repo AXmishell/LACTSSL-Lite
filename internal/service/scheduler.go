@@ -2,14 +2,51 @@ package service
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"time"
 
 	"lactssl/internal/model"
+	"lactssl/internal/store"
 )
+
+// SettingSchedulerEnabled 是后台调度器的开关设置项。
+// 缺失或无法解析时按启用处理，保持旧版本行为。
+const SettingSchedulerEnabled = "scheduler.enabled"
+
+// SchedulerEnabled 读取调度器开关。
+func SchedulerEnabled(st *store.Store) bool {
+	if st == nil {
+		return true
+	}
+	value, err := st.GetSetting(SettingSchedulerEnabled)
+	if err != nil {
+		return true
+	}
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return true
+	}
+	if enabled, err := strconv.ParseBool(value); err == nil {
+		return enabled
+	}
+	switch strings.ToLower(value) {
+	case "on", "yes":
+		return true
+	case "off", "no":
+		return false
+	}
+	return true
+}
+
+// SchedulerEnabled 返回当前实例的调度器开关。
+func (m *Manager) SchedulerEnabled() bool { return SchedulerEnabled(m.Store) }
 
 // Start 启动后台调度循环：到期任务、证书监控和日常清理。
 func (m *Manager) Start(ctx context.Context) {
-	m.ensureResumed()
+	if m.SchedulerEnabled() {
+		m.ensureResumed()
+	}
 
 	go func() {
 		// 启动后先等待几秒，确保 HTTP 服务已就绪。
@@ -28,7 +65,7 @@ func (m *Manager) Start(ctx context.Context) {
 			case <-ticker.C:
 				m.tick()
 			case <-maintenance.C:
-				if !m.secretsReady() {
+				if !m.SchedulerEnabled() || !m.secretsReady() {
 					continue
 				}
 				if err := m.Store.Maintenance(); err != nil {
@@ -68,7 +105,7 @@ func (m *Manager) ensureResumed() {
 }
 
 func (m *Manager) tick() {
-	if !m.secretsReady() {
+	if !m.SchedulerEnabled() || !m.secretsReady() {
 		return
 	}
 	m.ensureResumed()

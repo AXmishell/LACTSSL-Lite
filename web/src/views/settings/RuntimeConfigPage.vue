@@ -19,13 +19,68 @@
     />
 
     <div v-if="runtime" class="runtime-grid">
-      <SettingsCard :title="t('settings.runtimeSessionTitle')">
-        <SettingRow :title="t('settings.runtimeSessionPersistence')" :hint="t('settings.runtimeSessionPersistenceHint')">
-          <el-switch v-model="runtime.session_persistence" />
-        </SettingRow>
-      </SettingsCard>
+      <div class="runtime-grid__main">
+        <SettingsCard :title="t('settings.runtimeSessionTitle')">
+          <SettingRow :title="t('settings.runtimeSessionPersistence')" :hint="t('settings.runtimeSessionPersistenceHint')">
+            <el-switch v-model="runtime.session_persistence" />
+          </SettingRow>
+        </SettingsCard>
 
-      <SettingsCard :title="t('settings.runtimeRateLimitTitle')" :sub="t('settings.runtimeRateLimitSub')">
+        <SettingsCard
+          v-for="card in pluginCards"
+          :key="card.key"
+          :title="card.label"
+          :sub="t('settings.runtimePluginsSub')"
+        >
+          <SettingRow :title="t('settings.runtimePluginEnabled')">
+            <el-switch v-model="card.settings.enabled" />
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimePluginDir')">
+            <el-input v-model="card.settings.dir" clearable />
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimePluginSandbox')">
+            <el-select v-model="card.settings.sandbox" style="width: 180px">
+              <el-option label="strict" value="strict" />
+              <el-option label="basic" value="basic" />
+              <el-option label="off" value="off" />
+            </el-select>
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimePluginMemory')">
+            <el-input-number v-model="card.settings.memory_limit_mb" :min="0" :max="4096" />
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimePluginTimeout')">
+            <el-input-number v-model="card.settings.timeout_seconds" :min="1" :max="600" />
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimePluginOutput')">
+            <el-input-number v-model="card.settings.max_output_kb" :min="1" :max="1024" />
+          </SettingRow>
+        </SettingsCard>
+
+        <SettingsCard :title="t('settings.runtimeLogTitle')" :sub="t('settings.runtimeLogSub')">
+          <SettingRow :title="t('settings.runtimeLogEnabled')">
+            <el-switch v-model="runtime.log_system.enabled" />
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimeLogLevel')">
+            <el-select v-model="runtime.log_system.level" style="width: 180px">
+              <el-option label="debug" value="debug" />
+              <el-option label="info" value="info" />
+              <el-option label="warn" value="warn" />
+              <el-option label="error" value="error" />
+            </el-select>
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimeLogAccess')">
+            <el-switch v-model="runtime.log_system.access" />
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimeLogRetention')">
+            <el-input-number v-model="runtime.log_system.retention_days" :min="1" :max="365" />
+          </SettingRow>
+          <SettingRow :title="t('settings.runtimeLogMaxRows')">
+            <el-input-number v-model="runtime.log_system.max_rows" :min="100" :max="1000000" :step="1000" />
+          </SettingRow>
+        </SettingsCard>
+      </div>
+
+      <SettingsCard class="runtime-grid__limits" :title="t('settings.runtimeRateLimitTitle')" :sub="t('settings.runtimeRateLimitSub')">
         <SettingRow :title="t('settings.runtimeMaxKeys')">
           <el-input-number v-model="runtime.rate_limit.max_keys" :min="1" :max="1000000" :step="1000" />
         </SettingRow>
@@ -39,59 +94,6 @@
           <el-input-number v-model="rule.max" :min="0" :max="1000000" />
           <el-input-number v-model="rule.window_seconds" :min="0" :max="604800" />
         </div>
-      </SettingsCard>
-
-      <SettingsCard
-        v-for="card in pluginCards"
-        :key="card.key"
-        :title="card.label"
-        :sub="t('settings.runtimePluginsSub')"
-      >
-        <SettingRow :title="t('settings.runtimePluginEnabled')">
-          <el-switch v-model="card.settings.enabled" />
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimePluginDir')">
-          <el-input v-model="card.settings.dir" clearable />
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimePluginSandbox')">
-          <el-select v-model="card.settings.sandbox" style="width: 180px">
-            <el-option label="strict" value="strict" />
-            <el-option label="basic" value="basic" />
-            <el-option label="off" value="off" />
-          </el-select>
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimePluginMemory')">
-          <el-input-number v-model="card.settings.memory_limit_mb" :min="0" :max="4096" />
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimePluginTimeout')">
-          <el-input-number v-model="card.settings.timeout_seconds" :min="1" :max="600" />
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimePluginOutput')">
-          <el-input-number v-model="card.settings.max_output_kb" :min="1" :max="1024" />
-        </SettingRow>
-      </SettingsCard>
-
-      <SettingsCard :title="t('settings.runtimeLogTitle')" :sub="t('settings.runtimeLogSub')">
-        <SettingRow :title="t('settings.runtimeLogEnabled')">
-          <el-switch v-model="runtime.log_system.enabled" />
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimeLogLevel')">
-          <el-select v-model="runtime.log_system.level" style="width: 180px">
-            <el-option label="debug" value="debug" />
-            <el-option label="info" value="info" />
-            <el-option label="warn" value="warn" />
-            <el-option label="error" value="error" />
-          </el-select>
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimeLogAccess')">
-          <el-switch v-model="runtime.log_system.access" />
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimeLogRetention')">
-          <el-input-number v-model="runtime.log_system.retention_days" :min="1" :max="365" />
-        </SettingRow>
-        <SettingRow :title="t('settings.runtimeLogMaxRows')">
-          <el-input-number v-model="runtime.log_system.max_rows" :min="100" :max="1000000" :step="1000" />
-        </SettingRow>
       </SettingsCard>
     </div>
 
@@ -213,10 +215,27 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
+/* 主设置卡片与限流规则分两列：限流列表很长，单独占一列，
+   避免和很短的卡片同一行时把整行撑高、留下大片空白。 */
 .runtime-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  align-items: start;
+}
+
+.runtime-grid__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 1160px) {
+  .runtime-grid {
+    /* 限流规则需要更宽的列给规则名和两个数字输入框；
+       只有内容区足够宽时才分两列，避免窄屏两列挤压规则名。 */
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
 }
 
 .runtime-actions {

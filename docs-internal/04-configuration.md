@@ -70,7 +70,7 @@ security:
 | `port` | int | `8080` | 监听端口，1–65535；`0` 视为 8080。 |
 | `tls.cert` / `tls.key` | string | `""` | 主监听静态 TLS 证书。两者必须同时配置；非空时优先于设置页的面板证书，并且面板证书自动续期停止。 |
 
-监听器由 `cmd/server/setup.go:newHTTPRuntime` 创建，TLS 最低版本为 TLS 1.2。
+监听器由 `cmd/setup.go:newHTTPRuntime` 创建，TLS 最低版本为 TLS 1.2。
 HTTP 服务超时：读头 15s、读/写 10min、空闲 2min、最大头 1 MiB。
 启用 TLS 时同一端口会嗅探协议：明文 HTTP 请求跳转至 HTTPS（GET/HEAD 301，
 其余方法 308），TLS 连接照常握手。
@@ -152,6 +152,10 @@ HTTP 服务超时：读头 15s、读/写 10min、空闲 2min、最大头 1 MiB�
 - `security.entry`：门禁入口路径段，设置页修改后立即生效。
 - `security.public_url`：对外访问基地址，设置页修改后立即生效；这是邮件链接与
   Passkey 的唯一来源。
+- `scheduler.enabled`：后台调度器开关，缺失时默认开启。CLI 的
+  `lactssl cli 5/6/7` 会写入该键，运行中的服务最多约 30 秒读取一次。
+- 运维可在服务主机上使用 `lactssl cli 3` 修改 `security.entry`；
+  CLI 修改后需重启服务生效。
 
 ## 5. 环境变量
 

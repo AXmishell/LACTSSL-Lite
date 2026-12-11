@@ -60,7 +60,7 @@ HTTPS 下使用 `__Host-` 前缀与 `Secure`，并清理旧的无前缀同名 Co
   （info `lactssl/jwt-signing-v1`）。
 - Claims：`uid`、`ver`（token version）、`jti`（会话 ID）、`sub`、`iat`、
   `exp`、`iss=LACTSSL-Lite`。
-- 有效期 7 天；解析强制 issuer 与过期时间，拒绝非 HS256。
+- 有效期 30 天；解析强制 issuer 与过期时间，拒绝非 HS256。
 - `security.session_persistence=true`：固定密钥，重启后会话保留。
 - `false`：混入启动随机 nonce，重启后所有旧 JWT 失效，并清空 `sessions` 表。
 - 每个受保护请求校验：

@@ -145,7 +145,6 @@ func (s *Server) deleteACMECA(c *gin.Context) {
 	}
 	_ = s.Store.DeleteSetting(service.CAAccountKeySettingKey(service.ACMECAValue(id)))
 	_ = s.Store.DeleteSetting(service.CAAccountURISettingKey(service.ACMECAValue(id)))
-	_ = s.Store.DeleteCARateLimitsByCA(service.ACMECAValue(id))
 	s.Store.AddLogKey("ca", id, "warning", "log.ca.acme_ca_deleted", map[string]any{"name": ca.Name})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }

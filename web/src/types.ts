@@ -151,49 +151,6 @@ export interface CAConfig extends CADef {
   rate_limit_reference?: UpstreamRateLimitReference
 }
 
-// 管理员维护的实际限速值，仅用于界面参考，不参与限流或调度。
-export type CARateLimitSource = 'manual' | 'official' | 'observed'
-
-export interface CARateLimit {
-  id: number
-  ca_value: string
-  scope: string
-  metric: string
-  endpoint: string
-  limit: number
-  window_seconds: number
-  burst: number
-  note: string
-  source: CARateLimitSource | string
-  created_at: string
-  updated_at: string
-}
-
-export type CARateLimitInput = Omit<CARateLimit, 'id' | 'source' | 'created_at' | 'updated_at'>
-
-export interface CARateLimitObservation {
-  id: number
-  ca_value: string
-  scope: string
-  metric: string
-  endpoint: string
-  limit: number
-  window_seconds: number
-  burst: number
-  retry_after_seconds: number
-  detail: string
-  status: string
-  observed_at: string
-  created_at: string
-  updated_at: string
-}
-
-export interface CARateLimitSuggestions {
-  enabled: boolean
-  observations: CARateLimitObservation[]
-  official_missing: number
-}
-
 export type CAPoolStrategy = 'round_robin' | 'random' | 'priority'
 
 export interface CAPoolItem {

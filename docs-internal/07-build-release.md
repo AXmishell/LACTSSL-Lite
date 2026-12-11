@@ -114,6 +114,25 @@ Linux 为 `lactssl` / `lactssl-<arch>`。
 
 构建要求 Python 3、Go、Node.js 与对应 C 工具链。
 
+### 3.1 脚本结构
+
+`scripts/` 下每个入口脚本只负责命令行解析与流程编排，可复用逻辑集中在
+`scripts/src/`：
+
+| 模块 | 内容 |
+| --- | --- |
+| `common` | 仓库路径、命令查找、子进程执行与步骤输出。 |
+| `buildtime` | `BUILD_TIME` 校验、当前本地时间与日期版本号。 |
+| `fsutil` | 文件遍历、gzip 预压缩、SHA-256 校验和与 zip 打包。 |
+| `frontend` | 前端依赖安装判断、`npm ci` 与 `npm run build`。 |
+| `toolchain` | 目标平台/架构、C 编译器候选与产出文件名。 |
+| `gobuild` | ldflags、CGO 环境变量与 `go build`。 |
+| `pluginindex` | 插件索引、Lua 哈希与索引文件哈希校验。 |
+
+`build.py`、`test.py`、`dev.py`、`version.py`、`build-time.py`、
+`verify-plugin-index.py` 均为薄入口；`Dockerfile` 的 version 阶段会
+额外复制 `scripts/src/`。
+
 本地 CI 检查：
 
 ```bash

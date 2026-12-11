@@ -329,45 +329,6 @@ func sqliteStatements() []string {
 			FOREIGN KEY(pool_id) REFERENCES ca_pools(id) ON DELETE CASCADE
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_ca_pool_items_pool ON ca_pool_items(pool_id, priority, id)`,
-		// ca_rate_limits 保存管理员维护的公共 CA 实际限速值，仅用于界面参考。
-		// 同一 CA、作用域、指标、端点与窗口只保留一条，避免重复录入。
-		`CREATE TABLE IF NOT EXISTS ca_rate_limits (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			ca_value TEXT NOT NULL,
-			scope TEXT NOT NULL,
-			metric TEXT NOT NULL,
-			endpoint TEXT NOT NULL DEFAULT '',
-			limit_value INTEGER NOT NULL DEFAULT 0,
-			window_seconds INTEGER NOT NULL DEFAULT 0,
-			burst INTEGER NOT NULL DEFAULT 0,
-			note TEXT NOT NULL DEFAULT '',
-			source TEXT NOT NULL DEFAULT 'manual',
-			created_at DATETIME NOT NULL,
-			updated_at DATETIME NOT NULL,
-			UNIQUE(ca_value, scope, metric, endpoint, window_seconds)
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_ca_rate_limits_ca ON ca_rate_limits(ca_value, id)`,
-		// ca_rate_limit_observations 保存从 429 错误详情中解析出的观测建议。
-		// 只有 pending 状态的记录会展示给管理员，采纳后才写入 ca_rate_limits。
-		`CREATE TABLE IF NOT EXISTS ca_rate_limit_observations (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			ca_value TEXT NOT NULL,
-			scope TEXT NOT NULL,
-			metric TEXT NOT NULL,
-			endpoint TEXT NOT NULL DEFAULT '',
-			limit_value INTEGER NOT NULL DEFAULT 0,
-			window_seconds INTEGER NOT NULL DEFAULT 0,
-			burst INTEGER NOT NULL DEFAULT 0,
-			retry_after_seconds INTEGER NOT NULL DEFAULT 0,
-			detail TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT 'pending',
-			observed_at DATETIME NOT NULL,
-			created_at DATETIME NOT NULL,
-			updated_at DATETIME NOT NULL,
-			UNIQUE(ca_value, scope, metric, endpoint, window_seconds)
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_ca_rate_limit_observations_pending
-			ON ca_rate_limit_observations(status, observed_at, id)`,
 		// zotrus_orders 保存等待用户手动添加 DNS 记录的零信订单。
 		// 私钥在 Store 层加密。
 		`CREATE TABLE IF NOT EXISTS zotrus_orders (

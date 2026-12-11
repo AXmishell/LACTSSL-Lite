@@ -13,6 +13,8 @@
 依赖：Python 3、Go、Node.js（含 npm）；CGO / SQLCipher 需要 C 编译器
 （Windows 下为 MinGW-w64 gcc，Linux 下为 gcc/cc）。
 
+共用逻辑（命令执行、前端构建、C 编译器探测）位于 scripts/src/。
+
 用法示例：
   python scripts/test.py
   python scripts/test.py --skip-web --cover
@@ -23,63 +25,24 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
-import subprocess
 import sys
 import tempfile
 import time
-from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+from src.common import (
+    REPO_ROOT,
+    ScriptError,
+    invoke_native,
+    resolve_command,
+    run_capture,
+    write_step,
+)
+from src.frontend import needs_npm_install, npm_build, npm_install
+from src.toolchain import detect_cc
+
 WEB_DIR = REPO_ROOT / "web"
 COVER_FILE = REPO_ROOT / "coverage.out"
-
-
-class CheckError(RuntimeError):
-    """检查项失败。"""
-
-
-def write_step(message: str) -> None:
-    print(f"==> {message}", flush=True)
-
-
-def resolve_command(name: str) -> str:
-    found = shutil.which(name)
-    if not found:
-        raise CheckError(f"未找到 {name}，请先安装并加入 PATH。")
-    return found
-
-
-def invoke_native(argv: List[str], working_directory: Path) -> None:
-    display = subprocess.list2cmdline(argv)
-    try:
-        completed = subprocess.run(argv, cwd=str(working_directory))
-    except OSError as exc:
-        raise CheckError(f"命令执行失败：{display}（{exc}）") from exc
-    if completed.returncode != 0:
-        raise CheckError(f"命令失败（退出码 {completed.returncode}）：{display}")
-
-
-def detect_cc() -> str:
-    """CGO / SQLCipher 需要 C 编译器：优先使用外部 CC，其次自动探测。"""
-    env_cc = os.environ.get("CC", "").strip()
-    if env_cc:
-        candidates = [env_cc]
-    elif os.name == "nt":
-        candidates = ["gcc", "x86_64-w64-mingw32-gcc"]
-    else:
-        candidates = ["cc", "gcc"]
-
-    for candidate in candidates:
-        found = shutil.which(candidate)
-        if found:
-            return found
-    raise CheckError(
-        "未找到 C 编译器（尝试过："
-        + ", ".join(candidates)
-        + "）。请安装 C 工具链，或通过环境变量 CC 指定。"
-    )
 
 
 def test_go_format(gofmt_exe: str) -> None:
@@ -88,20 +51,10 @@ def test_go_format(gofmt_exe: str) -> None:
     Windows 上 core.autocrlf=true 的检出会得到 CRLF，这类“差异”不应判定为
     格式错误；真正的缩进/排版问题仍然失败。
     """
-    try:
-        completed = subprocess.run(
-            [gofmt_exe, "-l", "cmd", "internal", "tools"],
-            cwd=str(REPO_ROOT),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-    except OSError as exc:
-        raise CheckError(f"gofmt 执行失败：{exc}") from exc
+    completed = run_capture([gofmt_exe, "-l", "cmd", "internal", "tools"], REPO_ROOT)
     if completed.returncode != 0:
         message = (completed.stdout + completed.stderr).strip()
-        raise CheckError(f"gofmt 执行失败：{message}")
+        raise ScriptError(f"gofmt 执行失败：{message}")
 
     reported = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
     if not reported:
@@ -117,7 +70,7 @@ def test_go_format(gofmt_exe: str) -> None:
             with path.open("r", encoding="utf-8", newline="") as f:
                 content = f.read()
         except OSError as exc:
-            raise CheckError(f"无法读取 {rel}：{exc}") from exc
+            raise ScriptError(f"无法读取 {rel}：{exc}") from exc
 
         if "\r\n" in content:
             fd, tmp_name = tempfile.mkstemp(suffix=".go")
@@ -125,16 +78,10 @@ def test_go_format(gofmt_exe: str) -> None:
             try:
                 with open(tmp_name, "w", encoding="utf-8", newline="\n") as f:
                     f.write(content.replace("\r\n", "\n"))
-                check = subprocess.run(
-                    [gofmt_exe, "-l", tmp_name],
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                )
+                check = run_capture([gofmt_exe, "-l", tmp_name])
                 if check.returncode != 0:
                     message = (check.stdout + check.stderr).strip()
-                    raise CheckError(f"gofmt 执行失败：{message}")
+                    raise ScriptError(f"gofmt 执行失败：{message}")
                 if not check.stdout.strip():
                     crlf_only += 1
                     continue
@@ -150,7 +97,7 @@ def test_go_format(gofmt_exe: str) -> None:
         print(f"  忽略 {crlf_only} 个仅行尾为 CRLF 的文件（core.autocrlf 检出）")
 
     if real_issues:
-        raise CheckError(
+        raise ScriptError(
             "以下文件需要 gofmt（可执行 gofmt -w）：\n" + "\n".join(real_issues)
         )
 
@@ -178,33 +125,18 @@ def invoke_go_test(go_exe: str, args: argparse.Namespace) -> None:
 
 
 def invoke_web_build(npm_exe: str, no_install: bool) -> None:
-    npm_stamp = WEB_DIR / "node_modules" / ".package-lock.json"
-    need_install = not npm_stamp.exists()
-    if not need_install and not no_install:
-        stamp_time = npm_stamp.stat().st_mtime_ns
-        for name in ("package.json", "package-lock.json"):
-            package_file = WEB_DIR / name
-            if (
-                package_file.exists()
-                and package_file.stat().st_mtime_ns > stamp_time
-            ):
-                need_install = True
-                break
-
     if no_install:
         node_modules = WEB_DIR / "node_modules"
         if not node_modules.exists():
-            raise CheckError(f"已指定 --no-install，但依赖目录不存在：{node_modules}")
+            raise ScriptError(f"已指定 --no-install，但依赖目录不存在：{node_modules}")
         print("  跳过 npm ci，复用现有 node_modules")
-    elif need_install:
-        invoke_native(
-            [npm_exe, "ci", "--no-audit", "--no-fund"], WEB_DIR
-        )
+    elif needs_npm_install(WEB_DIR):
+        npm_install(npm_exe, WEB_DIR)
     else:
         print("  依赖已是最新，跳过 npm ci")
 
     # npm run build 会先执行 vue-tsc --noEmit，再做 vite 生产构建。
-    invoke_native([npm_exe, "run", "build"], WEB_DIR)
+    npm_build(npm_exe, WEB_DIR)
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
@@ -322,7 +254,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
     try:
         return run(args)
-    except CheckError as exc:
+    except ScriptError as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

@@ -16,7 +16,7 @@
 
 ```powershell
 # 后端（当前平台）
-go run ./cmd/server -config config.yaml
+go run ./cmd -config config.yaml
 
 # 前端（另一个终端）
 cd web
@@ -83,7 +83,7 @@ python scripts/test.py
 
 ### 4.1 包边界
 
-- `cmd/server` 只做编排；不要直接写 SQL 或业务规则。
+- `cmd` 只做编排；不要直接写 SQL 或业务规则。
 - `internal/api` 只做 HTTP 解析、校验、调用 service/store、错误映射；
   不直接操作文件或执行长时间任务。
 - `internal/service` 承担跨实体编排、外部调用、重试、状态机。
@@ -145,7 +145,7 @@ python scripts/test.py
 
 1. `internal/config/config.go`：`fileConfig` + `Config` + `defaults()` + 校验。
 2. `internal/config/config.yaml.example` 写注释与默认值。
-3. 在 `cmd/server` 注入。
+3. 在 `cmd` 注入。
 
 运行配置（保存在数据库）：
 
@@ -190,7 +190,7 @@ python scripts/test.py
   - `/plugins/rescan` 后看返回的 errors/skipped。
 - **插件网络失败**：是否声明 `network:http/https/private`；
   HTTPS 内网目标是否在受信 CA 合并包中。
-- **ACME 失败**：看任务日志与系统日志中的 `ca`、`stage`、`429` 观测；
+- **ACME 失败**：看任务日志与系统日志中的 `ca`、`stage`、`429` 限流信息；
   确认 DNS zone 绑定、传播等待、CA 速率限制。
 
 ## 7. 测试策略

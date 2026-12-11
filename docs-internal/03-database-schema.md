@@ -10,7 +10,7 @@ LACTSSL-Lite 使用 **SQLite + SQLCipher**。数据库文件始终整库加密�
 | 层 | 机制 | 位置 |
 | --- | --- | --- |
 | 整库 | SQLCipher（`_pragma_key=x'<64 hex>'`，WAL，busy_timeout 8s） | `internal/db/sqlcipher.go` |
-| 主密钥 | `LACTSSL_LITE_DB_KEY` 或数据库同目录 / `data/db.key`（32 字节随机） | `internal/db/cipher_key.go`、`cmd/server/dbopen.go` |
+| 主密钥 | `LACTSSL_LITE_DB_KEY` 或数据库同目录 / `data/db.key`（32 字节随机） | `internal/db/cipher_key.go`、`cmd/dbopen.go` |
 | 敏感字段 | 字段级 AEAD：`enc:v2:`（密钥环 DEK）。v1（`security.salt`）兼容已完全移除 | `internal/keyring/vault.go`、`internal/util` |
 | 口令保护 | Argon2id 派生 KEK，包装随机 DEK；恢复密钥同样包装 | `crypto_keys` + `internal/keyring` |
 
@@ -272,7 +272,7 @@ SM2 双证书包（主 `certificates` 行保存 ECC 证书）：
 `cert_pem`、`cert_meta`（TLS 版本/密码套件/链校验结果等 JSON 快照）。
 列表查询不加载 `cert_pem`/`cert_meta`。
 
-## 6. CA 池与限速参考
+## 6. CA 池
 
 ### `acme_cas`
 
@@ -283,17 +283,6 @@ SM2 双证书包（主 `certificates` 行保存 ECC 证书）：
 
 池策略 `strategy`（默认 `round_robin`）、`cursor`、`enabled`；
 条目保存 `ca_value`、`priority`、`weight`、`enabled`。外键级联删除。
-
-### `ca_rate_limits`
-
-管理员维护的公共 CA 实际限速值，仅用于界面参考：
-`ca_value`、`scope`、`metric`、`endpoint`、`limit_value`、`window_seconds`、
-`burst`、`note`、`source`。唯一键 `(ca_value,scope,metric,endpoint,window_seconds)`。
-
-### `ca_rate_limit_observations`
-
-从 429 响应解析出的观测建议，`status='pending'` 时展示给管理员；
-采纳后写入 `ca_rate_limits`。含 `retry_after_seconds`、`detail`、`observed_at`。
 
 ## 7. 零信（ZoTrus）与 SM2
 

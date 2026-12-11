@@ -4,7 +4,7 @@
 // IF NOT EXISTS，保证全新库可以直接使用；旧库结构与当前程序不一致时不会
 // 自动改写，需要由部署方自行处理。
 //
-// 少量例外是后续版本新增的列（logs、ca_rate_limits、private_cas、monitors、sessions）：
+// 少量例外是后续版本新增的列（logs、private_cas、monitors、sessions）：
 // 若旧库中的表缺少这些列，这里会以幂等方式补齐默认值，避免直接查询时报错。
 // 这不属于历史数据迁移，旧表中的历史数据不会被搬迁。
 package db
@@ -18,9 +18,6 @@ import (
 // ensureSchema 创建缺失的表与索引。所有语句都是 IF NOT EXISTS，可重复执行。
 func ensureSchema(conn *Handle) error {
 	if err := ensureLogsCategoryColumn(conn); err != nil {
-		return err
-	}
-	if err := ensureCARateLimitSourceColumn(conn); err != nil {
 		return err
 	}
 	if err := ensurePrivateCAIssuingColumn(conn); err != nil {
@@ -86,55 +83,6 @@ func ensureLogsCategoryColumn(conn *Handle) error {
 	}
 	if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN category TEXT NOT NULL DEFAULT 'operation'`); err != nil {
 		return fmt.Errorf("为 logs 表补充 category 列失败: %w", err)
-	}
-	return nil
-}
-
-// ensureCARateLimitSourceColumn 为早期实际限速表补充 source 列。
-// 该表在实际限速功能迭代中新增，旧库可能已存在但没有来源标记。
-func ensureCARateLimitSourceColumn(conn *Handle) error {
-	var table string
-	err := conn.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='ca_rate_limits'`).Scan(&table)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("检查 ca_rate_limits 表失败: %w", err)
-	}
-	rows, err := conn.Query(`PRAGMA table_info(ca_rate_limits)`)
-	if err != nil {
-		return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
-	}
-	hasSource := false
-	for rows.Next() {
-		var (
-			cid       int
-			name      string
-			columnTyp string
-			notNull   int
-			defaultV  sql.NullString
-			pk        int
-		)
-		if err := rows.Scan(&cid, &name, &columnTyp, &notNull, &defaultV, &pk); err != nil {
-			_ = rows.Close()
-			return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
-		}
-		if name == "source" {
-			hasSource = true
-		}
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
-	}
-	if err := rows.Close(); err != nil {
-		return fmt.Errorf("读取 ca_rate_limits 表结构失败: %w", err)
-	}
-	if hasSource {
-		return nil
-	}
-	if _, err := conn.Exec(`ALTER TABLE ca_rate_limits ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'`); err != nil {
-		return fmt.Errorf("为 ca_rate_limits 表补充 source 列失败: %w", err)
 	}
 	return nil
 }

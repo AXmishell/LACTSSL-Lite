@@ -108,9 +108,9 @@ func New(st *store.Store, acme *service.Manager, tasks *service.TaskService, sec
 	if st == nil {
 		return nil, errors.New("store is required")
 	}
-	sealer, err := util.NewCipher(append([]byte("lactssl-panel-tls\x00"), secret...))
+	sealer, err := newSealer(secret)
 	if err != nil {
-		return nil, fmt.Errorf("初始化面板 TLS 加密组件失败: %w", err)
+		return nil, err
 	}
 	if logger == nil {
 		logger = slog.Default()

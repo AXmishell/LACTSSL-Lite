@@ -239,7 +239,7 @@ HTTPS（或反向代理声明 `X-Forwarded-Proto: https`）时使用 `__Host-` �
 
 ```powershell
 $env:LACTSSL_LITE_ENTRY = "dev-entry-12345678"
-go run ./cmd/server -config config.yaml
+go run ./cmd -config config.yaml
 
 cd web
 $env:LACTSSL_LITE_ENTRY = "dev-entry-12345678"

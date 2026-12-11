@@ -525,11 +525,17 @@ onUnmounted(() => {
 
 <style scoped>
 .logs-tabs {
-  margin-top: 2px;
+  margin-top: 0;
 }
 
 .logs-tabs :deep(.el-tabs__header) {
   margin: 0;
+}
+
+/* 页签与其它页面 .page-actions 的按钮保持同一高度和基线，避免切换页面时纵向错位。 */
+.logs-tabs :deep(.el-tabs__item) {
+  height: 32px;
+  line-height: 32px;
 }
 
 .logs-actions {

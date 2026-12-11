@@ -3,7 +3,6 @@
     <div class="page-head">
       <div>
         <h1>{{ t('database.title') }}</h1>
-        <div class="muted" style="margin-top: 4px">{{ t('database.subtitle') }}</div>
       </div>
       <div class="page-actions">
         <el-button :icon="Refresh" circle :loading="loading" @click="load" />

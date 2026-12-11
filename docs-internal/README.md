@@ -39,7 +39,7 @@ DNS-01/HTTP-01 校验、证书部署、外部证书监控、通知与面板自�
 
 ## 关键事实速查
 
-- 模块路径：`lactssl`；入口：`cmd/server`；Go 版本要求见 `go.mod`。
+- 模块路径：`lactssl`；入口：`cmd`；Go 版本要求见 `go.mod`。
 - 二进制约 26 MB，前端与语言包通过 `embed` 打进二进制。
 - 数据目录固定为工作目录下的 `data/`：数据库 `lactssl.db`、SQLCipher 密钥 `db.key`、插件目录 `plugins/`。
 - 所有管理接口都挂在随机/配置的门禁入口下：`/<entry>/api`，裸 `/api` 不存在。

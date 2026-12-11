@@ -18,7 +18,7 @@ SHELL := sh.exe
 endif
 
 MODULE    := lactssl
-CMD_PKG   := ./cmd/server
+CMD_PKG   := ./cmd
 DIST_DIR  := dist
 WEB_DIR   := web
 WEBUI_DIR := internal/webui/dist

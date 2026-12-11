@@ -23,6 +23,9 @@ import (
 	"lactssl/internal/model"
 )
 
+// sessionTTL 是登录令牌（JWT 与会话 Cookie）的有效期。
+const sessionTTL = 30 * 24 * time.Hour
+
 // Manager 负责签发与校验登录令牌。
 //
 // secret 同时用于 JWT 与一次性门禁值的 HMAC；两者使用不同的派生密钥，
@@ -95,7 +98,7 @@ func VerifyPassword(hash, password string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
 
-// Issue 为账户签发 7 天有效的令牌。
+// Issue 为账户签发 30 天有效的令牌。
 func (m *Manager) Issue(user *model.User) (string, time.Time, error) {
 	token, expire, _, err := m.IssueSession(user)
 	return token, expire, err
@@ -103,7 +106,7 @@ func (m *Manager) Issue(user *model.User) (string, time.Time, error) {
 
 // IssueSession 签发令牌并返回会话 ID，调用方据此登记服务端会话。
 func (m *Manager) IssueSession(user *model.User) (string, time.Time, string, error) {
-	expire := time.Now().Add(7 * 24 * time.Hour)
+	expire := time.Now().Add(sessionTTL)
 	sessionID, err := newSessionID()
 	if err != nil {
 		return "", time.Time{}, "", err

@@ -64,7 +64,7 @@ type SandboxOptions struct {
 }
 
 // SandboxLauncher 是主程序路径，用于启动隐藏的 __plugin_sandbox 子命令。
-// 由 cmd/server 在启动时注入；测试或未注入时降级为 basic。
+// 由 cmd 在启动时注入；测试或未注入时降级为 basic。
 var SandboxLauncher string
 
 var (

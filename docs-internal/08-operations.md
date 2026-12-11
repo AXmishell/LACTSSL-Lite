@@ -81,7 +81,33 @@ Windows：
 - 入口首次随机生成，保存在 `settings.security.entry`；旧 `config.yaml`
   的 `security.entry` 只在首次升级时导入。
 - 设置页可修改入口；修改立即生效。
+- 无法登录或忘记入口时，可在服务主机上执行 `lactssl cli 3`：
+  会显示当前入口并提示输入新入口，留空则生成随机入口。
+  旧版 `lactssl entry` 命令已移除。
+  CLI 直接写入 `settings.security.entry`，修改后需重启服务生效；运行中的服务仍使用
+  内存中的旧入口，重启后会读取新值。若 `config.yaml` 仍配置了 `security.entry`，
+  启动时会覆盖数据库值，命令会给出警告。
 - 反代/TLS 终止时，确保保留 `/<entry>/` 前缀，不要把入口 rewrite 掉。
+
+### 3.2.1 CLI 管理
+
+`lactssl cli` 提供交互菜单，也支持直接执行子命令：
+
+- `start` / `stop` / `restart`：后台启动或停止由 CLI 管理的实例。
+  PID 写入 `data/lactssl.pid`，控制台输出写入 `data/lactssl-console.log`。
+  只管理 CLI 自己启动的进程；systemd/Docker/手动启动的实例需用对应方式停止。
+  启动前会检查监听端口，避免重复启动。
+- `1 <邮箱>`：修改管理员用户名；`2 <新密码>`：修改密码，旧会话和通行密钥失效。
+- `3 <入口>`：修改门禁入口；执行时不带参数会显示当前入口并提示输入，留空则随机生成。
+- `4 <端口>`：修改 `config.yaml` 的 `server.port`，如配置了 `server.addr` 会同步替换端口；重启生效。
+- `5` / `6` / `7`：启动、暂停、重启后台调度器。CLI 写入
+  `settings.scheduler.enabled`，运行中的服务每轮 tick（约 30 秒）读取一次；
+  已开始执行的任务不会被强制中断。
+- `8`：关闭 HTTPS，清除面板证书开关和 `config.yaml` 的 `server.tls`，重启生效。
+- `9`：查看版本、配置/数据库路径、监听地址、入口、HTTPS、调度器、账户和 PID。
+- `10`：执行数据库 `VACUUM`，建议在低峰期或停止服务后执行。
+
+所有命令默认读取当前目录的 `config.yaml`，也可用 `-config <路径>` 指定。
 
 ### 3.3 面板 HTTPS
 

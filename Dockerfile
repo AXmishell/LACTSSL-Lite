@@ -29,6 +29,7 @@ ARG BUILD_TIME=
 WORKDIR /version
 RUN apk add --no-cache python3
 COPY scripts/version.py scripts/build-time.py ./
+COPY scripts/src ./src/
 RUN set -eu; \
     build_time="${BUILD_TIME:-$(python3 build-time.py)}"; \
     version="${VERSION:-$(python3 version.py "$build_time")}"; \
@@ -86,7 +87,7 @@ RUN set -eu; \
         -trimpath -buildvcs=false -buildmode=exe \
         -tags "embed nomsgpack validator_novalidatefn" \
         -ldflags "-s -w -X 'lactssl/internal/api.Version=${version}' -X 'lactssl/internal/api.BuildTime=${build_time}' -X 'lactssl/internal/api.BuildArch=${target_os}/${target_arch}' -linkmode=external -extldflags '-static'" \
-        -o /out/lactssl ./cmd/server
+        -o /out/lactssl ./cmd
 
 # 运行镜像。
 FROM ${RUNTIME_IMAGE}

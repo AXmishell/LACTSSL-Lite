@@ -3,7 +3,6 @@
     <div class="page-head">
       <div>
         <h1>{{ isDNS ? t('credentials.dnsTitle') : t('credentials.deployTitle') }}</h1>
-        <p v-if="!isDNS" class="muted deploy-local-tip">{{ t('credentials.localNoCredentialHint') }}</p>
       </div>
       <div class="page-actions">
         <el-button :icon="Refresh" circle @click="load" />
@@ -914,12 +913,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.deploy-local-tip {
-  margin: 6px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
 .form-help {
   font-size: 12px;
   color: #94a3b8;

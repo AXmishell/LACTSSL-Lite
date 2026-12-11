@@ -76,6 +76,31 @@ security:
 通过「设置 → 运行配置」修改；旧版 `config.yaml` 中的同名字段会在首次升级时自动导入。
 修改 YAML 后需重启服务；数据库内的设置按页面提示立即生效或重启生效。
 
+## 命令行管理
+
+运行 `./lactssl cli` 进入交互菜单，也可直接执行子命令：
+
+```bash
+./lactssl cli                     # 交互菜单
+./lactssl start                   # 后台启动 LACTSSL（写入 data/lactssl.pid）
+./lactssl stop                    # 停止由 CLI 启动的实例
+./lactssl restart                 # 重启由 CLI 启动的实例
+
+./lactssl cli 1 admin@example.com # 修改用户名（邮箱）
+./lactssl cli 2 <新密码>          # 修改密码，旧会话与通行密钥失效
+./lactssl cli 3 <新入口>          # 修改门禁入口；留空/随机生成
+./lactssl cli 4 9090              # 修改监听端口，重启后生效
+./lactssl cli 5 / 6 / 7           # 启动 / 停止 / 重启调度器
+./lactssl cli 8                   # 关闭 HTTPS（面板证书与 config.yaml 静态 TLS）
+./lactssl cli 9                   # 查看面板信息
+./lactssl cli 10                  # 数据库 VACUUM
+```
+
+`start` 只管理由 CLI 启动的进程（PID 文件为 `data/lactssl.pid`）。systemd、Docker
+或手动启动的实例请继续使用对应方式停止。调度器开关保存在 `scheduler.enabled`，
+运行中的服务最多约 30 秒读取一次。所有命令默认读取当前目录的 `config.yaml`，
+也可用 `-config <路径>` 指定。
+
 ## 许可证
 
 [MIT](LICENSE)

@@ -50,6 +50,15 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "__lua_run" {
 		os.Exit(plugin.RunLuaMain(os.Args[2:]))
 	}
+	// 管理命令不启动服务：`lactssl cli` 提供交互菜单，`start/stop/restart` 管理
+	// 后台进程，`entry set <入口>` 等命令可直接修改数据库中的运行配置。
+	if command, commandArgs, configPath, ok := commandInvocation(os.Args[1:]); ok {
+		os.Exit(runCommand(command, commandArgs, configPath))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "help" {
+		fmt.Println(cliText("cli.usage"))
+		return
+	}
 
 	if err := run(); err != nil {
 		// run 的 defer 可能已经关闭日志文件，这里直接写 stderr，避免使用
@@ -62,6 +71,9 @@ func main() {
 // run 执行完整的启动与关停流程，返回错误交由 main 统一退出。
 func run() error {
 	configPath := flag.String("config", config.DefaultPath, "config.yaml 文件路径")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), cliText("cli.usage"))
+	}
 	flag.Parse()
 
 	// 上传插件 strict 沙箱通过同一二进制的隐藏子命令执行。

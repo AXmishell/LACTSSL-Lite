@@ -186,7 +186,7 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 
 `kind` 取值 `dns` / `deploy` / `notify`。
 
-## 5. CA、CA 池与限速
+## 5. CA 与 CA 池
 
 | 方法 | 路径 | 作用 | 鉴权 |
 | --- | --- | --- | --- |
@@ -202,15 +202,6 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | POST | `/ca-pools` | 新建 CA 池。 | 登录 |
 | PUT | `/ca-pools/:id` | 更新 CA 池。 | 登录 |
 | DELETE | `/ca-pools/:id` | 删除 CA 池。 | 登录 |
-| GET | `/ca-rate-limits` | CA 限速参考列表。 | 登录 |
-| POST | `/ca-rate-limits` | 新建限速参考。 | 登录 |
-| PUT | `/ca-rate-limits/:id` | 更新限速参考。 | 登录 |
-| DELETE | `/ca-rate-limits/:id` | 删除限速参考。 | 登录 |
-| GET | `/ca-rate-limits/suggestions` | 智能限速建议。 | 登录 |
-| POST | `/ca-rate-limits/intelligent` | 启用/更新智能限速。 | 登录 |
-| POST | `/ca-rate-limits/import-official` | 导入官方参考限制。 | 登录 |
-| POST | `/ca-rate-limits/observations/:id/accept` | 接受观测建议。 | 登录 |
-| POST | `/ca-rate-limits/observations/:id/dismiss` | 忽略观测建议。 | 登录 |
 
 `/ca-configs/:value` 的 `value` 是内置 CA 标识（`letsencrypt`、`zerossl` 等）。
 

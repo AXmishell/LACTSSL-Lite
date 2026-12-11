@@ -274,8 +274,6 @@ func (m *Manager) Obtain(ctx context.Context, req ACMERequest) (result *ACMEResu
 			return
 		}
 		if limited != nil {
-			// 智能维护开启时记录可解析的 429 观测；仍然只影响展示，不改变重试逻辑。
-			m.observeRateLimit(req.CA, limited)
 			acmeLogger().Warn("ACME 证书申请失败", failureAttrs...)
 			rateAttrs := []any{"layer", "service", "ca", req.CA, "retry_at", limited.RetryAt.Format(time.RFC3339), "detail", SanitizeErrorText(limited.Detail)}
 			rateAttrs = append(rateAttrs, acmeTaskAttrs(req.TaskID)...)
