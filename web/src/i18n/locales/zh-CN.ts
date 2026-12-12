@@ -1478,6 +1478,8 @@ export default {
     source: '来源',
     ip: 'IP 地址',
     actor: '操作者',
+    actorSystem: '系统',
+    actorAnonymous: '未认证',
     result: '结果',
     resultSuccess: '成功',
     resultFailure: '失败',

@@ -321,6 +321,8 @@ SM2 双证书订单的附加材料，`order_id` 主键；签名/加密两套
 | `result` | 成功/失败结果：`success`/`failure`，按级别推导。 |
 | `created_at` | UTC。 |
 
+读取日志时按 `actor_id` 关联 `users.email`，在接口返回的 `actor_label` 中给出当前账户邮箱；该字段不落库，邮箱修改后历史记录展示当前邮箱。`actor_type='system'` 与未认证事件由展示层区分。
+
 索引按 `category` 前缀设计：`(category,created_at,id)`、
 `(category,id)`、`(category,source,created_at)`、`(category,level,created_at)`；
 任务详情另用 `(category,kind,ref_type,ref_id,created_at)` 同时读取操作日志与执行记录，

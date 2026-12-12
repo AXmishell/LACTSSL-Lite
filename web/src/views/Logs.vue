@@ -103,8 +103,17 @@
 
     <div class="k-card table-fill" style="padding: 0; overflow: hidden">
       <div class="table-scroll">
-        <el-table :data="items" v-loading="loading" row-key="id" height="100%" style="width: 100%">
-          <el-table-column v-if="tab === 'system'" type="expand" width="48">
+        <!-- 自动布局由浏览器测量内容；show-overflow-tooltip 会写入脚本计算的单元格宽度，破坏列宽测量。 -->
+        <el-table
+          class="log-table"
+          :data="items"
+          v-loading="loading"
+          row-key="id"
+          height="100%"
+          table-layout="auto"
+          style="width: 100%"
+        >
+          <el-table-column v-if="tab === 'system'" type="expand">
             <template #default="{ row }">
               <div class="system-log-fields">
                 <template v-if="fieldEntries(row).length">
@@ -117,67 +126,46 @@
               </div>
             </template>
           </el-table-column>
-          <!-- 操作日志没有展开列，占位 48px 保证切换页签时其余列不横移。 -->
-          <el-table-column v-else width="48" />
-          <el-table-column width="110" :label="t('logs.level')">
+          <el-table-column class-name="log-nowrap" :label="t('logs.level')">
             <template #default="{ row }">
               <span class="tag-soft" :class="levelClass(row.level)">{{ t(levelKey(row.level)) }}</span>
             </template>
           </el-table-column>
-          <el-table-column v-if="tab === 'operation'" width="130" :label="t('logs.source')">
+          <el-table-column v-if="tab === 'operation'" class-name="log-nowrap" :label="t('logs.source')">
             <template #default="{ row }">
               <span class="muted">{{ sourceLabel(row.source) }}</span>
             </template>
           </el-table-column>
-          <el-table-column v-else-if="tab === 'system'" width="130" :label="t('systemLogs.component')">
+          <el-table-column v-else-if="tab === 'system'" class-name="log-nowrap" :label="t('systemLogs.component')">
             <template #default="{ row }">
               <span class="muted">{{ componentLabel(row.component) }}</span>
             </template>
           </el-table-column>
-          <!-- 通知日志来源固定为 notify，不重复显示来源列，保留等宽占位避免列横移。 -->
-          <el-table-column v-else width="130" />
-          <!-- 系统日志显示记录类型，操作日志显示操作者，通知日志保留等宽占位避免列横移。 -->
-          <el-table-column v-if="tab === 'system'" width="110" :label="t('systemLogs.kind')">
+          <el-table-column v-if="tab === 'system'" class-name="log-nowrap" :label="t('systemLogs.kind')">
             <template #default="{ row }">
               <span v-if="row.kind" class="tag-soft" :class="kindClass(row.kind)">{{ t(kindKey(row.kind)) }}</span>
               <span v-else class="muted">-</span>
             </template>
           </el-table-column>
-          <el-table-column v-else-if="tab === 'operation'" width="110" :label="t('logs.actor')">
+          <el-table-column v-else-if="tab === 'operation'" class-name="log-nowrap log-col-actor" :label="t('logs.actor')">
             <template #default="{ row }">
-              <span class="muted mono">{{ actorLabel(row.actor_id) }}</span>
+              <span class="muted mono" :title="actorLabel(row)">{{ actorLabel(row) }}</span>
             </template>
           </el-table-column>
-          <el-table-column v-else width="110" />
+          <el-table-column v-if="tab === 'operation'" class-name="log-nowrap log-col-ip" :label="t('logs.ip')">
+            <template #default="{ row }">
+              <span class="muted mono" :title="row.ip || '-'">{{ row.ip || '-' }}</span>
+            </template>
+          </el-table-column>
           <el-table-column
-            v-if="tab === 'operation'"
-            width="150"
-            show-overflow-tooltip
-            :label="t('logs.ip')"
-          >
-            <template #default="{ row }">
-              <span class="muted mono">{{ row.ip || '-' }}</span>
-            </template>
-          </el-table-column>
-          <!-- 通知日志属于服务端投递记录，系统日志没有客户端 IP，保留等宽占位避免列横移。 -->
-          <el-table-column v-else width="150" />
-          <el-table-column v-if="tab === 'operation'" width="100" :label="t('logs.result')">
-            <template #default="{ row }">
-              <span v-if="row.result" class="tag-soft" :class="resultClass(row.result)">{{ resultLabel(row.result) }}</span>
-              <span v-else class="muted">-</span>
-            </template>
-          </el-table-column>
-          <!-- 系统日志与通知日志没有执行结果，保留等宽占位避免列横移。 -->
-          <el-table-column v-else width="100" />
-          <el-table-column
-            min-width="380"
+            class-name="log-col-message"
             :label="tab === 'system' ? t('systemLogs.message') : t('logs.content')"
           >
             <template #default="{ row }">
               <span class="log-message">{{ row.message }}</span>
             </template>
           </el-table-column>
-          <el-table-column width="150" align="right" show-overflow-tooltip :label="t('logs.time')">
+          <el-table-column class-name="log-nowrap" align="right" :label="t('logs.time')">
             <template #default="{ row }">
               <span class="muted">{{ formatDate(row.created_at) }}</span>
             </template>
@@ -240,8 +228,8 @@ interface LogRow {
   kind?: string
   actor_type?: string
   actor_id?: number
+  actor_label?: string
   action?: string
-  result?: string
   trace_id?: string
   ref_type?: string
   ref_id?: number
@@ -428,26 +416,14 @@ function kindClass(value: string): string {
   return map[value] || 'tag-gray'
 }
 
-function actorLabel(actorId?: number): string {
-  if (!actorId || actorId <= 0) return '-'
-  return `#${actorId}`
-}
-
-function resultLabel(value: string): string {
-  const map: Record<string, string> = {
-    success: 'logs.resultSuccess',
-    failure: 'logs.resultFailure'
+function actorLabel(row: LogRow): string {
+  if (row.actor_label) return row.actor_label
+  if (row.actor_type === 'system') return t('logs.actorSystem')
+  if (row.actor_type === 'user' && (!row.actor_id || row.actor_id <= 0)) {
+    return t('logs.actorAnonymous')
   }
-  const key = map[value]
-  return key ? t(key) : value
-}
-
-function resultClass(value: string): string {
-  const map: Record<string, string> = {
-    success: 'tag-green',
-    failure: 'tag-red'
-  }
-  return map[value] || 'tag-gray'
+  if (row.actor_id && row.actor_id > 0) return `#${row.actor_id}`
+  return '-'
 }
 
 // 列表与导出共用同一组筛选条件，避免“看到的”和“导出的”不一致。
@@ -666,6 +642,34 @@ onUnmounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+/* 自动布局按单元格内容分配列宽，短列不折行，超长身份与地址设上限。 */
+.log-table :deep(th .cell) {
+  white-space: nowrap;
+}
+
+.log-table :deep(.log-nowrap .cell) {
+  white-space: nowrap;
+}
+
+.log-table :deep(.log-col-actor .cell) {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-table :deep(.log-col-ip .cell) {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 消息列参与自动布局，上限限制无换行长文本的宽度诉求，下限保证可读行宽。 */
+.log-table :deep(.log-col-message .cell) {
+  min-width: 300px;
+  max-width: 760px;
+  white-space: normal;
 }
 
 .log-message {

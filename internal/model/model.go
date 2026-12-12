@@ -301,21 +301,23 @@ type LogEntry struct {
 	ID       int64  `json:"id"`
 	Category string `json:"category,omitempty"`
 	// Kind 在 operation 下为空，在 runtime 下为 execution 或 process。
-	Kind      string    `json:"kind,omitempty"`
-	Source    string    `json:"source"`
-	RefType   string    `json:"ref_type,omitempty"`
-	RefID     int64     `json:"ref_id"`
-	Level     string    `json:"level"`
-	Message   string    `json:"message"`
-	Fields    string    `json:"-"`
-	RequestID string    `json:"request_id,omitempty"`
-	IP        string    `json:"ip,omitempty"`
-	ActorType string    `json:"actor_type,omitempty"`
-	ActorID   int64     `json:"actor_id"`
-	Action    string    `json:"action,omitempty"`
-	Result    string    `json:"result,omitempty"`
-	TraceID   string    `json:"trace_id,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	Kind      string `json:"kind,omitempty"`
+	Source    string `json:"source"`
+	RefType   string `json:"ref_type,omitempty"`
+	RefID     int64  `json:"ref_id"`
+	Level     string `json:"level"`
+	Message   string `json:"message"`
+	Fields    string `json:"-"`
+	RequestID string `json:"request_id,omitempty"`
+	IP        string `json:"ip,omitempty"`
+	ActorType string `json:"actor_type,omitempty"`
+	ActorID   int64  `json:"actor_id"`
+	// ActorLabel 是读取时按 actor_id 关联账户得到的邮箱，不落库。
+	ActorLabel string    `json:"actor_label,omitempty"`
+	Action     string    `json:"action,omitempty"`
+	Result     string    `json:"result,omitempty"`
+	TraceID    string    `json:"trace_id,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // SystemLogEntry 是系统日志，包含后台执行记录与进程日志。

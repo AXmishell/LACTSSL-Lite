@@ -1388,6 +1388,8 @@ export default {
     source: 'ソース',
     ip: 'IP アドレス',
     actor: '実行者',
+    actorSystem: 'システム',
+    actorAnonymous: '未認証',
     result: '結果',
     resultSuccess: '成功',
     resultFailure: '失敗',

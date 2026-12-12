@@ -1434,6 +1434,8 @@ export default {
     source: '來源',
     ip: 'IP 位址',
     actor: '操作者',
+    actorSystem: '系統',
+    actorAnonymous: '未認證',
     result: '結果',
     resultSuccess: '成功',
     resultFailure: '失敗',

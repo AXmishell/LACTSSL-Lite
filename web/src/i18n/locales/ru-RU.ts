@@ -1388,6 +1388,8 @@ export default {
     source: 'Источник',
     ip: 'IP-адрес',
     actor: 'Пользователь',
+    actorSystem: 'Система',
+    actorAnonymous: 'Не аутентифицирован',
     result: 'Результат',
     resultSuccess: 'Успешно',
     resultFailure: 'Ошибка',

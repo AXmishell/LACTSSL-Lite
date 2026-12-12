@@ -808,6 +808,8 @@
   "log.export.fields": "附加欄位",
   "log.export.kind": "類型",
   "log.export.actor": "操作者",
+"log.export.actor.system": "系統",
+"log.export.actor.anonymous": "未認證",
   "log.export.action": "動作",
   "log.export.result": "結果",
   "log.export.kind.execution": "執行記錄",

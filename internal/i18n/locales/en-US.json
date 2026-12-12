@@ -809,6 +809,8 @@
   "log.export.fields": "Additional fields",
   "log.export.kind": "Type",
   "log.export.actor": "Actor",
+"log.export.actor.system": "System",
+"log.export.actor.anonymous": "Unauthenticated",
   "log.export.action": "Action",
   "log.export.result": "Result",
   "log.export.kind.execution": "Execution",

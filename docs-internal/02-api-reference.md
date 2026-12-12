@@ -313,6 +313,7 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 `GET /logs` 返回操作日志，支持 `source`、`level`、`ref_type`、`ref_id`、
 `actor_id`、`action`、`result`、`q`、`from`、`to` 筛选；`level` 取
 `info`/`success`/`warning`/`error`，`result` 取 `success`/`failure`。
+响应中的 `actor_label` 按 `actor_id` 关联当前账户邮箱生成，导出时使用同一身份。
 
 `GET /system-logs` 返回系统日志，支持 `kind`、`component`、`level`、`q`、
 `from`、`to` 筛选；`kind` 取 `execution`（后台执行记录）或 `process`（进程日志），

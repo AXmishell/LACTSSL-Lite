@@ -810,6 +810,8 @@
   "log.export.fields": "Дополнительные поля",
   "log.export.kind": "Тип",
   "log.export.actor": "Пользователь",
+"log.export.actor.system": "Система",
+"log.export.actor.anonymous": "Не аутентифицирован",
   "log.export.action": "Действие",
   "log.export.result": "Результат",
   "log.export.kind.execution": "Выполнение",

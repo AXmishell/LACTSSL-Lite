@@ -1021,6 +1021,7 @@ export interface LogEntry {
   kind?: string
   actor_type?: string
   actor_id?: number
+  actor_label?: string
   action?: string
   result?: string
   trace_id?: string

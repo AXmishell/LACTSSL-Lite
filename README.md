@@ -18,16 +18,10 @@ LACTSSL-Lite 是一个**自托管的 SSL/TLS 证书生命周期管理平台**：
 首次启动会在当前目录生成 `config.yaml` 与 `data/`
 
 
-在 Windows 上从源码构建（需要 Python 3、Go、Node.js 与 MinGW-w64）：
+在 Windows /Linux 上从源码构建（需要 Python 3、Go、Node.js 与 MinGW-w64/CGO 工具链）：
 
 ```cmd
 python scripts\build.py
-```
-
-在 Linux 上构建（需要 Python 3、Go、Node.js 与 CGO 工具链）：
-
-```bash
-python3 scripts/build.py                     # 构建当前系统
 ```
 
 本地 CI 检查（gofmt、go vet、go test 与前端构建）：

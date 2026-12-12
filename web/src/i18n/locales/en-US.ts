@@ -1479,6 +1479,8 @@ export default {
     source: 'Source',
     ip: 'IP address',
     actor: 'Actor',
+    actorSystem: 'System',
+    actorAnonymous: 'Unauthenticated',
     result: 'Result',
     resultSuccess: 'Success',
     resultFailure: 'Failed',

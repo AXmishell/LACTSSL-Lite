@@ -809,6 +809,8 @@
   "log.export.fields": "附加字段",
   "log.export.kind": "类型",
   "log.export.actor": "操作者",
+"log.export.actor.system": "系统",
+"log.export.actor.anonymous": "未认证",
   "log.export.action": "动作",
   "log.export.result": "结果",
   "log.export.kind.execution": "执行记录",

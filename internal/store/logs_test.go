@@ -109,6 +109,54 @@ func TestLogClassificationAndTaskTimeline(t *testing.T) {
 	}
 }
 
+func TestOperationLogResolvesActorEmail(t *testing.T) {
+	st := openLogTestStore(t)
+	user, err := st.CreateUser("admin@example.com", "hash")
+	if err != nil {
+		t.Fatalf("创建测试账户失败: %v", err)
+	}
+	if err := st.AddOperationLog(OperationLogInput{
+		ActorType: "user",
+		ActorID:   user.ID,
+		Source:    "auth",
+		Level:     "info",
+		Key:       "log.auth.unlock_success",
+	}); err != nil {
+		t.Fatalf("写入操作日志失败: %v", err)
+	}
+	if err := st.AddOperationLog(OperationLogInput{
+		ActorType: "user",
+		Source:    "auth",
+		Level:     "warning",
+		Key:       "log.auth.login_failed",
+	}); err != nil {
+		t.Fatalf("写入匿名操作日志失败: %v", err)
+	}
+
+	list, _, err := st.ListLogsFiltered(LogFilter{Category: model.LogCategoryOperation}, 10, 0)
+	if err != nil {
+		t.Fatalf("查询操作日志失败: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("操作日志条数 = %d, want 2", len(list))
+	}
+	found := false
+	for _, entry := range list {
+		if entry.ActorID == user.ID {
+			found = true
+			if entry.ActorLabel != user.Email {
+				t.Fatalf("操作者邮箱 = %q, want %q", entry.ActorLabel, user.Email)
+			}
+		}
+		if entry.ActorID == 0 && entry.ActorLabel != "" {
+			t.Fatalf("匿名操作日志不应关联邮箱: %q", entry.ActorLabel)
+		}
+	}
+	if !found {
+		t.Fatal("未找到带账户的日志")
+	}
+}
+
 func TestMigrateExecutionLogs(t *testing.T) {
 	st := openLogTestStore(t)
 	legacy := []struct {

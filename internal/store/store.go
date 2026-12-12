@@ -2031,7 +2031,7 @@ func (s *Store) ListLogsByRef(refType string, refID int64, limit int) ([]model.L
 		limit = 200
 	}
 	rows, err := s.DB.Query(
-		`SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at
+		`SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,COALESCE((SELECT email FROM users WHERE users.id=logs.actor_id),'') AS actor_label,action,result,trace_id,created_at
 		 FROM logs WHERE ref_type=? AND ref_id=? AND (category=? OR kind=?)
 		 ORDER BY created_at DESC, id DESC LIMIT ?`,
 		refType, refID, model.LogCategoryOperation, model.LogKindExecution, limit,
@@ -2176,7 +2176,7 @@ func (s *Store) ListLogsFiltered(filter LogFilter, limit, offset int) ([]model.L
 	}
 	args := append(append([]any{}, whereArgs...), limit, offset)
 	rows, err := s.DB.Query(
-		`SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at
+		`SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,COALESCE((SELECT email FROM users WHERE users.id=logs.actor_id),'') AS actor_label,action,result,trace_id,created_at
 		 FROM logs`+where+` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
 		args...,
 	)
@@ -2288,7 +2288,7 @@ func (s *Store) ExportLogs(filter LogFilter, maxID, beforeID int64, limit int) (
 		clauses = append(clauses, strings.TrimPrefix(where, " WHERE "))
 		args = append(args, whereArgs...)
 	}
-	sql := `SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at
+	sql := `SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,COALESCE((SELECT email FROM users WHERE users.id=logs.actor_id),'') AS actor_label,action,result,trace_id,created_at
 		FROM logs WHERE ` + strings.Join(clauses, " AND ") + ` ORDER BY id DESC LIMIT ?`
 	args = append(args, limit)
 	rows, err := s.DB.Query(sql, args...)
@@ -2324,6 +2324,7 @@ func scanLogEntry(scanner interface{ Scan(...any) error }) (model.LogEntry, erro
 		&entry.IP,
 		&entry.ActorType,
 		&entry.ActorID,
+		&entry.ActorLabel,
 		&entry.Action,
 		&entry.Result,
 		&entry.TraceID,

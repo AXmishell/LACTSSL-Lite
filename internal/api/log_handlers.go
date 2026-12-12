@@ -238,7 +238,7 @@ func (s *Server) writeLogCSV(w io.Writer, filter store.LogFilter, maxID int64, l
 			logLevelLabel(lang, row.Level),
 			logSourceLabel(lang, row.Source),
 			csvSafe(row.IP),
-			logActorLabel(row.ActorID),
+			logActorLabel(lang, row),
 			csvSafe(row.Action),
 			logResultLabel(lang, row.Result),
 			csvSafe(i18n.Render(lang, row.Message)),
@@ -253,17 +253,18 @@ func (s *Server) writeLogCSV(w io.Writer, filter store.LogFilter, maxID int64, l
 }
 
 type logExportEntry struct {
-	ID        int64  `json:"id"`
-	Source    string `json:"source"`
-	RefID     int64  `json:"ref_id"`
-	Level     string `json:"level"`
-	IP        string `json:"ip,omitempty"`
-	ActorType string `json:"actor_type,omitempty"`
-	ActorID   int64  `json:"actor_id,omitempty"`
-	Action    string `json:"action,omitempty"`
-	Result    string `json:"result,omitempty"`
-	Message   string `json:"message"`
-	CreatedAt string `json:"created_at"`
+	ID         int64  `json:"id"`
+	Source     string `json:"source"`
+	RefID      int64  `json:"ref_id"`
+	Level      string `json:"level"`
+	IP         string `json:"ip,omitempty"`
+	ActorType  string `json:"actor_type,omitempty"`
+	ActorID    int64  `json:"actor_id,omitempty"`
+	ActorLabel string `json:"actor_label,omitempty"`
+	Action     string `json:"action,omitempty"`
+	Result     string `json:"result,omitempty"`
+	Message    string `json:"message"`
+	CreatedAt  string `json:"created_at"`
 }
 
 func (s *Server) writeLogJSON(w io.Writer, filter store.LogFilter, maxID int64, location *time.Location, lang i18n.Locale) (int, error) {
@@ -271,17 +272,18 @@ func (s *Server) writeLogJSON(w io.Writer, filter store.LogFilter, maxID int64, 
 		return s.eachLog(filter, maxID, fn)
 	}, func(row model.LogEntry) ([]byte, error) {
 		return json.Marshal(logExportEntry{
-			ID:        row.ID,
-			Source:    row.Source,
-			RefID:     row.RefID,
-			Level:     row.Level,
-			IP:        row.IP,
-			ActorType: row.ActorType,
-			ActorID:   row.ActorID,
-			Action:    row.Action,
-			Result:    row.Result,
-			Message:   i18n.Render(lang, row.Message),
-			CreatedAt: row.CreatedAt.In(location).Format(time.RFC3339),
+			ID:         row.ID,
+			Source:     row.Source,
+			RefID:      row.RefID,
+			Level:      row.Level,
+			IP:         row.IP,
+			ActorType:  row.ActorType,
+			ActorID:    row.ActorID,
+			ActorLabel: logActorLabel(lang, row),
+			Action:     row.Action,
+			Result:     row.Result,
+			Message:    i18n.Render(lang, row.Message),
+			CreatedAt:  row.CreatedAt.In(location).Format(time.RFC3339),
 		})
 	})
 }
@@ -329,12 +331,22 @@ func logSourceLabel(lang i18n.Locale, source string) string {
 	return label
 }
 
-// logActorLabel 返回操作者列。actor_id 为 0 表示没有关联账户，留空。
-func logActorLabel(actorID int64) string {
-	if actorID <= 0 {
-		return ""
+// logActorLabel 返回操作者列。优先使用读取时关联到的邮箱，
+// 没有账户时按 actor_type 区分系统事件与未认证事件。
+func logActorLabel(lang i18n.Locale, row model.LogEntry) string {
+	if row.ActorLabel != "" {
+		return row.ActorLabel
 	}
-	return strconv.FormatInt(actorID, 10)
+	if row.ActorType == "system" {
+		return i18n.T(lang, "log.export.actor.system", nil)
+	}
+	if row.ActorType == "user" && row.ActorID <= 0 {
+		return i18n.T(lang, "log.export.actor.anonymous", nil)
+	}
+	if row.ActorID > 0 {
+		return strconv.FormatInt(row.ActorID, 10)
+	}
+	return ""
 }
 
 func logResultLabel(lang i18n.Locale, result string) string {

@@ -15,13 +15,17 @@ import (
 func TestAddLogCapturesActorAndRequest(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	st := openTestStore(t)
+	user, err := st.CreateUser("admin@example.com", "hash")
+	if err != nil {
+		t.Fatalf("创建测试账户失败: %v", err)
+	}
 	s := New(st, nil, service.New(st), "entry", nil)
 
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodGet, "/api/logs", nil)
 	c.Request.RemoteAddr = "198.51.100.7:12345"
-	c.Set("user", &model.User{ID: 9})
+	c.Set("user", user)
 	c.Set(requestIDKey, "req-9")
 
 	s.addLog(c, "task", 42, "success", "log.task.issued", nil)
@@ -37,8 +41,11 @@ func TestAddLogCapturesActorAndRequest(t *testing.T) {
 		t.Fatalf("操作日志条数 = %d, want 1", total)
 	}
 	entry := list[0]
-	if entry.ActorID != 9 || entry.ActorType != "user" {
-		t.Fatalf("操作者字段 = %q/%d, want user/9", entry.ActorType, entry.ActorID)
+	if entry.ActorID != user.ID || entry.ActorType != "user" {
+		t.Fatalf("操作者字段 = %q/%d, want user/%d", entry.ActorType, entry.ActorID, user.ID)
+	}
+	if entry.ActorLabel != user.Email {
+		t.Fatalf("操作者邮箱 = %q, want %q", entry.ActorLabel, user.Email)
 	}
 	if entry.Action != "log.task.issued" || entry.Result != "success" {
 		t.Fatalf("动作/结果 = %q/%q", entry.Action, entry.Result)
