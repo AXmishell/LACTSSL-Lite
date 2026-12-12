@@ -84,6 +84,35 @@
           </table>
         </div>
       </div>
+
+      <div class="settings-section">
+        <div class="section-head">
+          <h3>{{ t('settings.restartTitle') }}</h3>
+        </div>
+        <p class="muted">{{ t('settings.restartDesc') }}</p>
+        <div class="about-restart">
+          <span class="tag-soft tag-gray">
+            {{
+              status?.restart_manager
+                ? t('settings.restartManager', { manager: status.restart_manager })
+                : t('settings.restartManagerNone')
+            }}
+          </span>
+          <el-button
+            type="danger"
+            plain
+            :icon="SwitchButton"
+            :loading="restarting"
+            :disabled="!status?.restart_manager"
+            @click="restartService"
+          >
+            {{ t('settings.restartService') }}
+          </el-button>
+        </div>
+        <p v-if="status && !status.restart_manager" class="muted about-restart-hint">
+          {{ t('settings.restartUnavailable') }}
+        </p>
+      </div>
     </SettingsCard>
   </div>
 </template>
@@ -91,8 +120,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
-import { CircleCheck, Refresh } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { CircleCheck, Refresh, SwitchButton } from '@element-plus/icons-vue'
 import SettingsCard from '../../components/settings/SettingsCard.vue'
 import { api } from '../../api'
 import { loadMeta } from '../../store'
@@ -103,6 +132,9 @@ interface ProgramStatus {
   version: string
   build_time: string
   build_arch: string
+  pid: number
+  boot_id: string
+  restart_manager: string
   started_at: string
   uptime_seconds: number
   go_version: string
@@ -120,6 +152,7 @@ interface ProgramStatus {
 const { t } = useI18n()
 
 const loading = ref(false)
+const restarting = ref(false)
 const meta = ref<Meta | null>(null)
 const status = ref<ProgramStatus | null>(null)
 const statusError = ref('')
@@ -189,6 +222,49 @@ async function reload(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+async function restartService(): Promise<void> {
+  const manager = status.value?.restart_manager
+  if (!manager || restarting.value) return
+  try {
+    await ElMessageBox.confirm(t('settings.restartConfirm', { manager }), t('settings.restartTitle'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    })
+  } catch {
+    return
+  }
+  const previousBoot = status.value?.boot_id || ''
+  restarting.value = true
+  try {
+    await api.post('/system/restart')
+    ElMessage.success(t('settings.restartRequested'))
+    await waitForRestart(previousBoot)
+  } catch (error: unknown) {
+    restarting.value = false
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function waitForRestart(previousBoot: string): Promise<void> {
+  const deadline = Date.now() + 90000
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => window.setTimeout(resolve, 1500))
+    try {
+      const next = await api.get<ProgramStatus>('/status')
+      if (next.boot_id !== previousBoot) {
+        ElMessage.success(t('settings.restartDone'))
+        window.location.reload()
+        return
+      }
+    } catch {
+      // 进程退出与新进程启动期间连接失败属于预期，继续等待。
+    }
+  }
+  restarting.value = false
+  ElMessage.warning(t('settings.restartTimeout'))
 }
 
 onMounted(() => {
@@ -292,5 +368,16 @@ onUnmounted(() => {
 }
 .about-table-h tbody tr:last-child td {
   border-bottom: none;
+}
+.about-restart {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.about-restart-hint {
+  margin-top: 10px;
+  line-height: 1.6;
 }
 </style>

@@ -1168,5 +1168,11 @@
   "api.error.panel_tls_cert_required": "Укажите и цепочку сертификатов, и закрытый ключ",
   "api.error.panel_tls_cert_invalid": "Недействительный сертификат или закрытый ключ: {error}",
   "api.error.panel_tls_acme_invalid": "Некорректные параметры запроса сертификата панели: {error}",
-  "api.error.panel_tls_busy": "Запрос сертификата панели уже выполняется; повторите попытку позже"
+  "api.error.panel_tls_busy": "Запрос сертификата панели уже выполняется; повторите попытку позже",
+  "api.error.restart_unavailable": "Контроллер перезапуска процесса не инициализирован",
+  "api.error.restart_manager_missing": "Внешний менеджер процессов не обнаружен; запустите службу под Docker или systemd либо задайте LACTSSL_LITE_EXTERNAL_RESTART",
+  "api.error.restart_pending_restore": "Есть ожидающее восстановление из резервной копии; сначала обработайте его на странице резервного копирования",
+  "api.error.restart_busy": "Другой запрос перезапуска уже выполняется",
+  "log.system.restart_requested": "Запрошен перезапуск службы; внешний менеджер процессов запустит её снова ({manager})",
+  "cli.restarting": "Перезапуск службы..."
 }

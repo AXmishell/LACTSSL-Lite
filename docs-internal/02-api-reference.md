@@ -161,7 +161,7 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | 方法 | 路径 | 作用 | 鉴权 |
 | --- | --- | --- | --- |
 | GET | `/meta` | 版本、语言、CA/CA 池/私有 CA、DNS/部署 provider、challenge/key 类型。 | 登录 |
-| GET | `/status` | 进程版本、构建时间、运行时间、内存等。 | 登录 |
+| GET | `/status` | 进程版本、构建时间、PID、启动标识、外部进程管理器、运行时间、内存等。 | 登录 |
 | GET | `/dashboard` | 统计、到期分桶、最近任务/证书/日志、服务端时间。 | 登录 |
 
 ## 4. 插件
@@ -340,6 +340,7 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | GET | `/settings/backup` | 备份信息、数据库/配置大小、待恢复。 | 登录 |
 | POST | `/settings/backup/download` | 生成加密 ZIP 并下载。 | 登录 + Session 再认证 + `backup_download` |
 | POST | `/settings/backup/restore` | 上传备份并安排重启恢复。 | 登录 + Session 再认证 |
+| POST | `/system/restart` | 请求进程有序退出，由外部进程管理器重新拉起；返回 202 与 `manager`。 | 登录 + Session 再认证 + `system_restart` |
 | GET | `/database/stats` | SQLite 页统计、文件大小、备份上限。 | 登录 |
 | POST | `/database/vacuum` | VACUUM 回收空间。 | 登录 + `database_vacuum` + 互斥 |
 | POST | `/settings/test-mail` | 发送测试邮件。 | 登录 + `notify_test` |
@@ -347,6 +348,9 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | POST | `/settings/test-security-notify` | 测试安全提醒。 | 登录 + `notify_test` |
 | GET | `/security/events` | 最近安全事件及投递状态（limit 1–100）。 | 登录 |
 | POST | `/security/entry` | 修改门禁入口。 | 登录 + Session 再认证 + `entry_change` |
+
+`/system/restart` 与备份恢复只让进程正常退出（退出码 0）。Docker 使用原生
+`restart: unless-stopped`，systemd 使用 `Restart=always`，由外部管理器完成拉起。
 
 ## 13. 数据库加密（v2 keyring）
 

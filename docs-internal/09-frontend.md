@@ -87,7 +87,7 @@ web/
 | `/logs` | `Logs.vue` | 操作/系统/通知三个页签，筛选、导出、清空；系统日志按执行/进程筛选，通知日志为 `component=notify` 的执行记录视图。 |
 | `/system-logs` | `Logs.vue?logTab=system` | 兼容旧地址。 |
 | `/sessions` | `Sessions.vue` | 登录设备与会话撤销。 |
-| `/settings` | `Settings.vue` | 账户安全、语言、SMTP、面板 HTTPS、通道等。 |
+| `/settings` | `Settings.vue` | 账户安全、语言、SMTP、面板 HTTPS、通道等；「关于」页提供服务控制与重启入口。 |
 | `/:pathMatch(.*)*` | `NotFound.vue` | 控制台内 404。 |
 
 ### 守卫流程

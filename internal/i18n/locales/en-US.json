@@ -1170,5 +1170,11 @@
   "api.error.panel_tls_cert_required": "Provide both the certificate chain and the private key",
   "api.error.panel_tls_cert_invalid": "Invalid certificate or private key: {error}",
   "api.error.panel_tls_acme_invalid": "Invalid panel certificate request: {error}",
-  "api.error.panel_tls_busy": "Another panel certificate request is already running; try again later"
+  "api.error.panel_tls_busy": "Another panel certificate request is already running; try again later",
+  "api.error.restart_unavailable": "Process restart controller is not initialized",
+  "api.error.restart_manager_missing": "No external process manager detected; run the service under Docker or systemd, or set LACTSSL_LITE_EXTERNAL_RESTART",
+  "api.error.restart_pending_restore": "A pending backup restore must be handled on the backup page first",
+  "api.error.restart_busy": "Another restart request is already in progress",
+  "log.system.restart_requested": "Service restart requested; the external process manager will start it again ({manager})",
+  "cli.restarting": "Restarting service..."
 }

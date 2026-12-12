@@ -75,6 +75,16 @@ Windows：
 服务需要能在备份恢复后退出并被重新拉起：恢复接口只负责把内容写入
 `data/restore-pending` 并触发优雅退出。
 
+「关于 → 服务控制」的页面重启与备份恢复共用同一退出路径：进程完成清理后正常
+退出（退出码 0）。Docker 使用原生 `restart: unless-stopped`（或 `always`），容器在
+进程退出后重新启动；systemd 设置 `Restart=always`。未检测到外部管理器时接口
+返回 409；自定义包装器可设置 `LACTSSL_LITE_EXTERNAL_RESTART`。CLI `start` 只负责
+拉起进程，不监视退出，因此页面重启不可用。
+
+重启后数据库加密回到锁定状态，需要在 `/unlock` 重新输入口令；设置
+`LACTSSL_LITE_ENCRYPTION_PASSPHRASE` 时可自动解锁。会话保持默认开启，登录状态
+在重启后保留。
+
 ### 3.2 门禁入口
 
 - 所有管理接口在 `/<entry>/api`；裸 `/api` 不存在。

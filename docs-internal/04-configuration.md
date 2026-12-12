@@ -169,6 +169,7 @@ HTTP 服务超时：读头 15s、读/写 10min、空闲 2min、最大头 1 MiB�
 | `LACTSSL_LITE_ENCRYPTION_PASSPHRASE` | 启动时自动执行数据库加密口令解锁。未初始化时忽略；失败只记 warn，不退出。 |
 | `LACTSSL_LITE_DEV_ORIGIN=1` | 仅本地开发：允许 Vite（:5173）到后端（:8080）的回环跨端口 Origin。生产禁止设置。 |
 | `LACTSSL_LITE_LUA_RUNNER` | 覆盖 Lua 插件运行器可执行文件路径（测试/特殊打包场景）。 |
+| `LACTSSL_LITE_EXTERNAL_RESTART` | 指定负责重新拉起进程的外部管理器名称（如 `nssm`、`supervisord`），用于未自动识别的托管方式；设置后页面重启可用。 |
 | `LACTSSL_LITE_PLUGIN_CONTRACT` / `LACTSSL_LITE_LUA_TIMEOUT_MS` | 插件子进程内部使用：契约模式与单次执行超时，由宿主注入。 |
 | `LANG` | 命令行错误/提示的语言推断（`i18n.ParseAcceptLanguage`）。 |
 | `SSL_CERT_FILE` / `SSL_CERT_DIR` | 若外部未设置，宿主会把「系统根 + 导入的受信 CA + 私有 CA」合并包写入环境，供插件、部署命令和通知进程校验内网 HTTPS。 |
@@ -181,6 +182,9 @@ HTTP 服务超时：读头 15s、读/写 10min、空闲 2min、最大头 1 MiB�
 - 恢复备份会替换数据库与 `config.yaml`：数据库中的运行配置随数据库一起恢复，
   新配置在下次进程启动时生效；服务在恢复完成后优雅退出，需由 systemd/Docker
   等进程管理器拉起。
+- 设置页「关于 → 服务控制」可请求重启。进程正常退出（退出码 0），由外部进程管理器
+  重新拉起；Docker 使用原生 `restart: unless-stopped`（或 `always`），systemd 启用
+  `Restart=always`。CLI `start` 启动的实例没有守护进程，页面重启不可用。
 - 首次升级时自动把旧 `config.yaml` 的运行配置导入 `settings`，并写入
   `config.runtime_imported_at`。导入是幂等的；如需重新导入，删除该键后重启。
 

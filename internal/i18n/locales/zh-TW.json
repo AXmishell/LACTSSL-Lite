@@ -1166,5 +1166,11 @@
   "api.error.panel_tls_cert_required": "請同時填寫憑證鏈和私鑰",
   "api.error.panel_tls_cert_invalid": "憑證或私鑰無效：{error}",
   "api.error.panel_tls_acme_invalid": "面板憑證申請參數不正確：{error}",
-  "api.error.panel_tls_busy": "已有面板憑證申請正在進行，請稍後再試"
+  "api.error.panel_tls_busy": "已有面板憑證申請正在進行，請稍後再試",
+  "api.error.restart_unavailable": "程序重啟控制器尚未初始化",
+  "api.error.restart_manager_missing": "未偵測到外部程序管理器，無法從頁面重啟；請改用 Docker、systemd，或設定 LACTSSL_LITE_EXTERNAL_RESTART 後重試",
+  "api.error.restart_pending_restore": "存在待套用的備份還原包，請先在備份與還原頁面處理",
+  "api.error.restart_busy": "已有重啟請求正在處理",
+  "log.system.restart_requested": "已請求重啟服務，由外部程序管理器拉起（{manager}）",
+  "cli.restarting": "正在重啟服務..."
 }

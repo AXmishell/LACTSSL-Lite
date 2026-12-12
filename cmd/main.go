@@ -61,6 +61,11 @@ func main() {
 	}
 
 	if err := run(); err != nil {
+		// 页面重启与备份恢复按正常退出处理，由 Docker 的 unless-stopped
+		// 或 systemd 的 Restart=always 重新拉起。
+		if errors.Is(err, errRestartRequested) {
+			return
+		}
 		// run 的 defer 可能已经关闭日志文件，这里直接写 stderr，避免使用
 		// log.Fatal 写入已关闭的句柄。
 		fmt.Fprintln(os.Stderr, err)
@@ -256,13 +261,21 @@ func run() error {
 		logger.Warn("数据库加密尚未解锁，已跳过部署目标迁移；解锁并重启后会再次执行")
 	}
 	server.Backup = backup.New(conn, cfg.DBPath, cfg.File, api.Version, cfg.DatabaseCipherKey)
-	// 恢复备份后优雅退出，由进程管理器拉起新进程。
-	restart := make(chan struct{}, 1)
-	server.Restart = func() {
+	// 重启只提交有序退出请求，由 Docker、systemd 等外部进程管理器重新拉起。
+	restartRequests := make(chan api.RestartReason, 1)
+	server.RequestRestart = func(reason api.RestartReason) bool {
 		select {
-		case restart <- struct{}{}:
+		case restartRequests <- reason:
+			return true
 		default:
+			return false
 		}
+	}
+	server.RestartManager = restartManager()
+	if server.RestartManager == "" {
+		logger.Warn("未检测到外部进程管理器，Web 重启不可用")
+	} else {
+		logger.Info("已识别外部进程管理器", "restart_manager", server.RestartManager)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -309,6 +322,7 @@ func run() error {
 	var serveErr error
 	firstRuntime := true
 	stop := false
+	restartRequested := false
 	for !stop {
 		// 监听必须在主流程同步完成：端口占用等错误应在打印入口前快速失败，
 		// 而不是在后台协程里 log.Fatalf 跳过 defer 清理。
@@ -336,10 +350,9 @@ func run() error {
 		case <-quit:
 			log.Println(cliText("cli.shutting_down"))
 			stop = true
-		case <-restart:
-			log.Println(cliText("cli.restoring_backup"))
-			// 恢复内容已落盘，本进程退出后由进程管理器拉起新进程应用配置与数据库。
-			log.Println("恢复内容已暂存，进程退出后需由进程管理器拉起")
+		case reason := <-restartRequests:
+			logRestartRequest(reason)
+			restartRequested = true
 			stop = true
 		case <-reloadHTTP:
 			logger.Info("重新加载 HTTP 监听", "addr", cfg.Addr)
@@ -372,6 +385,9 @@ func run() error {
 	log.Println(i18n.T(cliLocale(), "log.system.exit", nil))
 	if serveErr != nil {
 		return fmt.Errorf("%s: %w", cliText("cli.error.http_start"), serveErr)
+	}
+	if restartRequested {
+		return errRestartRequested
 	}
 	return nil
 }

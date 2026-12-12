@@ -1170,5 +1170,11 @@
   "api.error.panel_tls_cert_required": "请同时填写证书链和私钥",
   "api.error.panel_tls_cert_invalid": "证书或私钥无效：{error}",
   "api.error.panel_tls_acme_invalid": "面板证书申请参数不正确：{error}",
-  "api.error.panel_tls_busy": "已有面板证书申请正在进行，请稍后再试"
+  "api.error.panel_tls_busy": "已有面板证书申请正在进行，请稍后再试",
+  "api.error.restart_unavailable": "进程重启控制器尚未初始化",
+  "api.error.restart_manager_missing": "未检测到外部进程管理器，无法通过页面重启；请使用 Docker、systemd，或设置 LACTSSL_LITE_EXTERNAL_RESTART 后重试",
+  "api.error.restart_pending_restore": "存在待应用的备份恢复包，请先在备份与恢复页面处理",
+  "api.error.restart_busy": "已有重启请求正在处理",
+  "log.system.restart_requested": "已请求重启服务，由外部进程管理器拉起（{manager}）",
+  "cli.restarting": "正在重启服务..."
 }

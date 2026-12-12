@@ -61,6 +61,7 @@ const (
 	DeploymentsClear       = "deployments_clear"
 	DatabaseVacuum         = "database_vacuum"
 	PanelTLSIssue          = "panel_tls_issue"
+	SystemRestart          = "system_restart"
 )
 
 var defaultRules = map[string]Rule{
@@ -97,6 +98,7 @@ var defaultRules = map[string]Rule{
 	DeploymentsClear:       {Max: 3, Window: 10 * time.Minute},
 	DatabaseVacuum:         {Max: 3, Window: 10 * time.Minute},
 	PanelTLSIssue:          {Max: 5, Window: 10 * time.Minute},
+	SystemRestart:          {Max: 3, Window: 10 * time.Minute},
 }
 
 // DefaultConfig 返回内置默认限流配置。

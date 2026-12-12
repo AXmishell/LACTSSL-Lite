@@ -86,7 +86,7 @@ internal/api        Gin 路由、中间件、处理器、SPA 托管
 9. **API Server**：注入插件配置、日志、客户端 IP 模式、面板 TLS。
 10. **一次性初始化令牌**：无用户时生成，设置到 Server；初始化后清空。
 11. **插件发现**、部署目标迁移（锁定则跳过）。
-12. **备份管理器**、`Restart`/`ReloadHTTP` 回调。
+12. **备份管理器**、`RequestRestart`/`ReloadHTTP` 回调；重启只提交退出请求。
 13. **敏感字段迁移**（已解锁时异步执行 `MigrateSecretsV2`）。
 14. `manager.Start(ctx)`：等待 5s 后首轮 tick，之后每 30s tick、每 6h 维护。
 15. **监听**：同步 `net.Listen`，选择 `config.yaml`
@@ -94,7 +94,7 @@ internal/api        Gin 路由、中间件、处理器、SPA 托管
     打印入口；进入服务循环。
 16. **信号/重载**：
     - `SIGINT/SIGTERM`：取消后台、`Shutdown`（10s）、关闭监听。
-    - 备份恢复：优雅退出，等待进程管理器拉起。
+    - 备份恢复与页面重启：有序退出，正常退出码 0；Docker 的 `unless-stopped` 或 systemd 的 `Restart=always` 在进程退出后重新拉起。
     - 面板 HTTPS 开关：`ReloadHTTP` 关闭旧监听，在同进程重建。
 
 关键设计：
@@ -238,4 +238,4 @@ requestID → resolveClientIP → accessLog → recovery → bodyLimit
 - **文件保护**：部署目标不能写入数据库、`config.yaml`、程序目录
   （`Manager.ProtectedPaths`）；新增部署路径校验时保持该约束。
 - **恢复/重启**：恢复接口不直接替换运行中的数据库，而是写 pending 并退出；
-  新增运维流程不要破坏该约定。
+  页面重启与恢复都只提交有序退出，由外部管理器拉起；新增运维流程不要破坏该约定。

@@ -279,6 +279,7 @@ IP 规范化：IPv4 精确；IPv4-mapped 先 Unmap；IPv6 去 zone 后按前缀�
 | 私有 CA 私钥下载 | 登录 + Elevated 再认证 + `private_ca_key_export`。 |
 | 数据库备份下载 | 登录 + Session 再认证 + `backup_download`。 |
 | 修改入口 | 登录 + Session 再认证 + `entry_change`。 |
+| 页面重启 | 登录 + Session 再认证 + `system_restart`；未检测到外部管理器时拒绝。 |
 | 修改 SMTP/通知/出站设置 | 登录。 |
 | 加密口令/恢复 | 登录 + 限流 + 进程级退避。 |
 | 部署插件 | 接收证书私钥；只应启用可信插件；strict 沙箱。 |

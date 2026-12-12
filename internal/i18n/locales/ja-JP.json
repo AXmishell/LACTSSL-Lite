@@ -1166,5 +1166,11 @@
   "api.error.panel_tls_cert_required": "証明書チェーンと秘密鍵の両方を入力してください",
   "api.error.panel_tls_cert_invalid": "証明書または秘密鍵が無効です: {error}",
   "api.error.panel_tls_acme_invalid": "パネル証明書の申請パラメータが正しくありません: {error}",
-  "api.error.panel_tls_busy": "パネル証明書の申請が既に進行中です。しばらくしてから再試行してください"
+  "api.error.panel_tls_busy": "パネル証明書の申請が既に進行中です。しばらくしてから再試行してください",
+  "api.error.restart_unavailable": "プロセス再起動コントローラーが初期化されていません",
+  "api.error.restart_manager_missing": "外部プロセスマネージャーが検出されません。Docker または systemd 配下で起動するか、LACTSSL_LITE_EXTERNAL_RESTART を設定してください",
+  "api.error.restart_pending_restore": "適用待ちのバックアップ復元があります。先にバックアップページで処理してください",
+  "api.error.restart_busy": "別の再起動要求を処理中です",
+  "log.system.restart_requested": "サービス再起動を要求しました。外部プロセスマネージャーが再起動します（{manager}）",
+  "cli.restarting": "サービスを再起動しています..."
 }

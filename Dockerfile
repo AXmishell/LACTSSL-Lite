@@ -11,7 +11,7 @@
 #   make docker                 # 自动注入 VERSION / BUILD_TIME
 #
 # 运行：
-#   docker run -d --name lactssl -p 8080:8080 \
+#   docker run -d --name lactssl --restart unless-stopped -p 8080:8080 \
 #     -v "$PWD/data:/app/data" -v "$PWD/config:/app/config" \
 #     -e TZ="Asia/Shanghai" \
 #     -e PUID="$(id -u)" -e PGID="$(id -g)" \

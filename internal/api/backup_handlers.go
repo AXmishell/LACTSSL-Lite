@@ -138,16 +138,18 @@ func (s *Server) restoreBackup(c *gin.Context) {
 	}
 
 	s.addLog(c, "settings", 0, "warning", "log.settings.backup_restored", nil)
-	restarting := s.Restart != nil
+	restarting := s.RequestRestart != nil
 	ok(c, gin.H{
 		"message":    i18n.T(locale(c), "api.ok.backup_restored", nil),
 		"restarting": restarting,
 	})
 	if restarting {
-		// 等响应发送完成后再触发优雅退出；Docker 的 restart 策略或进程管理器会拉起新进程。
+		// 等响应发送完成后再提交退出；Docker 的 restart 策略或进程管理器会拉起新进程。
 		s.goSafe("restore-restart", func() {
 			time.Sleep(1500 * time.Millisecond)
-			s.Restart()
+			if !s.RequestRestart(RestartRestore) {
+				s.logger().Warn("提交备份恢复重启请求失败")
+			}
 		})
 	}
 }
@@ -221,7 +223,7 @@ func (s *Server) handleSetupRestore(c *gin.Context) {
 		return
 	}
 
-	restarting := s.Restart != nil
+	restarting := s.RequestRestart != nil
 	ok(c, gin.H{
 		"message":    i18n.T(locale(c), "api.ok.backup_restore_pending", nil),
 		"restarting": restarting,
@@ -229,7 +231,9 @@ func (s *Server) handleSetupRestore(c *gin.Context) {
 	if restarting {
 		s.goSafe("restore-restart", func() {
 			time.Sleep(1500 * time.Millisecond)
-			s.Restart()
+			if !s.RequestRestart(RestartRestore) {
+				s.logger().Warn("提交备份恢复重启请求失败")
+			}
 		})
 	}
 }

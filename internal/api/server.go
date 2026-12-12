@@ -89,8 +89,10 @@ type Server struct {
 	NotifyPluginMemoryLimitMB int
 	NotifyPluginTimeout       time.Duration
 	NotifyPluginMaxOutputKB   int
-	// Restart 由 main 注入，用于在恢复备份后触发优雅退出，让进程管理器拉起新进程。
-	Restart func()
+	// RequestRestart 由 main 注入，提交有序退出请求；外部进程管理器负责重新拉起。
+	RequestRestart func(reason RestartReason) bool
+	// RestartManager 是检测到的外部进程管理器名称；为空表示当前进程不受管理。
+	RestartManager string
 	// PanelTLS 管理面板自身 HTTPS 证书；由 main 在数据库就绪后注入。
 	PanelTLS *paneltls.Manager
 	// ConfigTLSCert 记录 config.yaml 中 server.tls.cert，非空时设置页不允许修改面板证书。
@@ -129,6 +131,8 @@ type Server struct {
 	RateLimits  ratelimit.Config
 	rateLimitMu sync.RWMutex
 	startedAt   time.Time
+	// bootID 在每次进程启动时重新生成，供前端区分重启前后的实例。
+	bootID string
 
 	// taskMu 串行化任务更新与批量启用/停用，避免“检查时任务 A、写入时任务 B”
 	// 的授权竞态。任务执行改用授权时快照，不依赖该锁。
@@ -180,6 +184,7 @@ func New(st *store.Store, a *auth.Manager, mgr *service.Manager, entry string, w
 		unlockGuard:       newUnlockGuard(),
 		unlockSlots:       newConcurrencyLimiter(maxConcurrentCryptoUnlocks),
 		startedAt:         time.Now(),
+		bootID:            newRequestID(),
 		passkeyCeremonies: make(map[string]passkeyCeremony),
 	}
 	s.entry.Store(entry)
@@ -418,6 +423,8 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.GET("/settings/backup", s.backupInfo)
 	g.POST("/settings/backup/download", s.downloadBackup)
 	g.POST("/settings/backup/restore", s.restoreBackup)
+	// 进程重启：只提交有序退出，由外部进程管理器重新拉起。
+	g.POST("/system/restart", s.restartProcess)
 	// 数据优化：查看 SQLite 页统计并按需执行 VACUUM 回收空闲页。
 	g.GET("/database/stats", s.databaseStats)
 	g.POST("/database/vacuum", s.vacuumDatabase)
