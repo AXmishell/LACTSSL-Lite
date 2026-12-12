@@ -46,6 +46,7 @@ func (s *Server) writeSystemLogCSV(w io.Writer, filter store.SystemLogFilter, ma
 	if err := writer.Write([]string{
 		i18n.T(lang, "log.export.time", nil),
 		i18n.T(lang, "log.export.level", nil),
+		i18n.T(lang, "log.export.kind", nil),
 		i18n.T(lang, "log.export.component", nil),
 		i18n.T(lang, "log.export.content", nil),
 		i18n.T(lang, "log.export.fields", nil),
@@ -56,8 +57,9 @@ func (s *Server) writeSystemLogCSV(w io.Writer, filter store.SystemLogFilter, ma
 		return writer.Write([]string{
 			formatLogTime(row.CreatedAt, location),
 			logLevelLabel(lang, row.Level),
+			logKindLabel(lang, row.Kind),
 			logComponentLabel(lang, row.Component),
-			csvSafe(row.Message),
+			csvSafe(i18n.Render(lang, row.Message)),
 			csvSafe(row.Fields),
 		})
 	})
@@ -70,6 +72,9 @@ func (s *Server) writeSystemLogCSV(w io.Writer, filter store.SystemLogFilter, ma
 
 type systemLogExportEntry struct {
 	ID        int64          `json:"id"`
+	Kind      string         `json:"kind,omitempty"`
+	Action    string         `json:"action,omitempty"`
+	Result    string         `json:"result,omitempty"`
 	Level     string         `json:"level"`
 	Component string         `json:"component"`
 	Message   string         `json:"message"`
@@ -83,9 +88,12 @@ func (s *Server) writeSystemLogJSON(w io.Writer, filter store.SystemLogFilter, m
 	}, func(row model.SystemLogEntry) ([]byte, error) {
 		return json.Marshal(systemLogExportEntry{
 			ID:        row.ID,
+			Kind:      row.Kind,
+			Action:    row.Action,
+			Result:    row.Result,
 			Level:     row.Level,
 			Component: row.Component,
-			Message:   row.Message,
+			Message:   i18n.Render(lang, row.Message),
 			Fields:    parseSystemLogFields(row.Fields),
 			CreatedAt: row.CreatedAt.In(location).Format(time.RFC3339),
 		})
@@ -104,6 +112,18 @@ func logComponentLabel(lang i18n.Locale, component string) string {
 	label := i18n.T(lang, key, nil)
 	if label == key {
 		return component
+	}
+	return label
+}
+
+func logKindLabel(lang i18n.Locale, kind string) string {
+	if kind == "" {
+		return ""
+	}
+	key := "log.export.kind." + kind
+	label := i18n.T(lang, key, nil)
+	if label == key {
+		return kind
 	}
 	return label
 }

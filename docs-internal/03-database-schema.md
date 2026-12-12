@@ -302,22 +302,41 @@ SM2 双证书订单的附加材料，`order_id` 主键；签名/加密两套
 
 ### `logs`
 
-操作日志与进程日志统一存放：
+操作日志与系统日志统一存放，由 `category` 划分，系统日志再由 `kind` 细分：
 
 | 列 | 说明 |
 | --- | --- |
-| `category` | `operation` 业务/操作；`runtime` 进程运行日志。 |
-| `source` | 业务来源或组件名。 |
+| `category` | `operation` Web/CLI 用户操作审计；`runtime` 系统日志。 |
+| `kind` | `category='runtime'` 时为 `execution`（后台执行记录）或 `process`（进程日志）；`operation` 为空。 |
+| `source` | 操作来源、执行来源（`task`/`deploy`/`monitor`/`notify`）或组件名。 |
 | `ref_type` / `ref_id` | 关联对象（task、cert、monitor 等）。 |
-| `level` | `debug`/`info`/`warn`/`error`。 |
-| `message` | 业务日志是 i18n 信封文本；系统日志是消息。 |
-| `fields` | 结构化字段 JSON（系统日志）。 |
-| `request_id` | 请求关联 ID。 |
-| `ip` | 触发操作的客户端 IP；后台任务与系统日志为空。 |
+| `level` | 操作日志为 `info`/`success`/`warning`/`error`；系统日志为 `debug`/`info`/`success`/`warn`/`error`。 |
+| `message` | `operation` 与 `execution` 是 i18n 信封文本；`process` 是消息。 |
+| `fields` | `execution` 与 `process` 的结构化字段 JSON；`operation` 为空。 |
+| `request_id` | HTTP 请求关联 ID。 |
+| `trace_id` | 请求或执行链路关联 ID；当前操作日志写入 `request_id`，后台执行链路预留。 |
+| `ip` | 触发操作的客户端 IP；后台执行与进程日志为空。 |
+| `actor_type` / `actor_id` | 操作发起方类型（`user`/`system`）与用户 ID；非操作日志为空。 |
+| `action` | 操作或执行事件的动作码，当前等于 i18n key。 |
+| `result` | 成功/失败结果：`success`/`failure`，按级别推导。 |
 | `created_at` | UTC。 |
 
 索引按 `category` 前缀设计：`(category,created_at,id)`、
-`(category,id)`、`(category,source,created_at)`、`(category,level,created_at)`。
+`(category,id)`、`(category,source,created_at)`、`(category,level,created_at)`；
+任务详情另用 `(category,kind,ref_type,ref_id,created_at)` 同时读取操作日志与执行记录，
+行数上限按 `(category,kind,id)` 定位保留边界。
+
+保留策略：全部日志统一保留 180 天，操作日志、执行记录、进程日志三类分别最多保留
+1,000,000 行。保留天数与行数由运行配置的 `log.system.retention_days` 与
+`log.system.max_rows` 控制，可在线修改。`log.system.enabled` 只控制进程日志是否
+写入数据库，关闭后操作日志与执行记录照常写入。
+
+清理边界：清空操作日志删除 `category='operation'`；清空系统日志删除
+`category='runtime'`（执行记录与进程日志）；任务日志清理只删除该任务关联的
+`kind='execution'` 记录，保留操作审计记录。
+
+启动时 `MigrateExecutionLogs` 把旧 `operation` 中的任务、部署、监控、通知执行事件
+迁到 `runtime`+`execution`，并为旧 `runtime` 行补 `kind='process'`；重复执行无副作用。
 
 ## 9. 插件状态表
 
@@ -329,13 +348,13 @@ SM2 双证书订单的附加材料，`order_id` 主键；签名/加密两套
 
 ## 10. 数据保留与清理
 
-启动时及定期清理（`Store.Cleanup`）：
+启动时及定期清理（`Store.Maintenance`）：
 
 - 过期会话；已撤销超过 7 天的会话。
-- 操作日志超过 90 天。
+- 全部日志按保留天数删除，并按操作日志、执行记录、进程日志三类分别限制行数；
+  默认 180 天与每类 1,000,000 行。
 - 部署记录超过 180 天。
 - 零信订单：`issued`/`failed` 超过 30 天；所有超过 30 天的订单；孤立的 SM2 材料。
-- 系统日志按 `log.system.retention_days` 与 `max_rows`。
 
 删除任务/证书时是否级联删除关联记录由 Store 的显式 SQL 决定；
 吊销记录有意保留，以保证 CRL/OCSP 语义。

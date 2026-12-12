@@ -164,7 +164,7 @@ requestID → resolveClientIP → accessLog → recovery → bodyLimit
   │    ├─ HTTP-01：写验证文件 → 校验 → 清理
   │    └─ 签发证书，保存 certificates / task_certificate_links
   ├─ deploy: 逐个部署目标，写 deploy_records
-  ├─ notify: 邮件/插件渠道，写安全/操作日志
+  ├─ notify: 邮件/插件渠道，写安全事件/执行日志
   └─ 更新 task.status / message / last_run_at / next_run_at
 ```
 
@@ -194,8 +194,10 @@ requestID → resolveClientIP → accessLog → recovery → bodyLimit
 - 数据库始终 SQLCipher 全库加密；主密钥来自 env 或 `data/db.key`。
 - 字段级 v2：随机 DEK + Argon2id 口令包装 + 恢复密钥包装；见 03/06。
 - 备份包含数据库、配置与 `db.key`；恢复必须在启动前应用。
-- 日志分为操作日志（业务语义、i18n 信封）与进程日志（结构化字段），
-  共用 `logs` 表但按 `category` 隔离保留策略。
+- 日志分为操作日志与系统日志，共用 `logs` 表。操作日志记录 Web/CLI 用户操作审计；
+  系统日志按 `kind` 分为执行记录（任务签发、部署、监控检查、通知投递）与进程日志
+  （启动、HTTP、panic、插件 stderr）。操作日志与执行记录使用 i18n 信封，执行记录
+  与进程日志同时保存结构化字段；全部日志统一保留 180 天，三类各限制 1,000,000 行。
 
 ## 8. 插件运行时
 

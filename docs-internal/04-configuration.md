@@ -137,15 +137,19 @@ HTTP 服务超时：读头 15s、读/写 10min、空闲 2min、最大头 1 MiB�
 
 > 部署插件会接触证书私钥；只应启用可信来源。通知插件持有第三方推送密钥，但不接触证书私钥。
 
-### 4.4 系统日志
+### 4.4 日志
+
+`log.system.enabled`、`level`、`access` 只作用于 `kind='process'` 的进程日志。
+`retention_days` 与 `max_rows` 是全部日志的统一保留策略，覆盖操作日志、执行记录
+与进程日志，可在运行配置页在线修改。行数上限按三类日志分别计算。
 
 | 键 | 默认 | 说明 |
 | --- | --- | --- |
-| `log.system.enabled` | `true` | 是否把进程日志异步写入数据库。修改后需重启。 |
-| `log.system.level` | `info` | 入数据库的最低级别。修改后需重启。 |
+| `log.system.enabled` | `true` | 是否把进程日志异步写入数据库。修改后需重启；关闭后操作日志与执行记录仍照常写入。 |
+| `log.system.level` | `info` | 进程日志入数据库的最低级别。修改后需重启。 |
 | `log.system.access` | `false` | 是否把访问日志写入数据库。修改后需重启。 |
-| `log.system.retention_days` | `7` | 系统日志保留天数，1–365；可在线生效。 |
-| `log.system.max_rows` | `20000` | 系统日志最大行数，100–1,000,000；可在线生效。 |
+| `log.system.retention_days` | `180` | 全部日志保留天数，1–365；可在线生效。 |
+| `log.system.max_rows` | `1000000` | 每类日志最大行数，100–1,000,000；可在线生效。 |
 
 ### 4.5 门禁与访问地址
 
@@ -172,7 +176,7 @@ HTTP 服务超时：读头 15s、读/写 10min、空闲 2min、最大头 1 MiB�
 ## 6. 修改、重启与迁移
 
 - 修改 `config.yaml` 后必须重启进程。
-- 运行配置通过 `PUT /api/settings/config` 保存；限流规则与系统日志保留策略可
+- 运行配置通过 `PUT /api/settings/config` 保存；限流规则与日志保留策略可
   立即生效，插件、日志 sink、会话保持、`max_keys` 等返回 `restart_required`。
 - 恢复备份会替换数据库与 `config.yaml`：数据库中的运行配置随数据库一起恢复，
   新配置在下次进程启动时生效；服务在恢复完成后优雅退出，需由 systemd/Docker
@@ -189,4 +193,4 @@ HTTP 服务超时：读头 15s、读/写 10min、空闲 2min、最大头 1 MiB�
 | `security.rate_limit.rules.<name> 不是已知的限流规则` | 规则名拼错或使用了已移除的规则。 |
 | `...max 不能为 0（该规则属于安全关键限流）` | 把安全关键规则关掉了。 |
 | `plugins.timeout_seconds 必须在 1-600 之间` | 插件超时越界。 |
-| `log.system.max_rows 必须在 100-1000000 之间` | 系统日志最大行数越界。 |
+| `log.system.max_rows 必须在 100-1000000 之间` | 每类日志最大行数越界。 |

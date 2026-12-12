@@ -107,6 +107,7 @@ func (s *Server) deleteTrustedCA(c *gin.Context) {
 }
 
 func (s *Server) downloadTrustBundle(c *gin.Context) {
+	s.addLog(c, "settings", 0, "info", "log.settings.trust_bundle_downloaded", nil)
 	data := truststore.BundlePEM(s.Manager.TrustedPEMs())
 	c.Header("Content-Disposition", "attachment; filename=\"lactssl-trusted-ca-bundle.pem\"")
 	c.Header("Cache-Control", "no-store")

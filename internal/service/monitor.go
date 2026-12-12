@@ -133,7 +133,7 @@ func (m *Manager) CheckMonitor(monitorID int64) error {
 	if status == "error" || status == "expired" || status == "expiring" {
 		level = "warning"
 	}
-	m.Store.AddLogKey("monitor", monitor.ID, level, "log.monitor.result", map[string]any{
+	m.Store.AddExecutionLogKey("monitor", monitor.ID, level, "log.monitor.result", map[string]any{
 		"name": monitor.Name, "target": monitor.Target, "message": i18n.Render(m.Locale(), message),
 	})
 

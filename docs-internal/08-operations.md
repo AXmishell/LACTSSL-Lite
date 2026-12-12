@@ -236,10 +236,14 @@ Remove-Item -Force config.yaml
 
 | 日志 | 位置 |
 | --- | --- |
-| 进程启动/HTTP/调度/插件/ACME | stdout，或 `log.file` 指定的文件 |
-| 系统日志页 | `logs` 表 `category='runtime'`（需 `log.system.enabled`），含后台调度器启停 |
-| 操作日志 | `logs` 表 `category='operation'`，记录操作来源与客户端 IP，页面「日志」 |
-| 任务日志 | `/tasks/:id/logs`，「日志」页按任务筛选 |
+| 进程日志 | 页面「日志 → 系统日志」，类型选「进程」；`logs` 表 `category='runtime' AND kind='process'`；需 `log.system.enabled`。文件侧仍写 stdout 或 `log.file`。 |
+| 执行日志 | 页面「日志 → 系统日志」，类型选「执行」；`logs` 表 `category='runtime' AND kind='execution'`；含任务签发、部署、监控检查、通知投递。 |
+| 操作日志 | 页面「日志 → 操作日志」；`logs` 表 `category='operation'`；记录 Web/CLI 用户操作、操作者、IP、request_id/trace_id、动作码与结果。 |
+| 通知日志 | 页面「日志 → 通知日志」；`logs` 表 `category='runtime' AND kind='execution' AND source='notify'`。 |
+| 任务日志 | `/tasks/:id/logs`；该任务的执行记录（`kind='execution'`）与关联操作日志，页面按 `category`/`kind` 标记。 |
+
+全部日志默认保留 180 天，操作日志、执行记录、进程日志三类各最多保留 1,000,000 行；
+可在「系统设置 → 运行配置 → 日志」调整，保存后在线生效。
 
 提高详细度：
 
@@ -254,7 +258,7 @@ log:
     access: false
 ```
 
-修改后重启。访问日志默认不写数据库（`system.access: false`），避免高频请求
+修改后重启。访问日志默认不写数据库（`log.system.access: false`），避免高频请求
 快速占用数据库。
 
 ### 7.2 常见故障
@@ -273,6 +277,8 @@ log:
 | 备份恢复失败 | 查看 `data/restore-pending.failed-*` 与启动日志；确认密码、SQLCipher 密钥、配置合法性。 |
 | 前端资源 404/白屏 | 生产构建是否带 `-tags embed`；开发时 `web/dist` 是否存在；旧 chunk 强刷。 |
 | 部署插件访问内网 HTTPS 失败 | 导入受信 CA 或检查 `SSL_CERT_FILE` 合并包；插件是否声明 `network:private`。 |
+| 系统日志页无执行记录 | 确认类型筛选为「执行」；执行记录不受 `log.system.enabled` 影响，检查任务、部署、监控或通知是否实际运行。 |
+| 系统日志页无进程日志 | `log.system.enabled` 是否为 `true`、`log.system.level` 是否高于事件级别、访问日志是否被 `log.system.access` 关闭。 |
 | 邮件/通知发送失败 | SMTP 配置、`public_url`、渠道密钥、`notify_test` 限流、安全事件重试状态。 |
 
 ### 7.3 数据库检查

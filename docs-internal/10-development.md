@@ -98,9 +98,10 @@ python scripts/test.py
 
 - 返回错误时带上下文：`fmt.Errorf("...: %w", err)`。
 - HTTP 处理器的业务日志用 `s.addLog(c, source, refID, level, i18nKey, fields)`，
-  自动记录客户端 IP；后台任务的业务事件用 `Store.AddLogKey(...)`，文案走 i18n；
-  进程生命周期、调度器启停等运行事件用 `logging.Component(...)` 的 slog，
-  写入「系统日志」。
+  内部调用 `Store.AddOperationLog`，自动记录客户端 IP、操作者与 request_id/trace_id；
+  后台任务的业务事件用 `Store.AddExecutionLogKey(...)`，写入执行记录，文案走 i18n；
+  进程生命周期、调度器启停、HTTP 与 panic 等运行事件用 `logging.Component(...)` 的
+  slog，写入进程日志。
 - 不要记录口令、私钥、token、门禁入口明文；用 `util.MaskSecret` 或省略。
 - 对外错误统一 `{ success:false, message, code? }`，避免泄露内部路径。
 

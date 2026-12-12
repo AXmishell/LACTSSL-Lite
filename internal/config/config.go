@@ -81,7 +81,8 @@ type LogConfig struct {
 	MaxAgeDays int    // 历史文件保留天数，0 表示不限制
 	Compress   bool   // 是否压缩历史文件
 	AccessLog  bool   // 是否记录 HTTP 访问日志
-	// System 控制是否把进程日志写入数据库，供「系统日志」页面查看。
+	// System 控制是否把进程日志写入数据库，供「系统日志」页面查看；
+	// SystemRetentionDays / SystemMaxRows 是全部日志的统一保留策略。
 	SystemEnabled       bool
 	SystemLevel         string
 	SystemAccess        bool
@@ -224,8 +225,8 @@ func defaults() *fileConfig {
 	fc.Log.System.Enabled = true
 	fc.Log.System.Level = "info"
 	fc.Log.System.Access = false
-	fc.Log.System.RetentionDays = 7
-	fc.Log.System.MaxRows = 20000
+	fc.Log.System.RetentionDays = 180
+	fc.Log.System.MaxRows = 1000000
 	return fc
 }
 

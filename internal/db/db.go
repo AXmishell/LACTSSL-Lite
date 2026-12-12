@@ -37,7 +37,8 @@ func ensureSchema(conn *Handle) error {
 	return nil
 }
 
-// ensureLogsColumns 为旧库中已存在但缺少 category/ip 列的 logs 表补列。
+// ensureLogsColumns 为旧库中已存在但缺少分类与执行链路列（category/ip/kind/
+// actor_type/actor_id/action/result/trace_id）的 logs 表补列。
 // 全新库不会命中这里，交给后续的 CREATE TABLE 建表。
 func ensureLogsColumns(conn *Handle) error {
 	var table string
@@ -77,14 +78,30 @@ func ensureLogsColumns(conn *Handle) error {
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("读取 logs 表结构失败: %w", err)
 	}
-	if !columns["category"] {
-		if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN category TEXT NOT NULL DEFAULT 'operation'`); err != nil {
-			return fmt.Errorf("为 logs 表补充 category 列失败: %w", err)
+	alterColumn := func(column, definition string) error {
+		if columns[column] {
+			return nil
 		}
+		if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN ` + definition); err != nil {
+			return fmt.Errorf("为 logs 表补充 %s 列失败: %w", column, err)
+		}
+		return nil
 	}
-	if !columns["ip"] {
-		if _, err := conn.Exec(`ALTER TABLE logs ADD COLUMN ip TEXT NOT NULL DEFAULT ''`); err != nil {
-			return fmt.Errorf("为 logs 表补充 ip 列失败: %w", err)
+	for _, column := range []struct {
+		name       string
+		definition string
+	}{
+		{"category", `category TEXT NOT NULL DEFAULT 'operation'`},
+		{"ip", `ip TEXT NOT NULL DEFAULT ''`},
+		{"kind", `kind TEXT NOT NULL DEFAULT ''`},
+		{"actor_type", `actor_type TEXT NOT NULL DEFAULT ''`},
+		{"actor_id", `actor_id INTEGER NOT NULL DEFAULT 0`},
+		{"action", `action TEXT NOT NULL DEFAULT ''`},
+		{"result", `result TEXT NOT NULL DEFAULT ''`},
+		{"trace_id", `trace_id TEXT NOT NULL DEFAULT ''`},
+	} {
+		if err := alterColumn(column.name, column.definition); err != nil {
+			return err
 		}
 	}
 	return nil

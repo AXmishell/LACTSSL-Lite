@@ -283,9 +283,13 @@ func sqliteStatements() []string {
 			cert_pem TEXT NOT NULL DEFAULT '',
 			cert_meta TEXT NOT NULL DEFAULT ''
 		)`,
+		// kind 区分 runtime 下的后台执行记录（execution）与进程日志（process）；
+		// operation 分类不写 kind。actor_* 记录操作发起方，action/result/trace_id
+		// 为执行链路提供结构化检索字段。
 		`CREATE TABLE IF NOT EXISTS logs (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			category TEXT NOT NULL DEFAULT 'operation',
+			kind TEXT NOT NULL DEFAULT '',
 			source TEXT NOT NULL,
 			ref_type TEXT NOT NULL DEFAULT '',
 			ref_id INTEGER NOT NULL DEFAULT 0,
@@ -294,6 +298,11 @@ func sqliteStatements() []string {
 			fields TEXT NOT NULL DEFAULT '',
 			request_id TEXT NOT NULL DEFAULT '',
 			ip TEXT NOT NULL DEFAULT '',
+			actor_type TEXT NOT NULL DEFAULT '',
+			actor_id INTEGER NOT NULL DEFAULT 0,
+			action TEXT NOT NULL DEFAULT '',
+			result TEXT NOT NULL DEFAULT '',
+			trace_id TEXT NOT NULL DEFAULT '',
 			created_at DATETIME NOT NULL
 		)`,
 		`CREATE TABLE IF NOT EXISTS acme_cas (
@@ -392,6 +401,9 @@ func sqliteStatements() []string {
 		`CREATE INDEX IF NOT EXISTS idx_logs_category_id ON logs(category, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_logs_category_source_created ON logs(category, source, created_at)`,
 		`CREATE INDEX IF NOT EXISTS idx_logs_category_level_created ON logs(category, level, created_at)`,
+		// 任务详情同时读取用户操作与后台执行记录，按 category/kind 与对象引用联合过滤。
+		`CREATE INDEX IF NOT EXISTS idx_logs_category_kind_ref ON logs(category, kind, ref_type, ref_id, created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_logs_category_kind_id ON logs(category, kind, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_deploy_cert ON deploy_records(cert_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_zotrus_orders_task ON zotrus_orders(task_id, created_at)`,
 		// certificate_bundles 保存 SM2 双证书包的附加证书。

@@ -101,6 +101,7 @@ func (s *Server) downloadCertificate(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.cert_key_unavailable")
 		return
 	}
+	s.addLog(c, "cert", cert.ID, "info", "log.cert.downloaded", map[string]any{"domain": cert.PrimaryDomain, "kind": kind})
 	filename := fmt.Sprintf("%s-%s.%s", safeDownloadName(cert.PrimaryDomain), cert.NotAfter.Format("20060102"), suffix)
 	c.Header("Content-Disposition", "attachment; filename=\""+filename+"\"")
 	c.Header("Cache-Control", "no-store")
@@ -161,6 +162,7 @@ func (s *Server) downloadSM2Bundle(c *gin.Context, cert *model.Certificate) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	s.addLog(c, "cert", cert.ID, "info", "log.cert.downloaded", map[string]any{"domain": cert.PrimaryDomain, "kind": "sm2-bundle"})
 	filename := fmt.Sprintf("%s-%s-sm2.zip", domain, cert.NotAfter.Format("20060102"))
 	c.Header("Content-Disposition", "attachment; filename=\""+filename+"\"")
 	c.Header("Cache-Control", "no-store")
@@ -239,6 +241,7 @@ func (s *Server) getCertificatePEM(c *gin.Context) {
 			return
 		}
 	}
+	s.addLog(c, "cert", cert.ID, "info", "log.cert.pem_viewed", map[string]any{"domain": cert.PrimaryDomain, "kind": kind})
 	var content string
 	switch kind {
 	case "key":

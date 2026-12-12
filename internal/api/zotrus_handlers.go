@@ -68,6 +68,11 @@ func (s *Server) runZotrusTask(c *gin.Context, resume bool) {
 			return
 		}
 	}
+	logKey := "log.task.zotrus_resumed"
+	if !resume {
+		logKey = "log.task.zotrus_reset"
+	}
+	s.addLog(c, "task", id, "info", logKey, map[string]any{"name": task.Name})
 	snapshot := *task
 	s.goSafe("task-zotrus", func() {
 		_ = s.Manager.RunTaskWithOptions(id, "task.trigger.manual", service.RunOptions{

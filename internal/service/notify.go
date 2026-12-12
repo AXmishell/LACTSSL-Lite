@@ -195,10 +195,10 @@ func (m *Manager) sendNotificationTo(subject, body string, channels []string) {
 			continue
 		}
 		if err := SendNotifyChannel(id, cfg, subject, htmlToText(body)); err != nil {
-			m.Store.AddLogKey("notify", 0, "error", "log.notify.channel_failed", map[string]any{"channel": id, "error": SafeError(err)})
+			m.Store.AddExecutionLogKey("notify", 0, "error", "log.notify.channel_failed", map[string]any{"channel": id, "error": SafeError(err)})
 			continue
 		}
-		m.Store.AddLogKey("notify", 0, "info", "log.notify.channel_sent", map[string]any{"channel": id, "subject": subject})
+		m.Store.AddExecutionLogKey("notify", 0, "info", "log.notify.channel_sent", map[string]any{"channel": id, "subject": subject})
 	}
 }
 
@@ -210,7 +210,7 @@ func (m *Manager) sendMailNotification(subject, body string) {
 	raw, _ := m.Store.GetSetting("notify.to")
 	configured, err := ParseNotifyRecipients(raw)
 	if err != nil {
-		m.Store.AddLogKey("notify", 0, "error", "log.notify.failed", map[string]any{"error": SafeError(err)})
+		m.Store.AddExecutionLogKey("notify", 0, "error", "log.notify.failed", map[string]any{"error": SafeError(err)})
 		return
 	}
 	accountEmail := ""
@@ -224,7 +224,7 @@ func (m *Manager) sendMailNotification(subject, body string) {
 	sent := 0
 	for _, to := range recipients {
 		if err := m.sendMail(cfg, to, subject, body); err != nil {
-			m.Store.AddLogKey("notify", 0, "error", "log.notify.failed", map[string]any{
+			m.Store.AddExecutionLogKey("notify", 0, "error", "log.notify.failed", map[string]any{
 				"error": SafeError(err),
 				"to":    to,
 			})
@@ -233,6 +233,6 @@ func (m *Manager) sendMailNotification(subject, body string) {
 		sent++
 	}
 	if sent > 0 {
-		m.Store.AddLogKey("notify", 0, "info", "log.notify.sent", map[string]any{"subject": subject})
+		m.Store.AddExecutionLogKey("notify", 0, "info", "log.notify.sent", map[string]any{"subject": subject})
 	}
 }

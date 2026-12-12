@@ -1017,6 +1017,13 @@ export interface LogEntry {
   message: string
   ip?: string
   created_at: string
+  category?: string
+  kind?: string
+  actor_type?: string
+  actor_id?: number
+  action?: string
+  result?: string
+  trace_id?: string
 }
 
 export interface ExpiryBucket {
@@ -1133,6 +1140,11 @@ export interface SystemLogEntry {
   message: string
   fields?: Record<string, unknown> | null
   created_at: string
+  kind?: string
+  action?: string
+  result?: string
+  ref_type?: string
+  ref_id?: number
 }
 
 export interface SystemLogPage {
@@ -1142,6 +1154,7 @@ export interface SystemLogPage {
   size: number
   components: string[]
   retention_days: number
+  max_rows: number
   enabled: boolean
 }
 

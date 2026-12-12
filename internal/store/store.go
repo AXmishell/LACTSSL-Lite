@@ -20,10 +20,11 @@ import (
 type Store struct {
 	DB     *db.Handle
 	Cipher util.Codec
-	// SystemLogRetentionDays 与 SystemLogMaxRows 控制 logs 表中
-	// category='runtime' 记录的清理策略。由 main 根据 log.system 配置注入；为 0 时不限制。
-	SystemLogRetentionDays int
-	SystemLogMaxRows       int
+	// LogRetentionDays 与 LogMaxRows 控制全部日志的清理策略：按时间删除，
+	// 并按操作日志、执行记录、进程日志三个类别分别保留最新行数。
+	// 由运行配置注入；为 0 时不限制。
+	LogRetentionDays int
+	LogMaxRows       int
 
 	// logClearMu 保证按分类清空与写入不会互相穿插，避免用户刚清空后
 	// 队列中的旧日志又被写回。水位按 category 分别记录。
@@ -31,10 +32,10 @@ type Store struct {
 	logClearedAt map[string]time.Time
 }
 
-// 系统日志默认保留策略，避免测试或未注入配置时无限增长。
+// 日志默认保留策略，避免测试或未注入配置时无限增长。
 const (
-	DefaultSystemLogRetentionDays = 7
-	DefaultSystemLogMaxRows       = 20000
+	DefaultLogRetentionDays = 180
+	DefaultLogMaxRows       = 1000000
 )
 
 // ErrCipherUnavailable 表示 Store 未配置加密组件，敏感字段无法读写。
@@ -44,11 +45,11 @@ var ErrCipherUnavailable = errors.New("数据库加密组件不可用")
 // 但敏感字段的 Encrypt/Decrypt 会返回明确错误。
 func New(conn *db.Handle, cipher util.Codec) *Store {
 	return &Store{
-		DB:                     conn,
-		Cipher:                 cipher,
-		SystemLogRetentionDays: DefaultSystemLogRetentionDays,
-		SystemLogMaxRows:       DefaultSystemLogMaxRows,
-		logClearedAt:           make(map[string]time.Time),
+		DB:               conn,
+		Cipher:           cipher,
+		LogRetentionDays: DefaultLogRetentionDays,
+		LogMaxRows:       DefaultLogMaxRows,
+		logClearedAt:     make(map[string]time.Time),
 	}
 }
 
@@ -107,6 +108,19 @@ func normalizeLogLevel(category, level string) string {
 		case "warn":
 			return "warning"
 		}
+	}
+	return "info"
+}
+
+// normalizeExecutionLogLevel 保留执行记录的 success 语义，同时沿用
+// 系统日志的 warn 词表，避免任务签发成功被降级成普通信息。
+func normalizeExecutionLogLevel(level string) string {
+	level = strings.ToLower(strings.TrimSpace(level))
+	switch level {
+	case "debug", "info", "warn", "success", "error":
+		return level
+	case "warning":
+		return "warn"
 	}
 	return "info"
 }
@@ -378,7 +392,6 @@ func (s *Store) Maintenance() error {
 	}
 	exec(`DELETE FROM sessions WHERE expires_at < ?`, nowUTC())
 	exec(`DELETE FROM sessions WHERE revoked_at IS NOT NULL AND revoked_at < ?`, nowUTC().AddDate(0, 0, -7))
-	exec(`DELETE FROM logs WHERE category=? AND created_at < ?`, model.LogCategoryOperation, nowUTC().AddDate(0, 0, -90))
 	exec(`DELETE FROM deploy_records WHERE created_at < ?`, nowUTC().AddDate(0, 0, -180))
 	// 零信待验证订单包含临时私钥：失败/已签发订单保留 30 天供排查，
 	// 长期未完成的 pending 订单也一并清理，避免密钥无限期驻留。
@@ -386,7 +399,7 @@ func (s *Store) Maintenance() error {
 	exec(`DELETE FROM zotrus_orders WHERE created_at < ?`, nowUTC().AddDate(0, 0, -30))
 	// 清理订单时一并移除失去基础订单引用的 SM2 材料，避免密钥孤儿行。
 	exec(`DELETE FROM zotrus_sm2_orders WHERE order_id NOT IN (SELECT id FROM zotrus_orders)`)
-	if err := s.CleanupSystemLogs(); err != nil {
+	if err := s.CleanupLogs(); err != nil {
 		setErr(err)
 	}
 	return firstErr
@@ -1630,22 +1643,127 @@ func (s *Store) AddLog(source string, refID int64, level, message string) {
 	})
 }
 
+// OperationLogInput 是一条用户操作日志的结构化输入。
+// Action 缺省取 Key，ActorType 缺省 user，Result 按 Level 推导。
+type OperationLogInput struct {
+	ActorType string
+	ActorID   int64
+	Source    string
+	RefType   string
+	RefID     int64
+	Level     string
+	Action    string
+	Result    string
+	Key       string
+	Params    map[string]any
+	IP        string
+	RequestID string
+	TraceID   string
+}
+
+// operationResultFromLevel 按级别推导操作结果。success 与 error 之外的状态
+// 没有统一的成功/失败语义，保持为空。
+func operationResultFromLevel(level string) string {
+	switch level {
+	case "success":
+		return "success"
+	case "error":
+		return "failure"
+	default:
+		return ""
+	}
+}
+
+// AddOperationLog 写入一条 category=operation 的用户操作日志。
+func (s *Store) AddOperationLog(in OperationLogInput) error {
+	actorType := strings.TrimSpace(in.ActorType)
+	if actorType == "" {
+		actorType = "user"
+	}
+	source := strings.TrimSpace(in.Source)
+	if source == "" {
+		source = "app"
+	}
+	refType := strings.TrimSpace(in.RefType)
+	if refType == "" {
+		refType = source
+	}
+	level := normalizeLogLevel(model.LogCategoryOperation, in.Level)
+	action := strings.TrimSpace(in.Action)
+	if action == "" {
+		action = in.Key
+	}
+	result := strings.TrimSpace(in.Result)
+	if result == "" {
+		result = operationResultFromLevel(level)
+	}
+	return s.AddLogEvent(model.LogEntry{
+		Category:  model.LogCategoryOperation,
+		Source:    source,
+		RefType:   refType,
+		RefID:     in.RefID,
+		Level:     level,
+		Message:   i18n.Encode(in.Key, in.Params),
+		IP:        in.IP,
+		RequestID: in.RequestID,
+		ActorType: actorType,
+		ActorID:   in.ActorID,
+		Action:    action,
+		Result:    result,
+		TraceID:   in.TraceID,
+		CreatedAt: nowUTC(),
+	})
+}
+
 // AddLogKey 写入一条语言无关的结构化日志，读取时按请求语言渲染。
+// 命令行写入的日志以 system 身份记录。
 func (s *Store) AddLogKey(source string, refID int64, level, key string, params map[string]any) {
-	s.AddLogKeyWithIP("", source, refID, level, key, params)
+	_ = s.AddOperationLog(OperationLogInput{
+		ActorType: "system",
+		Source:    source,
+		RefID:     refID,
+		Level:     level,
+		Action:    key,
+		Key:       key,
+		Params:    params,
+	})
 }
 
 // AddLogKeyWithIP 写入一条附带客户端 IP 的结构化操作日志。
-// 仅用于经过 HTTP 请求的调用方；后台任务仍使用 AddLogKey。
+// 仅用于经过 HTTP 请求的调用方；后台任务使用 AddExecutionLogKey。
 func (s *Store) AddLogKeyWithIP(ip, source string, refID int64, level, key string, params map[string]any) {
+	_ = s.AddOperationLog(OperationLogInput{
+		ActorType: "user",
+		Source:    source,
+		RefID:     refID,
+		Level:     level,
+		Action:    key,
+		Key:       key,
+		Params:    params,
+		IP:        ip,
+	})
+}
+
+// AddExecutionLogKey 写入一条后台执行记录（category=runtime，kind=execution），
+// 记录任务、部署、监控与通知投递等非用户触发的执行过程。
+func (s *Store) AddExecutionLogKey(source string, refID int64, level, key string, params map[string]any) {
+	fields := ""
+	if len(params) > 0 {
+		if data, err := json.Marshal(params); err == nil {
+			fields = string(data)
+		}
+	}
 	_ = s.AddLogEvent(model.LogEntry{
-		Category:  model.LogCategoryOperation,
+		Category:  model.LogCategoryRuntime,
+		Kind:      model.LogKindExecution,
 		Source:    source,
 		RefType:   source,
 		RefID:     refID,
 		Level:     level,
 		Message:   i18n.Encode(key, params),
-		IP:        ip,
+		Fields:    fields,
+		Action:    key,
+		Result:    operationResultFromLevel(level),
 		CreatedAt: nowUTC(),
 	})
 }
@@ -1671,6 +1789,9 @@ func (s *Store) AddLogEvent(entry model.LogEntry) error {
 		refType = source
 	}
 	level := normalizeLogLevel(category, entry.Level)
+	if category == model.LogCategoryRuntime && strings.TrimSpace(entry.Kind) == model.LogKindExecution {
+		level = normalizeExecutionLogLevel(entry.Level)
+	}
 	createdAt := entry.CreatedAt
 	if createdAt.IsZero() {
 		createdAt = nowUTC()
@@ -1683,8 +1804,10 @@ func (s *Store) AddLogEvent(entry model.LogEntry) error {
 		return nil
 	}
 	_, err = s.DB.Exec(
-		`INSERT INTO logs(category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO logs(category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		util.TruncateRunes(category, 16),
+		util.TruncateRunes(strings.TrimSpace(entry.Kind), 16),
 		util.TruncateRunes(source, 64),
 		util.TruncateRunes(refType, 32),
 		entry.RefID,
@@ -1693,6 +1816,11 @@ func (s *Store) AddLogEvent(entry model.LogEntry) error {
 		entry.Fields,
 		util.TruncateRunes(entry.RequestID, 64),
 		util.TruncateRunes(strings.TrimSpace(entry.IP), 64),
+		util.TruncateRunes(strings.TrimSpace(entry.ActorType), 16),
+		entry.ActorID,
+		util.TruncateRunes(strings.TrimSpace(entry.Action), 128),
+		util.TruncateRunes(strings.TrimSpace(entry.Result), 32),
+		util.TruncateRunes(strings.TrimSpace(entry.TraceID), 64),
 		createdAt.UTC(),
 	)
 	return err
@@ -1770,16 +1898,143 @@ func (s *Store) MigrateSchedulerOperationLogs() (int64, error) {
 	return updated, nil
 }
 
-// ListLogsByRef 查询某个任务或对象的操作日志。
-func (s *Store) ListLogsByRef(source string, refID int64, limit int) ([]model.LogEntry, error) {
+// taskOperationLogKeys / deployOperationLogKeys / notifyOperationLogKeys 是
+// 用户或命令行直接触发的操作消息键，迁移时必须留在 operation 分类。
+var (
+	taskOperationLogKeys = map[string]bool{
+		"log.task.created":               true,
+		"log.task.deleted":               true,
+		"log.task.updated":               true,
+		"log.task.run_requested":         true,
+		"log.task.stop_requested":        true,
+		"log.task.batch_run_requested":   true,
+		"log.task.batch_stop_requested":  true,
+		"log.task.batch_enabled_changed": true,
+		"log.task.zotrus_resumed":        true,
+		"log.task.zotrus_reset":          true,
+	}
+	deployOperationLogKeys = map[string]bool{
+		"log.deploy.created":         true,
+		"log.deploy.updated":         true,
+		"log.deploy.deleted":         true,
+		"log.deploy.records_cleared": true,
+		"log.deploy.verify_success":  true,
+		"log.deploy.verify_failed":   true,
+		"log.deploy.manual_success":  true,
+		"log.deploy.manual_failed":   true,
+	}
+	notifyOperationLogKeys = map[string]bool{
+		"log.notify.test_channel_sent": true,
+		"log.notify.test_failed":       true,
+		"log.notify.test_mail_sent":    true,
+	}
+)
+
+// isExecutionLogKey 判断一条历史操作日志的消息键是否属于后台执行记录。
+func isExecutionLogKey(key string) bool {
+	switch {
+	case strings.HasPrefix(key, "log.task."):
+		return !taskOperationLogKeys[key]
+	case strings.HasPrefix(key, "log.deploy."):
+		return !deployOperationLogKeys[key]
+	case key == "log.monitor.result":
+		return true
+	case strings.HasPrefix(key, "log.notify."):
+		return !notifyOperationLogKeys[key]
+	case strings.HasPrefix(key, "log.security.notify_"):
+		return true
+	default:
+		return false
+	}
+}
+
+// MigrateExecutionLogs 把历史数据补齐到分类模型：runtime 行标记 kind=process，
+// 后台任务、部署、监控、通知投递的执行记录从 operation 迁到 runtime+execution。
+// 重复执行不会产生副作用；保留 i18n 信封与 source/ref，并补齐 action/result/fields。
+func (s *Store) MigrateExecutionLogs() (int64, error) {
+	var moved int64
+	result, err := s.DB.Exec(
+		`UPDATE logs SET kind=? WHERE category=? AND kind=''`,
+		model.LogKindProcess, model.LogCategoryRuntime,
+	)
+	if err != nil {
+		return 0, err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	moved += affected
+
+	// 只迁移旧结构写入的行：新版本的操作日志都带 actor_type/action，
+	// 即使消息键落在执行前缀下也不能被再次迁移。
+	rows, err := s.DB.Query(
+		`SELECT id,message,level FROM logs WHERE category=? AND source IN (?,?,?,?) AND actor_type='' AND action=''`,
+		model.LogCategoryOperation, "task", "deploy", "monitor", "notify",
+	)
+	if err != nil {
+		return moved, err
+	}
+	type candidateLog struct {
+		id      int64
+		message string
+		level   string
+	}
+	items := make([]candidateLog, 0)
+	for rows.Next() {
+		var item candidateLog
+		if err := rows.Scan(&item.id, &item.message, &item.level); err != nil {
+			_ = rows.Close()
+			return moved, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return moved, err
+	}
+	if err := rows.Close(); err != nil {
+		return moved, err
+	}
+
+	for _, item := range items {
+		key, params, encoded := i18n.Decode(item.message)
+		if !encoded || !isExecutionLogKey(key) {
+			continue
+		}
+		fields := ""
+		if len(params) > 0 {
+			if data, err := json.Marshal(params); err == nil {
+				fields = string(data)
+			}
+		}
+		level := normalizeExecutionLogLevel(item.level)
+		result, err := s.DB.Exec(
+			`UPDATE logs SET category=?,kind=?,level=?,action=?,result=?,fields=? WHERE id=? AND category=?`,
+			model.LogCategoryRuntime, model.LogKindExecution, level, key, operationResultFromLevel(level), fields, item.id, model.LogCategoryOperation,
+		)
+		if err != nil {
+			return moved, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return moved, err
+		}
+		moved += affected
+	}
+	return moved, nil
+}
+
+// ListLogsByRef 查询某个任务或对象关联的操作记录与后台执行记录。
+func (s *Store) ListLogsByRef(refType string, refID int64, limit int) ([]model.LogEntry, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
 	rows, err := s.DB.Query(
-		`SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at
-		 FROM logs WHERE category=? AND source=? AND ref_id=?
+		`SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at
+		 FROM logs WHERE ref_type=? AND ref_id=? AND (category=? OR kind=?)
 		 ORDER BY created_at DESC, id DESC LIMIT ?`,
-		model.LogCategoryOperation, source, refID, limit,
+		refType, refID, model.LogCategoryOperation, model.LogKindExecution, limit,
 	)
 	if err != nil {
 		return nil, err
@@ -1796,15 +2051,16 @@ func (s *Store) ListLogsByRef(source string, refID int64, limit int) ([]model.Lo
 	return list, rows.Err()
 }
 
-// DeleteTaskLogs 删除任务关联的执行日志（任务日志与部署日志），返回删除行数。
-// 仅删除操作日志分类，不影响系统日志与其它任务。
+// DeleteTaskLogs 删除任务关联的执行记录（任务日志与部署日志），返回删除行数。
+// 操作日志属于审计记录，不随任务日志清理；进程日志的 source 是组件名，
+// 也不会被本条件匹配。
 func (s *Store) DeleteTaskLogs(taskID int64) (int64, error) {
 	if taskID <= 0 {
 		return 0, nil
 	}
 	result, err := s.DB.Exec(
-		`DELETE FROM logs WHERE category=? AND ref_id=? AND source IN (?,?)`,
-		model.LogCategoryOperation, taskID, "task", "deploy",
+		`DELETE FROM logs WHERE ref_id=? AND source IN (?,?) AND category=? AND kind=?`,
+		taskID, "task", "deploy", model.LogCategoryRuntime, model.LogKindExecution,
 	)
 	if err != nil {
 		return 0, err
@@ -1814,13 +2070,17 @@ func (s *Store) DeleteTaskLogs(taskID int64) (int64, error) {
 
 // LogFilter 是日志查询的过滤条件。
 // Category 必填，只能是 operation 或 runtime，避免一次查询同时混入两类日志；
-// From/To 为左闭右开区间，零值表示不限制。
+// Kind/ActorID/Action/Result 为空或为 0 时不限制；From/To 为左闭右开区间，零值表示不限制。
 type LogFilter struct {
 	Category string
+	Kind     string
 	Source   string
 	RefType  string
 	RefID    int64
 	Level    string
+	ActorID  int64
+	Action   string
+	Result   string
 	Query    string
 	From     *time.Time
 	To       *time.Time
@@ -1851,6 +2111,10 @@ func logFilterWhere(filter LogFilter, likeOp, escapeClause string) (string, []an
 	args := make([]any, 0, 8)
 	clauses = append(clauses, "category=?")
 	args = append(args, category)
+	if filter.Kind != "" {
+		clauses = append(clauses, "kind=?")
+		args = append(args, filter.Kind)
+	}
 	if filter.Source != "" {
 		clauses = append(clauses, "source=?")
 		args = append(args, filter.Source)
@@ -1866,6 +2130,18 @@ func logFilterWhere(filter LogFilter, likeOp, escapeClause string) (string, []an
 	if filter.Level != "" {
 		clauses = append(clauses, "level=?")
 		args = append(args, filter.Level)
+	}
+	if filter.ActorID > 0 {
+		clauses = append(clauses, "actor_id=?")
+		args = append(args, filter.ActorID)
+	}
+	if filter.Action != "" {
+		clauses = append(clauses, "action=?")
+		args = append(args, filter.Action)
+	}
+	if filter.Result != "" {
+		clauses = append(clauses, "result=?")
+		args = append(args, filter.Result)
 	}
 	if filter.Query != "" {
 		// 两类日志都同时匹配正文与附加字段：操作日志的 message 是 i18n 信封，
@@ -1900,7 +2176,7 @@ func (s *Store) ListLogsFiltered(filter LogFilter, limit, offset int) ([]model.L
 	}
 	args := append(append([]any{}, whereArgs...), limit, offset)
 	rows, err := s.DB.Query(
-		`SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at
+		`SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at
 		 FROM logs`+where+` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
 		args...,
 	)
@@ -2012,7 +2288,7 @@ func (s *Store) ExportLogs(filter LogFilter, maxID, beforeID int64, limit int) (
 		clauses = append(clauses, strings.TrimPrefix(where, " WHERE "))
 		args = append(args, whereArgs...)
 	}
-	sql := `SELECT id,category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at
+	sql := `SELECT id,category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at
 		FROM logs WHERE ` + strings.Join(clauses, " AND ") + ` ORDER BY id DESC LIMIT ?`
 	args = append(args, limit)
 	rows, err := s.DB.Query(sql, args...)
@@ -2037,6 +2313,7 @@ func scanLogEntry(scanner interface{ Scan(...any) error }) (model.LogEntry, erro
 	err := scanner.Scan(
 		&entry.ID,
 		&entry.Category,
+		&entry.Kind,
 		&entry.Source,
 		&entry.RefType,
 		&entry.RefID,
@@ -2045,6 +2322,11 @@ func scanLogEntry(scanner interface{ Scan(...any) error }) (model.LogEntry, erro
 		&entry.Fields,
 		&entry.RequestID,
 		&entry.IP,
+		&entry.ActorType,
+		&entry.ActorID,
+		&entry.Action,
+		&entry.Result,
+		&entry.TraceID,
 		&entry.CreatedAt,
 	)
 	return entry, err
@@ -2055,6 +2337,7 @@ func scanLogEntry(scanner interface{ Scan(...any) error }) (model.LogEntry, erro
 // SystemLogFilter 是「系统日志」页面的筛选条件。
 // Query 同时匹配 message 与 fields；From/To 为左闭右开区间。
 type SystemLogFilter struct {
+	Kind      string
 	Level     string
 	Component string
 	Query     string
@@ -2070,6 +2353,7 @@ func (f SystemLogFilter) toLogFilter() LogFilter {
 	}
 	return LogFilter{
 		Category: model.LogCategoryRuntime,
+		Kind:     f.Kind,
 		Source:   f.Component,
 		Level:    level,
 		Query:    f.Query,
@@ -2081,6 +2365,7 @@ func (f SystemLogFilter) toLogFilter() LogFilter {
 func systemLogEntryFromLog(entry model.LogEntry) model.SystemLogEntry {
 	return model.SystemLogEntry{
 		ID:        entry.ID,
+		Kind:      entry.Kind,
 		Level:     entry.Level,
 		Component: entry.Source,
 		Message:   entry.Message,
@@ -2088,11 +2373,13 @@ func systemLogEntryFromLog(entry model.LogEntry) model.SystemLogEntry {
 		RefType:   entry.RefType,
 		RefID:     entry.RefID,
 		RequestID: entry.RequestID,
+		Action:    entry.Action,
+		Result:    entry.Result,
 		CreatedAt: entry.CreatedAt,
 	}
 }
 
-// ListSystemLogs 按筛选条件分页查询进程日志。
+// ListSystemLogs 按筛选条件分页查询系统日志，包含执行记录与进程日志。
 func (s *Store) ListSystemLogs(filter SystemLogFilter, limit, offset int) ([]model.SystemLogEntry, int64, error) {
 	list, total, err := s.ListLogsFiltered(filter.toLogFilter(), limit, offset)
 	if err != nil {
@@ -2138,8 +2425,8 @@ func (s *Store) AddSystemLogs(entries []model.SystemLogEntry) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	stmt, err := tx.Prepare(
-		`INSERT INTO logs(category,source,ref_type,ref_id,level,message,fields,request_id,ip,created_at)
-		 VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO logs(category,kind,source,ref_type,ref_id,level,message,fields,request_id,ip,actor_type,actor_id,action,result,trace_id,created_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 	)
 	if err != nil {
 		return err
@@ -2160,6 +2447,7 @@ func (s *Store) AddSystemLogs(entries []model.SystemLogEntry) error {
 		}
 		if _, err := stmt.Exec(
 			model.LogCategoryRuntime,
+			model.LogKindProcess,
 			util.TruncateRunes(component, 64),
 			util.TruncateRunes(strings.TrimSpace(entry.RefType), 32),
 			entry.RefID,
@@ -2167,6 +2455,11 @@ func (s *Store) AddSystemLogs(entries []model.SystemLogEntry) error {
 			util.TruncateRunes(entry.Message, 2000),
 			util.TruncateRunes(entry.Fields, 64000),
 			util.TruncateRunes(strings.TrimSpace(entry.RequestID), 64),
+			"",
+			"",
+			0,
+			"",
+			"",
 			"",
 			createdAt.UTC(),
 		); err != nil {
@@ -2202,26 +2495,59 @@ func (s *Store) ClearSystemLogs() (int64, error) {
 	return s.clearLogs(model.LogCategoryRuntime)
 }
 
-// CleanupSystemLogs 按保留天数与最大行数清理 category='runtime' 的日志，
-// 不影响同一张 logs 表中的操作日志。
-func (s *Store) CleanupSystemLogs() error {
+// logBoundaryID 返回指定 category 与 kind 下“保留最新 keep 条”时最旧保留记录的 ID。
+// 返回 0 表示当前记录数不超过 keep。
+func (s *Store) logBoundaryID(category, kind string, keep int) (int64, error) {
+	if keep <= 0 {
+		return 0, nil
+	}
+	var id int64
+	err := s.DB.QueryRow(`SELECT id FROM logs WHERE category=? AND kind=? ORDER BY id DESC LIMIT 1 OFFSET ?`,
+		category, kind, keep-1).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// CleanupLogs 按统一保留天数清理全部日志，并按操作日志、执行记录、进程日志
+// 三个类别分别限制行数，避免某一类的高频记录挤掉其它类别。
+func (s *Store) CleanupLogs() error {
 	var firstErr error
-	if s.SystemLogRetentionDays > 0 {
-		if _, err := s.DB.Exec(`DELETE FROM logs WHERE category=? AND created_at < ?`,
-			model.LogCategoryRuntime, nowUTC().AddDate(0, 0, -s.SystemLogRetentionDays)); err != nil {
+	setErr := func(err error) {
+		if err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
-	if s.SystemLogMaxRows > 0 {
-		boundary, err := s.LogBoundaryID(model.LogCategoryRuntime, s.SystemLogMaxRows)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
+	if s.LogRetentionDays > 0 {
+		if _, err := s.DB.Exec(`DELETE FROM logs WHERE created_at < ?`,
+			nowUTC().AddDate(0, 0, -s.LogRetentionDays)); err != nil {
+			setErr(err)
+		}
+	}
+	if s.LogMaxRows > 0 {
+		for _, bucket := range []struct {
+			category string
+			kind     string
+		}{
+			{model.LogCategoryOperation, ""},
+			{model.LogCategoryRuntime, model.LogKindExecution},
+			{model.LogCategoryRuntime, model.LogKindProcess},
+		} {
+			boundary, err := s.logBoundaryID(bucket.category, bucket.kind, s.LogMaxRows)
+			if err != nil {
+				setErr(err)
+				continue
 			}
-		} else if boundary > 0 {
-			if _, err := s.DB.Exec(`DELETE FROM logs WHERE category=? AND id<?`,
-				model.LogCategoryRuntime, boundary); err != nil && firstErr == nil {
-				firstErr = err
+			if boundary <= 0 {
+				continue
+			}
+			if _, err := s.DB.Exec(`DELETE FROM logs WHERE category=? AND kind=? AND id<?`,
+				bucket.category, bucket.kind, boundary); err != nil {
+				setErr(err)
 			}
 		}
 	}

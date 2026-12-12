@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"lactssl/internal/netutil"
+	"lactssl/internal/store"
 )
 
 const (
@@ -196,10 +197,40 @@ func (s *Server) clientIP(c *gin.Context) string {
 	return result.IP.String()
 }
 
-// addLog 写入一条操作日志，并记录当前请求解析出的客户端 IP。
-// 后台任务没有 HTTP 请求上下文，应继续使用 Store.AddLogKey。
+// addLog 写入一条操作日志，并记录当前请求的客户端 IP、请求 ID 与操作者。
+// 后台任务没有 HTTP 请求上下文，应继续使用 Store.AddExecutionLogKey。
 func (s *Server) addLog(c *gin.Context, source string, refID int64, level, key string, params map[string]any) {
-	s.Store.AddLogKeyWithIP(s.clientIP(c), source, refID, level, key, params)
+	var actorID int64
+	if user := getUser(c); user != nil {
+		actorID = user.ID
+	}
+	requestID := c.GetString(requestIDKey)
+	_ = s.Store.AddOperationLog(store.OperationLogInput{
+		ActorType: "user",
+		ActorID:   actorID,
+		Source:    source,
+		RefType:   source,
+		RefID:     refID,
+		Level:     level,
+		Action:    key,
+		Result:    logResult(level),
+		Key:       key,
+		Params:    params,
+		IP:        s.clientIP(c),
+		RequestID: requestID,
+		TraceID:   requestID,
+	})
+}
+
+// logResult 把日志级别映射为操作结果，未明确的级别留空。
+func logResult(level string) string {
+	switch level {
+	case "success":
+		return "success"
+	case "error":
+		return "failure"
+	}
+	return ""
 }
 
 // clientIPResult 返回包含来源与告警的完整解析结果。

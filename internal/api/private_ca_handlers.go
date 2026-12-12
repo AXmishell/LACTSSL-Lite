@@ -264,6 +264,7 @@ func (s *Server) downloadPrivateCA(c *gin.Context) {
 	default:
 		content, suffix = ca.CertPEM, "crt"
 	}
+	s.addLog(c, "ca", ca.ID, "info", "log.private_ca.downloaded", map[string]any{"name": ca.Name, "type": kind})
 	filename := safeDownloadName(ca.CommonName) + "-" + ca.NotAfter.Format("20060102") + "." + suffix
 	c.Header("Content-Disposition", "attachment; filename=\""+filename+"\"")
 	c.Header("Cache-Control", "no-store")

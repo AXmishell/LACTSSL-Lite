@@ -18,7 +18,10 @@
         <div class="log-dot" :style="{ background: logColor(log.level) }"></div>
         <div class="log-body">
           <div class="log-msg">{{ log.message }}</div>
-          <div class="log-time">{{ formatDate(log.created_at) }} · {{ log.source }}</div>
+          <div class="log-time">
+            <span v-if="logKindKey(log)" class="log-kind">{{ t(logKindKey(log)) }}</span>
+            {{ formatDate(log.created_at) }} · {{ log.source }}
+          </div>
         </div>
         <el-tag :type="levelType(log.level)" size="small" effect="plain">{{ log.level }}</el-tag>
       </div>
@@ -184,6 +187,12 @@ function logColor(level: string): string {
   return map[level] || '#3b82f6'
 }
 
+function logKindKey(log: LogEntry): string {
+  if (log.kind === 'execution') return 'tasks.logExecution'
+  if (log.category === 'operation') return 'tasks.logOperation'
+  return ''
+}
+
 onMounted(() => {
   logTimer = setInterval(() => {
     if (!visible.value) return
@@ -253,8 +262,20 @@ defineExpose({ open })
   word-break: break-word;
 }
 .log-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   font-size: 11px;
   color: #94a3b8;
   margin-top: 4px;
+}
+.log-kind {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  line-height: 16px;
 }
 </style>

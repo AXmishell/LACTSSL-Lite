@@ -132,12 +132,12 @@ func (m *Manager) tick() {
 				defer func() {
 					if recovered := recover(); recovered != nil {
 						logger().Error("定时任务 panic", "task_id", id, "panic", recovered)
-						m.Store.AddLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": "panic recovered"})
+						m.Store.AddExecutionLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": "panic recovered"})
 					}
 				}()
 				if err := m.RunTask(id, "task.trigger.scheduled"); err != nil {
 					// 错误已记录到任务日志，这里同时输出到进程日志便于排查。
-					m.Store.AddLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": SafeError(err)})
+					m.Store.AddExecutionLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": SafeError(err)})
 					logger().Error("定时任务执行失败", "task_id", id, "error", SafeError(err))
 				}
 			}(task.ID)
@@ -189,7 +189,7 @@ func (m *Manager) retryZotrus(now time.Time) {
 			defer func() {
 				if recovered := recover(); recovered != nil {
 					logger().Error("零信自动重试 panic", "task_id", id, "panic", recovered)
-					m.Store.AddLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": "panic recovered"})
+					m.Store.AddExecutionLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": "panic recovered"})
 				}
 			}()
 			err := m.RunTaskWithOptions(id, "task.trigger.scheduled", RunOptions{
@@ -198,7 +198,7 @@ func (m *Manager) retryZotrus(now time.Time) {
 				Task:         &snapshot,
 			})
 			if err != nil {
-				m.Store.AddLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": SafeError(err)})
+				m.Store.AddExecutionLogKey("task", id, "error", "log.task.schedule_failed", map[string]any{"message": SafeError(err)})
 				logger().Error("零信自动重试失败", "task_id", id, "error", SafeError(err))
 			}
 		}(retry.TaskID, snapshot)

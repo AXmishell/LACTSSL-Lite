@@ -151,6 +151,7 @@ func (s *Server) updateDNSAccount(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	s.addLog(c, "dns", item.ID, "info", "log.dns.updated", map[string]any{"name": item.Name})
 	maskDNSAccount(item)
 	ok(c, item)
 }
@@ -167,10 +168,16 @@ func (s *Server) deleteDNSAccount(c *gin.Context) {
 			return
 		}
 	}
+	item, _ := s.Store.GetDNSAccount(id)
 	if err := s.Store.DeleteDNSAccount(id); err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	name := ""
+	if item != nil {
+		name = item.Name
+	}
+	s.addLog(c, "dns", id, "warning", "log.dns.deleted", map[string]any{"name": name})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }
 
@@ -307,6 +314,7 @@ func (s *Server) updateDeployAccount(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	s.addLog(c, "deploy", item.ID, "info", "log.deploy.updated", map[string]any{"name": item.Name})
 	maskDeployAccount(item)
 	ok(c, item)
 }
@@ -325,9 +333,15 @@ func (s *Server) deleteDeployAccount(c *gin.Context) {
 			}
 		}
 	}
+	item, _ := s.Store.GetDeployAccount(id)
 	if err := s.Store.DeleteDeployAccount(id); err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	name := ""
+	if item != nil {
+		name = item.Name
+	}
+	s.addLog(c, "deploy", id, "warning", "log.deploy.deleted", map[string]any{"name": name})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }

@@ -10,12 +10,18 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"lactssl/internal/i18n"
+	"lactssl/internal/model"
 	"lactssl/internal/ratelimit"
 	"lactssl/internal/store"
 )
 
 type systemLogItem struct {
 	ID        int64          `json:"id"`
+	Kind      string         `json:"kind,omitempty"`
+	Action    string         `json:"action,omitempty"`
+	Result    string         `json:"result,omitempty"`
+	RefType   string         `json:"ref_type,omitempty"`
+	RefID     int64          `json:"ref_id,omitempty"`
 	Level     string         `json:"level"`
 	Component string         `json:"component"`
 	Message   string         `json:"message"`
@@ -23,7 +29,7 @@ type systemLogItem struct {
 	CreatedAt time.Time      `json:"created_at"`
 }
 
-// listSystemLogs 分页查询进程日志，支持级别、组件、关键字与时间范围筛选。
+// listSystemLogs 分页查询系统日志，支持类型、级别、组件、关键字与时间范围筛选。
 func (s *Server) listSystemLogs(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	size, _ := strconv.Atoi(c.DefaultQuery("size", "50"))
@@ -48,9 +54,14 @@ func (s *Server) listSystemLogs(c *gin.Context) {
 	for _, entry := range list {
 		items = append(items, systemLogItem{
 			ID:        entry.ID,
+			Kind:      entry.Kind,
+			Action:    entry.Action,
+			Result:    entry.Result,
+			RefType:   entry.RefType,
+			RefID:     entry.RefID,
 			Level:     entry.Level,
 			Component: entry.Component,
-			Message:   entry.Message,
+			Message:   localize(c, entry.Message),
 			Fields:    parseSystemLogFields(entry.Fields),
 			CreatedAt: entry.CreatedAt,
 		})
@@ -66,8 +77,10 @@ func (s *Server) listSystemLogs(c *gin.Context) {
 		"page":           page,
 		"size":           size,
 		"components":     components,
-		"retention_days": s.Store.SystemLogRetentionDays,
-		"enabled":        s.SystemLogEnabled,
+		"retention_days": s.Store.LogRetentionDays,
+		"max_rows":       s.Store.LogMaxRows,
+		// enabled 表示是否仍在把进程日志写入数据库。
+		"enabled": s.SystemLogEnabled,
 	})
 }
 
@@ -84,9 +97,13 @@ func (s *Server) clearSystemLogs(c *gin.Context) {
 // parseSystemLogFilter 解析「系统日志」页面的筛选参数。
 func parseSystemLogFilter(c *gin.Context) (store.SystemLogFilter, error) {
 	filter := store.SystemLogFilter{
+		Kind:      strings.ToLower(strings.TrimSpace(c.Query("kind"))),
 		Level:     strings.ToLower(strings.TrimSpace(c.Query("level"))),
 		Component: strings.TrimSpace(c.Query("component")),
 		Query:     strings.TrimSpace(c.Query("q")),
+	}
+	if filter.Kind != "" && filter.Kind != model.LogKindExecution && filter.Kind != model.LogKindProcess {
+		return filter, i18n.E("api.error.invalid_params")
 	}
 	if filter.Level == "warning" {
 		filter.Level = "warn"
@@ -122,7 +139,7 @@ func parseSystemLogFilter(c *gin.Context) (store.SystemLogFilter, error) {
 
 func validSystemLogLevel(level string) bool {
 	switch level {
-	case "debug", "info", "warn", "error":
+	case "debug", "info", "success", "warn", "error":
 		return true
 	}
 	return false

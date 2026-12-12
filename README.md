@@ -22,15 +22,12 @@ LACTSSL-Lite 是一个**自托管的 SSL/TLS 证书生命周期管理平台**：
 
 ```cmd
 python scripts\build.py
-:: 构建 arm64（需要 aarch64-w64-mingw32-gcc）
-python scripts\build.py --arch arm64
 ```
 
 在 Linux 上构建（需要 Python 3、Go、Node.js 与 CGO 工具链）：
 
 ```bash
 python3 scripts/build.py                     # 构建当前系统
-python3 scripts/build.py --target windows    # 交叉构建 Windows（需 mingw-w64）
 ```
 
 本地 CI 检查（gofmt、go vet、go test 与前端构建）：

@@ -218,7 +218,7 @@ func (m *Manager) logZotrusApplying(task *model.Task, ca CADef) {
 	if localized := ca.Localized(m.Locale()).Label; localized != "" {
 		label = localized
 	}
-	m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{
+	m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{
 		"node": i18n.T(m.Locale(), "task.node.apply", nil),
 		"ca":   label,
 	})

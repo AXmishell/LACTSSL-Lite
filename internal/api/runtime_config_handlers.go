@@ -74,9 +74,9 @@ func (s *Server) updateRuntimeConfig(c *gin.Context) {
 	if rate, err := config.RuntimeRateLimit(normalized.RateLimit); err == nil {
 		s.SetRateLimits(rate)
 	}
-	// 系统日志保留策略由清理任务读取，可在线更新。
-	s.Store.SystemLogRetentionDays = normalized.LogSystem.RetentionDays
-	s.Store.SystemLogMaxRows = normalized.LogSystem.MaxRows
+	// 全部日志的保留策略由清理任务读取，可在线更新。
+	s.Store.LogRetentionDays = normalized.LogSystem.RetentionDays
+	s.Store.LogMaxRows = normalized.LogSystem.MaxRows
 
 	s.addLog(c, "settings", 0, "info", "log.settings.runtime_config_updated", map[string]any{
 		"restart_required": restartRequired,

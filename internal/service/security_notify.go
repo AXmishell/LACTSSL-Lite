@@ -380,7 +380,7 @@ func (m *Manager) NotifySecurity(event model.SecurityEvent) error {
 	}
 	// 通知日志从“入队”开始留痕，避免投递结果写库失败时日志里完全没有
 	// 这条安全提醒的痕迹。后续成功/失败/重试仍由投递流程补写。
-	m.Store.AddLogKey("notify", event.UserID, "info", "log.security.notify_enqueued", map[string]any{
+	m.Store.AddExecutionLogKey("notify", event.UserID, "info", "log.security.notify_enqueued", map[string]any{
 		"kind": securityEventLogKind(event),
 	})
 	m.wakeSecurityWorker()
@@ -735,7 +735,7 @@ func (m *Manager) deliverSecurityEvent(event *model.SecurityEvent) {
 			deliveries[key] = "skipped"
 			if changed {
 				persistProgress()
-				m.Store.AddLogKey("notify", event.UserID, "warning", "log.security.notify_channel_skipped", map[string]any{
+				m.Store.AddExecutionLogKey("notify", event.UserID, "warning", "log.security.notify_channel_skipped", map[string]any{
 					"channel": channel,
 				})
 			}
@@ -768,7 +768,7 @@ func (m *Manager) deliverSecurityEvent(event *model.SecurityEvent) {
 			logger().Error("写入安全提醒投递结果失败", "event_id", event.ID, "error", err)
 			return
 		}
-		m.Store.AddLogKey("notify", event.UserID, "info", "log.security.notify_delivered", map[string]any{
+		m.Store.AddExecutionLogKey("notify", event.UserID, "info", "log.security.notify_delivered", map[string]any{
 			"kind":  securityEventLogKind(*event),
 			"count": len(required),
 		})
@@ -781,7 +781,7 @@ func (m *Manager) deliverSecurityEvent(event *model.SecurityEvent) {
 		if err := m.Store.UpdateSecurityEventDelivery(event.ID, deliveries, attempts, lastError, nil, nil); err != nil {
 			logger().Error("写入安全提醒失败结果失败", "event_id", event.ID, "error", err)
 		}
-		m.Store.AddLogKey("notify", event.UserID, "error", "log.security.notify_failed", map[string]any{
+		m.Store.AddExecutionLogKey("notify", event.UserID, "error", "log.security.notify_failed", map[string]any{
 			"kind":  securityEventLogKind(*event),
 			"error": lastError,
 		})
@@ -792,7 +792,7 @@ func (m *Manager) deliverSecurityEvent(event *model.SecurityEvent) {
 		logger().Error("安排安全提醒重试失败", "event_id", event.ID, "error", err)
 		return
 	}
-	m.Store.AddLogKey("notify", event.UserID, "warning", "log.security.notify_failed", map[string]any{
+	m.Store.AddExecutionLogKey("notify", event.UserID, "warning", "log.security.notify_failed", map[string]any{
 		"kind":  securityEventLogKind(*event),
 		"error": lastError,
 	})
@@ -866,7 +866,7 @@ func (m *Manager) finishSecurityEvent(event *model.SecurityEvent, attempts int, 
 	if logKey == "" {
 		logKey = "log.security.notify_failed"
 	}
-	m.Store.AddLogKey("notify", event.UserID, "error", logKey, map[string]any{
+	m.Store.AddExecutionLogKey("notify", event.UserID, "error", logKey, map[string]any{
 		"kind":  securityEventLogKind(*event),
 		"error": reason,
 	})

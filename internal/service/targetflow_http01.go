@@ -187,7 +187,7 @@ func (c *http01Presenter) Present(ctx context.Context, challenge acmeclient.HTTP
 		return i18n.E("task.error.http01_challenge_failed", "domain", domain, "error", sanitizeErrorText(result.Message))
 	}
 	if strings.TrimSpace(result.Path) != "" && c.store != nil && c.task != nil {
-		c.store.AddLogKey("task", c.task.ID, "info", "log.task.http01_file_written", map[string]any{
+		c.store.AddExecutionLogKey("task", c.task.ID, "info", "log.task.http01_file_written", map[string]any{
 			"domain": domain,
 			"path":   strings.TrimSpace(result.Path),
 			"site":   target.site.Value,
@@ -234,7 +234,7 @@ func (c *http01Presenter) CleanUp(ctx context.Context, challenge acmeclient.HTTP
 			// 插件未返回绝对路径时用可读的相对位置兜底，避免日志出现未替换占位符。
 			path = domain + challengePath(challenge)
 		}
-		c.store.AddLogKey("task", c.task.ID, "info", "log.task.http01_file_removed", map[string]any{
+		c.store.AddExecutionLogKey("task", c.task.ID, "info", "log.task.http01_file_removed", map[string]any{
 			"domain": domain,
 			"site":   target.site.Value,
 			"path":   path,
@@ -303,7 +303,7 @@ func (c *http01Presenter) logProbeFailure(domain, detail string) {
 	if c.store == nil || c.task == nil {
 		return
 	}
-	c.store.AddLogKey("task", c.task.ID, "warning", "log.task.target_flow_warning", map[string]any{
+	c.store.AddExecutionLogKey("task", c.task.ID, "warning", "log.task.target_flow_warning", map[string]any{
 		"message": fmt.Sprintf("HTTP-01 probe for %s failed: %s", domain, sanitizeErrorText(detail)),
 	})
 }

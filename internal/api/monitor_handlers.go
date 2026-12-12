@@ -207,6 +207,7 @@ func (s *Server) updateMonitor(c *gin.Context) {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	s.addLog(c, "monitor", monitor.ID, "info", "log.monitor.updated", map[string]any{"target": monitor.Target})
 	if monitor.Enabled {
 		s.goSafe("monitor-check", func() { _ = s.Manager.CheckMonitor(monitor.ID) })
 	}
@@ -218,10 +219,17 @@ func (s *Server) deleteMonitor(c *gin.Context) {
 	if !okID {
 		return
 	}
+	// 先读取监控项，删除后无法再取到 target 用于审计日志。
+	monitor, _ := s.Store.GetMonitor(id)
+	target := ""
+	if monitor != nil {
+		target = monitor.Target
+	}
 	if err := s.Store.DeleteMonitor(id); err != nil {
 		failErr(c, http.StatusInternalServerError, err)
 		return
 	}
+	s.addLog(c, "monitor", id, "info", "log.monitor.deleted", map[string]any{"target": target})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.deleted", nil)})
 }
 
@@ -234,10 +242,12 @@ func (s *Server) checkMonitor(c *gin.Context) {
 	if !okID {
 		return
 	}
-	if _, err := s.Store.GetMonitor(id); err != nil {
+	monitor, err := s.Store.GetMonitor(id)
+	if err != nil {
 		failKey(c, http.StatusNotFound, "api.error.monitor_not_found")
 		return
 	}
+	s.addLog(c, "monitor", id, "info", "log.monitor.check_requested", map[string]any{"target": monitor.Target})
 	s.goSafe("monitor-check", func() { _ = s.Manager.CheckMonitor(id) })
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.monitor_check_started", nil)})
 }

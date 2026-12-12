@@ -192,6 +192,7 @@ func buildEntry(entry Entry) model.SystemLogEntry {
 	refType, refID := extractLogRef(fields)
 	requestID, _ := fields["request_id"].(string)
 	return model.SystemLogEntry{
+		Kind:      model.LogKindProcess,
 		Level:     strings.ToLower(entry.Level.String()),
 		Component: component,
 		Message:   entry.Message,

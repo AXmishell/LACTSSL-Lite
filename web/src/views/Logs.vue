@@ -19,10 +19,15 @@
         <el-select v-model="level" :placeholder="t('logs.allLevels')" style="width: 140px" @change="reload">
           <el-option v-for="item in levels" :key="item.value" :label="t(item.label)" :value="item.value" />
         </el-select>
+        <!-- 系统日志页签多出一个类型筛选，此处保留等宽空位，切换页签时其余控件不横移。 -->
+        <div class="logs-actions-placeholder" aria-hidden="true" />
       </template>
       <template v-else-if="tab === 'system'">
         <el-select v-model="systemLevel" :placeholder="t('systemLogs.allLevels')" style="width: 140px" @change="reload">
           <el-option v-for="item in systemLevels" :key="item.value" :label="t(item.label)" :value="item.value" />
+        </el-select>
+        <el-select v-model="systemKind" :placeholder="t('systemLogs.allKinds')" style="width: 140px" @change="reload">
+          <el-option v-for="item in systemKinds" :key="item.value" :label="t(item.label)" :value="item.value" />
         </el-select>
         <el-select v-model="component" clearable :placeholder="t('systemLogs.allComponents')" style="width: 140px" @change="reload">
           <el-option v-for="item in components" :key="item" :label="componentLabel(item)" :value="item" />
@@ -32,7 +37,8 @@
         <el-select v-model="notifyLevel" :placeholder="t('logs.allLevels')" style="width: 140px" @change="reload">
           <el-option v-for="item in levels" :key="item.value" :label="t(item.label)" :value="item.value" />
         </el-select>
-        <!-- 通知日志没有组件筛选，保留等宽空位，使搜索框等控件与其它页签保持同一位置。 -->
+        <!-- 通知日志没有组件与类型筛选，保留等宽空位，使搜索框等控件与其它页签保持同一位置。 -->
+        <div class="logs-actions-placeholder" aria-hidden="true" />
         <div class="logs-actions-placeholder" aria-hidden="true" />
       </template>
       <el-input
@@ -130,6 +136,19 @@
           </el-table-column>
           <!-- 通知日志来源固定为 notify，不重复显示来源列，保留等宽占位避免列横移。 -->
           <el-table-column v-else width="130" />
+          <!-- 系统日志显示记录类型，操作日志显示操作者，通知日志保留等宽占位避免列横移。 -->
+          <el-table-column v-if="tab === 'system'" width="110" :label="t('systemLogs.kind')">
+            <template #default="{ row }">
+              <span v-if="row.kind" class="tag-soft" :class="kindClass(row.kind)">{{ t(kindKey(row.kind)) }}</span>
+              <span v-else class="muted">-</span>
+            </template>
+          </el-table-column>
+          <el-table-column v-else-if="tab === 'operation'" width="110" :label="t('logs.actor')">
+            <template #default="{ row }">
+              <span class="muted mono">{{ actorLabel(row.actor_id) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column v-else width="110" />
           <el-table-column
             v-if="tab === 'operation'"
             width="150"
@@ -142,6 +161,14 @@
           </el-table-column>
           <!-- 通知日志属于服务端投递记录，系统日志没有客户端 IP，保留等宽占位避免列横移。 -->
           <el-table-column v-else width="150" />
+          <el-table-column v-if="tab === 'operation'" width="100" :label="t('logs.result')">
+            <template #default="{ row }">
+              <span v-if="row.result" class="tag-soft" :class="resultClass(row.result)">{{ resultLabel(row.result) }}</span>
+              <span v-else class="muted">-</span>
+            </template>
+          </el-table-column>
+          <!-- 系统日志与通知日志没有执行结果，保留等宽占位避免列横移。 -->
+          <el-table-column v-else width="100" />
           <el-table-column
             min-width="380"
             :label="tab === 'system' ? t('systemLogs.message') : t('logs.content')"
@@ -209,6 +236,15 @@ interface LogRow {
   component?: string
   ip?: string
   fields?: Record<string, unknown> | null
+  category?: string
+  kind?: string
+  actor_type?: string
+  actor_id?: number
+  action?: string
+  result?: string
+  trace_id?: string
+  ref_type?: string
+  ref_id?: number
 }
 
 const route = useRoute()
@@ -230,6 +266,7 @@ const operationRange = ref<[Date, Date] | null>(null)
 
 // 系统日志筛选
 const systemLevel = ref('')
+const systemKind = ref('')
 const component = ref('')
 const systemQuery = ref('')
 const systemRange = ref<[Date, Date] | null>(null)
@@ -272,9 +309,22 @@ const systemLevels = [
   { value: '', label: 'systemLogs.allLevels' },
   { value: 'debug', label: 'systemLogs.levelDebug' },
   { value: 'info', label: 'systemLogs.levelInfo' },
+  { value: 'success', label: 'logs.success' },
   { value: 'warn', label: 'systemLogs.levelWarn' },
   { value: 'error', label: 'systemLogs.levelError' }
 ]
+
+// 系统日志的 kind 区分执行记录与进程日志，空值表示不筛选。
+const systemKinds = [
+  { value: '', label: 'systemLogs.allKinds' },
+  { value: 'execution', label: 'systemLogs.kindExecution' },
+  { value: 'process', label: 'systemLogs.kindProcess' }
+]
+
+const kindKeys: Record<string, string> = {
+  execution: 'systemLogs.kindExecution',
+  process: 'systemLogs.kindProcess'
+}
 
 const componentKeys: Record<string, string> = {
   app: 'systemLogs.componentApp',
@@ -282,7 +332,11 @@ const componentKeys: Record<string, string> = {
   http: 'systemLogs.componentHTTP',
   service: 'systemLogs.componentService',
   acme: 'systemLogs.componentACME',
-  acmeclient: 'systemLogs.componentACMEClient'
+  acmeclient: 'systemLogs.componentACMEClient',
+  task: 'logs.sourceTask',
+  deploy: 'logs.sourceDeploy',
+  monitor: 'logs.sourceMonitor',
+  notify: 'logs.sourceNotify'
 }
 
 const activeRange = computed({
@@ -362,6 +416,40 @@ function levelClass(value: string): string {
   return map[value] || 'tag-gray'
 }
 
+function kindKey(value: string): string {
+  return kindKeys[value] || value
+}
+
+function kindClass(value: string): string {
+  const map: Record<string, string> = {
+    execution: 'tag-blue',
+    process: 'tag-gray'
+  }
+  return map[value] || 'tag-gray'
+}
+
+function actorLabel(actorId?: number): string {
+  if (!actorId || actorId <= 0) return '-'
+  return `#${actorId}`
+}
+
+function resultLabel(value: string): string {
+  const map: Record<string, string> = {
+    success: 'logs.resultSuccess',
+    failure: 'logs.resultFailure'
+  }
+  const key = map[value]
+  return key ? t(key) : value
+}
+
+function resultClass(value: string): string {
+  const map: Record<string, string> = {
+    success: 'tag-green',
+    failure: 'tag-red'
+  }
+  return map[value] || 'tag-gray'
+}
+
 // 列表与导出共用同一组筛选条件，避免“看到的”和“导出的”不一致。
 function filterParams(): Record<string, string> {
   const params: Record<string, string> = {}
@@ -377,11 +465,13 @@ function filterParams(): Record<string, string> {
     if (source.value) params.source = source.value
     if (level.value) params.level = level.value
   } else if (tab.value === 'notify') {
-    // 通知日志是操作日志中固定来源为 notify 的视图，避免维护第二套存储。
-    params.source = 'notify'
+    // 通知投递属于系统执行记录，通知日志是 component=notify 的固定视图。
+    params.component = 'notify'
+    params.kind = 'execution'
     if (notifyLevel.value) params.level = notifyLevel.value
   } else {
     if (systemLevel.value) params.level = systemLevel.value
+    if (systemKind.value) params.kind = systemKind.value
     if (component.value) params.component = component.value
   }
   if (activeQuery.value.trim()) params.q = activeQuery.value.trim()
@@ -392,7 +482,7 @@ async function load(silent = false): Promise<void> {
   const seq = ++loadSeq
   if (!silent) loading.value = true
   try {
-    if (tab.value === 'operation' || tab.value === 'notify') {
+    if (tab.value === 'operation') {
       const data = await api.get<LogPage>('/logs', { page: page.value, size: size.value, ...filterParams() })
       if (seq !== loadSeq) return
       items.value = data.items || []
@@ -461,7 +551,7 @@ async function exportLogs(format: string): Promise<void> {
     params.set('format', format)
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
     if (timezone) params.set('tz', timezone)
-    const isSystem = tab.value === 'system'
+    const isSystem = tab.value !== 'operation'
     const endpoint = isSystem ? '/system-logs/export' : '/logs/export'
     const prefix = isSystem
       ? 'lactssl-system-logs'

@@ -279,20 +279,29 @@ type MonitorCertMeta struct {
 	SnapshotAt    time.Time `json:"snapshot_at"`
 }
 
-// 日志分类。operation 是业务/操作日志，runtime 是进程运行日志。
+// 日志分类。operation 是用户操作日志，runtime 是运行日志。
 // 两类日志共用 logs 表，通过 category 区分，保留策略与清空操作按分类隔离。
 const (
 	LogCategoryOperation = "operation"
 	LogCategoryRuntime   = "runtime"
 )
 
-// LogEntry 是统一的日志记录。业务日志与进程日志都落入 logs 表：
-//   - 业务日志：Category=operation，Source 为业务来源，Message 是 i18n 信封，
-//     IP 记录触发操作的客户端地址（后台任务为空）；
-//   - 进程日志：Category=runtime，Source 为组件名，Fields 是结构化字段 JSON。
+// 运行日志种类。runtime 下再按 kind 区分后台执行记录与进程日志。
+const (
+	LogKindExecution = "execution"
+	LogKindProcess   = "process"
+)
+
+// LogEntry 是统一的日志记录。业务日志与运行日志都落入 logs 表：
+//   - 用户操作：Category=operation，Source 为业务来源，Message 是 i18n 信封，
+//     IP 记录触发操作的客户端地址；
+//   - 后台执行：Category=runtime 且 Kind=execution，Source 为 task/deploy 等来源；
+//   - 进程日志：Category=runtime 且 Kind=process，Source 为组件名，Fields 是结构化字段 JSON。
 type LogEntry struct {
-	ID        int64     `json:"id"`
-	Category  string    `json:"category,omitempty"`
+	ID       int64  `json:"id"`
+	Category string `json:"category,omitempty"`
+	// Kind 在 operation 下为空，在 runtime 下为 execution 或 process。
+	Kind      string    `json:"kind,omitempty"`
 	Source    string    `json:"source"`
 	RefType   string    `json:"ref_type,omitempty"`
 	RefID     int64     `json:"ref_id"`
@@ -301,13 +310,19 @@ type LogEntry struct {
 	Fields    string    `json:"-"`
 	RequestID string    `json:"request_id,omitempty"`
 	IP        string    `json:"ip,omitempty"`
+	ActorType string    `json:"actor_type,omitempty"`
+	ActorID   int64     `json:"actor_id"`
+	Action    string    `json:"action,omitempty"`
+	Result    string    `json:"result,omitempty"`
+	TraceID   string    `json:"trace_id,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// SystemLogEntry 是进程底层日志，供「系统日志」页面查看。
+// SystemLogEntry 是系统日志，包含后台执行记录与进程日志。
 // Fields 是附加字段的 JSON 文本，接口层解析后返回给前端。
 type SystemLogEntry struct {
 	ID        int64  `json:"id"`
+	Kind      string `json:"kind,omitempty"`
 	Level     string `json:"level"`
 	Component string `json:"component"`
 	Message   string `json:"message"`
@@ -317,6 +332,8 @@ type SystemLogEntry struct {
 	RefType   string    `json:"-"`
 	RefID     int64     `json:"-"`
 	RequestID string    `json:"-"`
+	Action    string    `json:"action,omitempty"`
+	Result    string    `json:"result,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

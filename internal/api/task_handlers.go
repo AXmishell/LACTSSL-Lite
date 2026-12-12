@@ -238,6 +238,7 @@ func (s *Server) updateTask(c *gin.Context) {
 			_ = s.Manager.RunTaskWithOptions(task.ID, "task.trigger.updated", service.RunOptions{Task: &snapshot})
 		})
 	}
+	s.addLog(c, "task", task.ID, "info", "log.task.updated", map[string]any{"name": task.Name})
 	task.Message = localize(c, task.Message)
 	ok(c, task)
 }
@@ -282,6 +283,7 @@ func (s *Server) runTask(c *gin.Context) {
 		}
 		force = body.Force
 	}
+	s.addLog(c, "task", id, "info", "log.task.run_requested", map[string]any{"name": task.Name})
 	snapshot := *task
 	s.goSafe("task-manual", func() {
 		_ = s.Manager.RunTaskWithOptions(id, "task.trigger.manual", service.RunOptions{ForceIssue: force, Task: &snapshot})
@@ -295,7 +297,8 @@ func (s *Server) stopTask(c *gin.Context) {
 	if !okID {
 		return
 	}
-	if _, err := s.Store.GetTask(id); err != nil {
+	task, err := s.Store.GetTask(id)
+	if err != nil {
 		failKey(c, http.StatusNotFound, "api.error.task_not_found")
 		return
 	}
@@ -308,6 +311,7 @@ func (s *Server) stopTask(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.task_not_running")
 		return
 	}
+	s.addLog(c, "task", id, "info", "log.task.stop_requested", map[string]any{"name": task.Name})
 	ok(c, gin.H{
 		"message": i18n.T(locale(c), "api.ok.task_stopped", nil),
 		"status":  "stopped",
@@ -363,6 +367,7 @@ func (s *Server) batchRunTasks(c *gin.Context) {
 		failErr(c, http.StatusBadRequest, err)
 		return
 	}
+	s.addLog(c, "task", 0, "info", "log.task.batch_run_requested", map[string]any{"count": len(ids)})
 	started := 0
 	skippedIDs := make([]int64, 0)
 	for _, id := range ids {
@@ -402,6 +407,7 @@ func (s *Server) batchStopTasks(c *gin.Context) {
 		failErr(c, http.StatusBadRequest, err)
 		return
 	}
+	s.addLog(c, "task", 0, "info", "log.task.batch_stop_requested", map[string]any{"count": len(ids)})
 	stopped := 0
 	skippedIDs := make([]int64, 0)
 	for _, id := range ids {
@@ -480,6 +486,7 @@ func (s *Server) batchSetTasksEnabled(c *gin.Context) {
 	if body.Enabled {
 		key = "api.ok.tasks_resumed"
 	}
+	s.addLog(c, "task", 0, "info", "log.task.batch_enabled_changed", map[string]any{"count": updated, "enabled": body.Enabled})
 	message := i18n.T(locale(c), key, map[string]any{"count": updated})
 	ok(c, gin.H{
 		"updated":     updated,

@@ -524,7 +524,7 @@ func (m *Manager) ExpireStaleZotrusOrders(now time.Time) {
 				"task_id", task.ID, "order_id", order.ID, "error", SafeError(err))
 			continue
 		}
-		m.Store.AddLogKey("task", task.ID, "error", "log.task.zotrus_expired", nil)
+		m.Store.AddExecutionLogKey("task", task.ID, "error", "log.task.zotrus_expired", nil)
 		logger().Info("零信订单已过期，任务标记失败", "task_id", task.ID, "order_id", order.ID)
 	}
 }

@@ -81,7 +81,7 @@ func (m *Manager) RunTaskWithOptions(taskID int64, trigger string, opts RunOptio
 	if !started || run.stopped.Load() {
 		return errTaskStopped
 	}
-	m.Store.AddLogKey("task", task.ID, "info", "log.task.started", map[string]any{"name": task.Name, "domains": strings.Join(task.Domains, ", ")})
+	m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.started", map[string]any{"name": task.Name, "domains": strings.Join(task.Domains, ", ")})
 	logger().Info("任务开始", "task_id", task.ID, "trigger", trigger, "domains", strings.Join(task.Domains, ","))
 
 	err = m.executeTask(ctx, run, task, pipeline, opts)
@@ -94,7 +94,7 @@ func (m *Manager) RunTaskWithOptions(taskID int64, trigger string, opts RunOptio
 			}
 			// StopTaskRun 允许 stopped 状态再次写入，用于补写停止期间刚签发的证书 ID。
 			_, _ = m.Store.StopTaskRun(task.ID, i18n.Encode("task.message.stopped", nil), certID)
-			m.Store.AddLogKey("task", task.ID, "warning", "log.task.stopped", nil)
+			m.Store.AddExecutionLogKey("task", task.ID, "warning", "log.task.stopped", nil)
 			return nil
 		}
 		// 零信自动 DNS：本次轮询窗口内仍未完成验证，任务进入等待状态，
@@ -139,7 +139,7 @@ func (m *Manager) RunTaskWithOptions(taskID int64, trigger string, opts RunOptio
 		if !applied {
 			return nil
 		}
-		m.Store.AddLogKey("task", task.ID, "error", "log.task.failed", map[string]any{"message": i18n.ErrorText(current, err)})
+		m.Store.AddExecutionLogKey("task", task.ID, "error", "log.task.failed", map[string]any{"message": i18n.ErrorText(current, err)})
 		if ctx.Err() == nil {
 			m.notifyTaskResult(task, pipeline, nil, "failed", message)
 		}
@@ -246,14 +246,14 @@ func (m *Manager) markZotrusWaiting(task *model.Task, orders []*model.ZotrusOrde
 	if err != nil || !applied {
 		return applied, err
 	}
-	m.Store.AddLogKey("task", task.ID, "info", "log.task.zotrus_waiting", nil)
+	m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.zotrus_waiting", nil)
 	parts := make([]string, 0, len(orders))
 	for _, order := range orders {
 		if order == nil || (order.Status != model.ZotrusOrderPending && order.Status != model.ZotrusOrderVerifying) {
 			continue
 		}
 		for _, challenge := range order.Challenges {
-			m.Store.AddLogKey("task", task.ID, "info", "log.task.zotrus_record", map[string]any{
+			m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.zotrus_record", map[string]any{
 				"domain": challenge.Domain,
 				"name":   challenge.RecordName,
 				"type":   challenge.RecordType,
@@ -393,15 +393,15 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 				}
 				_ = m.Store.DeleteZotrusOrderByTask(task.ID)
 			}
-			m.Store.AddLogKey("task", task.ID, "info", "log.task.reused", map[string]any{
+			m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.reused", map[string]any{
 				"time": cert.NotAfter.Local().Format("2006-01-02 15:04:05"),
 			})
 			return cert, false, nil
 		}
 	} else if noKeyStorage {
-		m.Store.AddLogKey("task", task.ID, "info", "log.task.no_key_storage", nil)
+		m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.no_key_storage", nil)
 	} else {
-		m.Store.AddLogKey("task", task.ID, "info", "log.task.force_issue", nil)
+		m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.force_issue", nil)
 	}
 	isTargetHTTP01 := task.FlowMode == model.FlowTargetHTTP01
 	if !isPrivateCA && poolID > 0 {
@@ -477,7 +477,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 					}
 				}
 				usedZotrusOrderID = order.ID
-				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				cleanup, presentErr := m.prepareZotrusRecords(task, order)
 				if presentErr != nil {
 					return nil, false, presentErr
@@ -511,7 +511,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 					return nil, false, i18n.E("service.zotrus.order_stale")
 				}
 				usedZotrusOrderID = order.ID
-				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				cleanup, presentErr := m.prepareZotrusRecords(task, order)
 				if presentErr != nil {
 					return nil, false, presentErr
@@ -536,7 +536,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 				issued = true
 			} else {
 				eabKid, eabHMAC := m.loadCAEABSettings(zotrusCA.Value)
-				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				pending, createErr := m.createZotrusSM2Order(ctx, task, zotrusCA, domains, email, eabKid, eabHMAC)
 				if createErr != nil {
 					if limited := rateLimitErrorFrom(createErr); limited != nil {
@@ -588,7 +588,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 					}
 				}
 				usedZotrusOrderID = order.ID
-				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				cleanup, presentErr := m.prepareZotrusRecords(task, order)
 				if presentErr != nil {
 					return nil, false, presentErr
@@ -622,7 +622,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 					return nil, false, i18n.E("service.zotrus.order_stale")
 				}
 				usedZotrusOrderID = order.ID
-				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				cleanup, presentErr := m.prepareZotrusRecords(task, order)
 				if presentErr != nil {
 					return nil, false, presentErr
@@ -646,7 +646,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 				issued = true
 			} else {
 				eabKid, eabHMAC := m.loadCAEABSettings(zotrusCA.Value)
-				m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
+				m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": usedLabel})
 				pending, createErr := m.createZotrusOrder(ctx, task, zotrusCA, domains, zotrusKeyType, email, eabKid, eabHMAC)
 				if createErr != nil {
 					if limited := rateLimitErrorFrom(createErr); limited != nil {
@@ -689,7 +689,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 		if ctx.Err() != nil {
 			return nil, false, errTaskStopped
 		}
-		m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_private", map[string]any{"node": nodeName, "ca": ca.Name})
+		m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_private", map[string]any{"node": nodeName, "ca": ca.Name})
 		result, err = IssuePrivateCertificate(ca, PrivateCertRequest{Domains: domains, KeyType: keyType, ValidDays: 365})
 		if err != nil {
 			return nil, false, err
@@ -733,7 +733,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 				return nil, false, errTaskStopped
 			}
 			eabKid, eabHMAC := m.loadCAEABSettings(candidate.Value)
-			m.Store.AddLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": candidate.Label})
+			m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.applying_ca", map[string]any{"node": nodeName, "ca": candidate.Label})
 			req := ACMERequest{
 				Domains:   domains,
 				DNSRoutes: dnsRoutes,
@@ -761,7 +761,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 			}
 			attempts = append(attempts, CAFailure{CA: candidate.Value, Label: candidate.Label, Err: obtainErr})
 			if index < len(candidates)-1 {
-				m.Store.AddLogKey("task", task.ID, "warning", "log.task.ca_failover", map[string]any{
+				m.Store.AddExecutionLogKey("task", task.ID, "warning", "log.task.ca_failover", map[string]any{
 					"from":  candidate.Label,
 					"to":    candidates[index+1].Label,
 					"error": i18n.ErrorText(m.Locale(), obtainErr),
@@ -783,7 +783,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 			return nil, false, newCAPoolError(poolID, m.CAPoolName(poolID), attempts)
 		}
 		if len(candidates) > 1 {
-			m.Store.AddLogKey("task", task.ID, "info", "log.task.ca_used", map[string]any{"ca": usedLabel})
+			m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.ca_used", map[string]any{"ca": usedLabel})
 		}
 	}
 	cert, err := m.saveIssuedCertificate(task, domains, usedCA, result, sm2Bundle, noKeyStorage, usedZotrusOrderID)
@@ -796,7 +796,7 @@ func (m *Manager) runApplyForDomainsChallenge(ctx context.Context, task *model.T
 // saveIssuedCertificate 把签发结果落库，并处理 SM2 证书包、零信订单清理
 // 以及不落盘私钥的临时内存使用。普通 ACME、零信 HTTP-01 与目标流程共用。
 func (m *Manager) saveIssuedCertificate(task *model.Task, domains []string, usedCA string, result *ACMEResult, sm2Bundle *model.CertificateBundle, noKeyStorage bool, zotrusOrderID int64) (*model.Certificate, error) {
-	m.Store.AddLogKey("task", task.ID, "success", "log.task.issued", map[string]any{"time": result.NotAfter.Local().Format("2006-01-02 15:04:05")})
+	m.Store.AddExecutionLogKey("task", task.ID, "success", "log.task.issued", map[string]any{"time": result.NotAfter.Local().Format("2006-01-02 15:04:05")})
 
 	storedKeyPEM := result.KeyPEM
 	if noKeyStorage {
@@ -1061,7 +1061,7 @@ func (m *Manager) handleRateLimited(ctx context.Context, task *model.Task, pipel
 	if !applied {
 		return nil
 	}
-	m.Store.AddLogKey("task", task.ID, "warning", logKey, map[string]any{
+	m.Store.AddExecutionLogKey("task", task.ID, "warning", logKey, map[string]any{
 		"time":  params["time"],
 		"error": rateErr.Detail,
 	})
@@ -1142,7 +1142,7 @@ func (m *Manager) runDeployNodes(ctx context.Context, task *model.Task, cert *mo
 		account, def, err := m.resolveDeployNodeTarget(node)
 		if err != nil {
 			deployErrors = append(deployErrors, i18n.ErrorText(m.Locale(), err))
-			m.Store.AddLogKey("deploy", task.ID, "error", "log.deploy.config_missing", map[string]any{"node": nodeName(node, m.Locale())})
+			m.Store.AddExecutionLogKey("deploy", task.ID, "error", "log.deploy.config_missing", map[string]any{"node": nodeName(node, m.Locale())})
 			continue
 		}
 		deployCfg := node.Config.DeployConfig
@@ -1184,11 +1184,11 @@ func (m *Manager) deployOne(ctx context.Context, task *model.Task, cert *model.C
 	if err != nil {
 		record.Status = "failed"
 		record.Message = truncate(i18n.EncodeError(err), 800)
-		m.Store.AddLogKey("deploy", task.ID, "error", "log.deploy.failed", map[string]any{"node": displayName, "account": account.Name, "message": i18n.ErrorText(m.Locale(), err)})
+		m.Store.AddExecutionLogKey("deploy", task.ID, "error", "log.deploy.failed", map[string]any{"node": displayName, "account": account.Name, "message": i18n.ErrorText(m.Locale(), err)})
 		logger().Warn("部署失败", "task_id", task.ID, "cert_id", cert.ID, "account", account.Name, "node", displayName, "error", SafeError(err))
 	} else {
 		record.Message = i18n.Encode("deploy.success", nil)
-		m.Store.AddLogKey("deploy", task.ID, "success", "log.deploy.success", map[string]any{"node": displayName, "account": account.Name, "type": account.Type})
+		m.Store.AddExecutionLogKey("deploy", task.ID, "success", "log.deploy.success", map[string]any{"node": displayName, "account": account.Name, "type": account.Type})
 	}
 	_ = m.Store.CreateDeployRecord(record)
 	return err == nil, err
@@ -1232,12 +1232,12 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 		m.assignReusableCertificates(groups, task.RenewDays, m.targetFlowAllowedCAs(task, applyNode), applyNode.Config.NoKeyStorage || task.NoKeyStorage)
 	}
 
-	m.Store.AddLogKey("task", task.ID, "info", "log.task.target_flow_discovered", map[string]any{
+	m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.target_flow_discovered", map[string]any{
 		"sites":  countSelectedSites(discovery.Sites),
 		"groups": len(groups),
 	})
 	for _, warning := range discovery.Warnings {
-		m.Store.AddLogKey("task", task.ID, "warning", "log.task.target_flow_warning", map[string]any{"message": warning})
+		m.Store.AddExecutionLogKey("task", task.ID, "warning", "log.task.target_flow_warning", map[string]any{"message": warning})
 	}
 
 	certs := make([]*model.Certificate, 0, len(groups))
@@ -1264,7 +1264,7 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 			persistLinks()
 			return errTaskStopped
 		}
-		m.Store.AddLogKey("task", task.ID, "info", "log.task.target_flow_group", map[string]any{
+		m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.target_flow_group", map[string]any{
 			"group":   group.Label,
 			"domains": strings.Join(group.Domains, ", "),
 			"sites":   len(group.Sites),
@@ -1276,7 +1276,7 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 			reused, getErr := m.Store.GetCertificate(group.ReuseCertID)
 			if getErr == nil && reused != nil && certificateCoversDomains(reused.Domains, group.Domains) && !renewalDue(reused.NotBefore, reused.NotAfter, task.RenewDays) {
 				cert = reused
-				m.Store.AddLogKey("task", task.ID, "info", "log.task.target_flow_reused_cert", map[string]any{"group": group.Label, "cert": reused.ID})
+				m.Store.AddExecutionLogKey("task", task.ID, "info", "log.task.target_flow_reused_cert", map[string]any{"group": group.Label, "cert": reused.ID})
 			}
 		}
 		if cert == nil {
@@ -1313,7 +1313,7 @@ func (m *Manager) executeTargetFlow(ctx context.Context, run *taskRun, task *mod
 				}
 				failedGroups++
 				deployErrors = append(deployErrors, group.Label+": "+truncate(i18n.ErrorText(locale, err), 200))
-				m.Store.AddLogKey("task", task.ID, "error", "log.task.target_flow_group_failed", map[string]any{"group": group.Label, "message": i18n.ErrorText(locale, err)})
+				m.Store.AddExecutionLogKey("task", task.ID, "error", "log.task.target_flow_group_failed", map[string]any{"group": group.Label, "message": i18n.ErrorText(locale, err)})
 				continue
 			}
 			if issued {

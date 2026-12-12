@@ -25,6 +25,8 @@ type Settings interface {
 const (
 	RuntimeImportedKey = "config.runtime_imported_at"
 	RuntimeLastGoodKey = "config.runtime_last_good"
+	// keyLogRetentionMigrated 记录旧版系统日志保留策略是否已升级为全局默认值。
+	keyLogRetentionMigrated = "config.log_retention_migrated_at"
 
 	keySessionPersistence = "security.session_persistence"
 	keyRateLimitMaxKeys   = "security.rate_limit.max_keys"
@@ -120,8 +122,8 @@ func DefaultRuntimeSettings() RuntimeSettings {
 			Enabled:       true,
 			Level:         "info",
 			Access:        false,
-			RetentionDays: 7,
-			MaxRows:       20000,
+			RetentionDays: 180,
+			MaxRows:       1000000,
 		},
 	}
 }
@@ -179,6 +181,9 @@ func EnsureRuntime(st Settings, cfg *Config) error {
 			return err
 		}
 	}
+	if err := migrateLogRetentionDefaults(st); err != nil {
+		return err
+	}
 
 	runtime, err := ReadRuntimeSettings(st)
 	if err != nil {
@@ -211,6 +216,32 @@ func EnsureRuntime(st Settings, cfg *Config) error {
 	}
 	saveLastGood(st, runtime)
 	return nil
+}
+
+// migrateLogRetentionDefaults 把旧版默认的 7 天 / 2 万行升级为全局的
+// 180 天 / 100 万行；用户自定义过的值保持不变。
+func migrateLogRetentionDefaults(st Settings) error {
+	marker, _, err := st.LookupSetting(keyLogRetentionMigrated)
+	if err != nil || strings.TrimSpace(marker) != "" {
+		return err
+	}
+	updates := make(map[string]string, 2)
+	if value, ok, err := st.LookupSetting(keyLogRetentionDays); err != nil {
+		return err
+	} else if !ok || strings.TrimSpace(value) == "7" {
+		updates[keyLogRetentionDays] = strconv.Itoa(DefaultRuntimeSettings().LogSystem.RetentionDays)
+	}
+	if value, ok, err := st.LookupSetting(keyLogMaxRows); err != nil {
+		return err
+	} else if !ok || strings.TrimSpace(value) == "20000" {
+		updates[keyLogMaxRows] = strconv.Itoa(DefaultRuntimeSettings().LogSystem.MaxRows)
+	}
+	if len(updates) > 0 {
+		if err := st.SetSettings(updates); err != nil {
+			return err
+		}
+	}
+	return st.SetSetting(keyLogRetentionMigrated, time.Now().UTC().Format(time.RFC3339))
 }
 
 // ImportRuntime 把当前 config.yaml 中的运行配置写入 settings。

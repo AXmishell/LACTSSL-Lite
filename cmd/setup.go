@@ -55,7 +55,7 @@ func prepareRuntime(cfg *config.Config, st *store.Store, vault *keyring.Vault, e
 	}
 	manager.ProtectedPaths = protectedPaths(cfg, protectedExe)
 	// Lite 版不执行历史数据迁移；这里只按保留策略清理系统日志。
-	if err := st.CleanupSystemLogs(); err != nil {
+	if err := st.CleanupLogs(); err != nil {
 		log.Printf("清理系统日志失败: %v", err)
 	}
 	// 默认开启会话保持：进程重启后保留服务端会话，并使用固定 jwt_secret 签发/校验 JWT。

@@ -85,6 +85,21 @@ func parseLogFilter(c *gin.Context) (store.LogFilter, error) {
 		}
 		filter.RefID = refID
 	}
+	if raw := strings.TrimSpace(c.Query("actor_id")); raw != "" {
+		actorID, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || actorID < 0 {
+			return filter, i18n.E("api.error.invalid_params")
+		}
+		filter.ActorID = actorID
+	}
+	filter.Action = strings.TrimSpace(c.Query("action"))
+	if len([]rune(filter.Action)) > 128 {
+		return filter, i18n.E("api.error.invalid_params")
+	}
+	filter.Result = strings.ToLower(strings.TrimSpace(c.Query("result")))
+	if len([]rune(filter.Result)) > 32 {
+		return filter, i18n.E("api.error.invalid_params")
+	}
 	// 复用系统日志的级别词表时，把 warn 归一化为操作日志使用的 warning。
 	if filter.Level == "warn" {
 		filter.Level = "warning"
@@ -209,6 +224,9 @@ func (s *Server) writeLogCSV(w io.Writer, filter store.LogFilter, maxID int64, l
 		i18n.T(lang, "log.export.level", nil),
 		i18n.T(lang, "log.export.source", nil),
 		i18n.T(lang, "log.export.ip", nil),
+		i18n.T(lang, "log.export.actor", nil),
+		i18n.T(lang, "log.export.action", nil),
+		i18n.T(lang, "log.export.result", nil),
 		i18n.T(lang, "log.export.content", nil),
 		i18n.T(lang, "log.export.ref_id", nil),
 	}); err != nil {
@@ -220,6 +238,9 @@ func (s *Server) writeLogCSV(w io.Writer, filter store.LogFilter, maxID int64, l
 			logLevelLabel(lang, row.Level),
 			logSourceLabel(lang, row.Source),
 			csvSafe(row.IP),
+			logActorLabel(row.ActorID),
+			csvSafe(row.Action),
+			logResultLabel(lang, row.Result),
 			csvSafe(i18n.Render(lang, row.Message)),
 			strconv.FormatInt(row.RefID, 10),
 		})
@@ -237,6 +258,10 @@ type logExportEntry struct {
 	RefID     int64  `json:"ref_id"`
 	Level     string `json:"level"`
 	IP        string `json:"ip,omitempty"`
+	ActorType string `json:"actor_type,omitempty"`
+	ActorID   int64  `json:"actor_id,omitempty"`
+	Action    string `json:"action,omitempty"`
+	Result    string `json:"result,omitempty"`
 	Message   string `json:"message"`
 	CreatedAt string `json:"created_at"`
 }
@@ -251,6 +276,10 @@ func (s *Server) writeLogJSON(w io.Writer, filter store.LogFilter, maxID int64, 
 			RefID:     row.RefID,
 			Level:     row.Level,
 			IP:        row.IP,
+			ActorType: row.ActorType,
+			ActorID:   row.ActorID,
+			Action:    row.Action,
+			Result:    row.Result,
 			Message:   i18n.Render(lang, row.Message),
 			CreatedAt: row.CreatedAt.In(location).Format(time.RFC3339),
 		})
@@ -296,6 +325,26 @@ func logSourceLabel(lang i18n.Locale, source string) string {
 	label := i18n.T(lang, key, nil)
 	if label == key {
 		return source
+	}
+	return label
+}
+
+// logActorLabel 返回操作者列。actor_id 为 0 表示没有关联账户，留空。
+func logActorLabel(actorID int64) string {
+	if actorID <= 0 {
+		return ""
+	}
+	return strconv.FormatInt(actorID, 10)
+}
+
+func logResultLabel(lang i18n.Locale, result string) string {
+	if result == "" {
+		return ""
+	}
+	key := "log.export.result." + result
+	label := i18n.T(lang, key, nil)
+	if label == key {
+		return result
 	}
 	return label
 }

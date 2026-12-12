@@ -155,9 +155,9 @@ func run() error {
 	}
 
 	// 系统日志落库使用独立异步接收器，避免 SQLite 写入阻塞请求。
-	// 运行配置就绪后才能确定保留策略与最低级别。
-	st.SystemLogRetentionDays = cfg.Log.SystemRetentionDays
-	st.SystemLogMaxRows = cfg.Log.SystemMaxRows
+	// 运行配置就绪后才能确定全部日志的保留策略与最低级别。
+	st.LogRetentionDays = cfg.Log.SystemRetentionDays
+	st.LogMaxRows = cfg.Log.SystemMaxRows
 	var systemSink *logging.DBSink
 	if cfg.Log.SystemEnabled {
 		systemSink = logging.NewDBSink(st, logging.DBSinkOptions{
@@ -179,6 +179,15 @@ func run() error {
 		logger.Warn("迁移后台调度器日志失败", "error", err)
 	} else if count > 0 {
 		logger.Info("已迁移后台调度器日志到系统日志", "count", count)
+	}
+
+	// 旧版本把后台任务、部署、监控与通知执行写入操作日志；升级后迁移到
+	// runtime + execution，并给历史进程日志补上 kind=process。
+	// 失败不阻止启动，下次启动会再次尝试。
+	if count, err := st.MigrateExecutionLogs(); err != nil {
+		logger.Warn("迁移执行日志分类失败", "error", err)
+	} else if count > 0 {
+		logger.Info("已迁移执行日志分类", "count", count)
 	}
 
 	// 业务层初始化包含服务管理器、门禁入口与会话策略。
