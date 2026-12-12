@@ -315,9 +315,9 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | 方法 | 路径 | 作用 | 鉴权 |
 | --- | --- | --- | --- |
 | GET | `/settings` | 设置、会话策略、客户端 IP 候选、安全通知策略。 | 登录 |
-| PUT | `/settings` | 更新设置；影响出站/SMTP/通知/来源偏好时要求提权，会话策略仅需登录。 | 登录；部分 Elevated |
+| PUT | `/settings` | 更新设置；会话策略、来源偏好、出站/SMTP/通知均仅需登录。 | 登录 |
 | GET | `/settings/config` | 读取数据库中的运行配置：会话保持、限流、插件、系统日志。 | 登录 |
-| PUT | `/settings/config` | 更新运行配置；返回 `restart_required`。 | 登录 + Session 再认证 |
+| PUT | `/settings/config` | 更新运行配置；返回 `restart_required`。 | 登录 |
 | GET | `/panel-tls` | 面板 HTTPS 状态与证书元数据。 | 登录 |
 | PUT | `/panel-tls/manual` | 手动设置面板证书。 | 登录；config TLS 时 409 |
 | POST | `/panel-tls/acme/issue` | 为面板申请 ACME 证书。 | 登录 + `panel_tls_issue`；config TLS 时拒绝 |
@@ -327,9 +327,9 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | POST | `/settings/backup/restore` | 上传备份并安排重启恢复。 | 登录 + Session 再认证 |
 | GET | `/database/stats` | SQLite 页统计、文件大小、备份上限。 | 登录 |
 | POST | `/database/vacuum` | VACUUM 回收空间。 | 登录 + `database_vacuum` + 互斥 |
-| POST | `/settings/test-mail` | 发送测试邮件。 | 登录 + Elevated + `notify_test` |
-| POST | `/settings/test-channel` | 测试通知通道。 | 登录 + Elevated + `notify_test` |
-| POST | `/settings/test-security-notify` | 测试安全提醒。 | 登录 + Elevated + `notify_test` |
+| POST | `/settings/test-mail` | 发送测试邮件。 | 登录 + `notify_test` |
+| POST | `/settings/test-channel` | 测试通知通道。 | 登录 + `notify_test` |
+| POST | `/settings/test-security-notify` | 测试安全提醒。 | 登录 + `notify_test` |
 | GET | `/security/events` | 最近安全事件及投递状态（limit 1–100）。 | 登录 |
 | POST | `/security/entry` | 修改门禁入口。 | 登录 + Session 再认证 + `entry_change` |
 

@@ -200,24 +200,10 @@ type settingsUpdateBody struct {
 	PublicURL *string `json:"public_url"`
 }
 
-// touchesOutbound 判断本次更新是否会影响邮件/通知的出站目标或通道。
-func (b *settingsUpdateBody) touchesOutbound() bool {
-	return b.SMTPHost != nil || b.SMTPPort != nil || b.SMTPUsername != nil ||
-		b.SMTPPassword != nil || b.SMTPFrom != nil || b.SMTPSSL != nil ||
-		b.NotifyEnable != nil || b.NotifyTo != nil ||
-		b.NotifyChannels != nil || b.SecurityNotify != nil
-}
-
 func (s *Server) updateSettings(c *gin.Context) {
 	var body settingsUpdateBody
 	if err := c.ShouldBindJSON(&body); err != nil {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
-		return
-	}
-	// 出站配置直接决定告警邮件与通知的接收方：窃取到的会话不得把它改投到
-	// 攻击者控制的地址，因此这里要求当前会话处于再认证有效期内。
-	// 该检查必须早于任何校验与写库，确保被拒时不会产生部分写入。
-	if body.touchesOutbound() && !s.requireReauthElevated(c) {
 		return
 	}
 	// 会话安全策略允许已登录管理员直接保存，不再要求会话再认证。
@@ -448,11 +434,6 @@ func (s *Server) updateSettings(c *gin.Context) {
 }
 
 func (s *Server) testMail(c *gin.Context) {
-	// 测试邮件会使用已配置的出站通道并允许指定收件人，必须先行再认证，
-	// 避免窃取会话的请求触发外发或被用作探测。
-	if !s.requireReauthElevated(c) {
-		return
-	}
 	var body struct {
 		To string `json:"to"`
 	}
@@ -495,20 +476,20 @@ func (s *Server) testMail(c *gin.Context) {
 	subject := i18n.T(current, "email.test.subject", nil)
 	for _, to := range recipients {
 		if err := service.SendMail(cfg, to, subject, html); err != nil {
+			s.addLog(c, "notify", 0, "error", "log.notify.test_failed", map[string]any{
+				"channel": "mail",
+				"to":      to,
+				"error":   service.SafeError(err),
+			})
 			failErr(c, http.StatusBadRequest, err)
 			return
 		}
-		s.addLog(c, "settings", 0, "info", "log.settings.test_mail_sent", map[string]any{"to": to})
+		s.addLog(c, "notify", 0, "info", "log.notify.test_mail_sent", map[string]any{"to": to})
 	}
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.test_mail_sent", nil)})
 }
 
 func (s *Server) testChannel(c *gin.Context) {
-	// 调用方可以传入完整的渠道配置，等价于一次任意外发/SRF，
-	// 因此与修改出站设置一样要求会话处于再认证有效期。
-	if !s.requireReauthElevated(c) {
-		return
-	}
 	var body struct {
 		Channel string                      `json:"channel"`
 		Config  service.NotifyChannelConfig `json:"config"`
@@ -532,17 +513,18 @@ func (s *Server) testChannel(c *gin.Context) {
 		i18n.T(current, "notify.test.title", nil),
 		i18n.T(current, "notify.test.body", nil),
 	); err != nil {
+		s.addLog(c, "notify", 0, "error", "log.notify.test_failed", map[string]any{
+			"channel": channel,
+			"error":   service.SafeError(err),
+		})
 		failErr(c, http.StatusBadRequest, err)
 		return
 	}
-	s.addLog(c, "settings", 0, "info", "log.settings.test_channel_sent", map[string]any{"channel": channel})
+	s.addLog(c, "notify", 0, "info", "log.notify.test_channel_sent", map[string]any{"channel": channel})
 	ok(c, gin.H{"message": i18n.T(locale(c), "api.ok.test_channel_sent", nil)})
 }
 
 func (s *Server) testSecurityNotify(c *gin.Context) {
-	if !s.requireReauthElevated(c) {
-		return
-	}
 	var body struct {
 		Channels []string `json:"channels"`
 		To       string   `json:"to"`

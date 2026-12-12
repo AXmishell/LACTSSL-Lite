@@ -38,11 +38,6 @@ func (s *Server) updateRuntimeConfig(c *gin.Context) {
 		failKey(c, http.StatusBadRequest, "api.error.invalid_params")
 		return
 	}
-	// 运行配置决定限流、插件沙箱与日志保留，属于安全敏感设置，要求再认证。
-	if !s.requireReauthElevated(c) {
-		return
-	}
-
 	current, err := config.ReadRuntimeSettings(s.Store)
 	if err != nil {
 		failErr(c, http.StatusInternalServerError, err)
