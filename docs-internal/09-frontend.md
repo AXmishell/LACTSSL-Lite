@@ -84,7 +84,7 @@ web/
 | `/plugins` | `Plugins.vue` | 三类插件、上传、仓库、启停。 |
 | `/notifications` | `Notifications.vue` | 通知渠道、安全通知策略、测试。 |
 | `/database` | `Database.vue` | 数据库统计、VACUUM、备份/恢复。 |
-| `/logs` | `Logs.vue` | 操作/系统/通知三个页签，筛选、导出；系统日志按执行/进程筛选，通知日志为 `component=notify` 的执行记录视图。 |
+| `/logs` | `Logs.vue` | 操作/系统/通知三个页签，筛选、导出、清空；系统日志按执行/进程筛选，通知日志为 `component=notify` 的执行记录视图。 |
 | `/system-logs` | `Logs.vue?logTab=system` | 兼容旧地址。 |
 | `/sessions` | `Sessions.vue` | 登录设备与会话撤销。 |
 | `/settings` | `Settings.vue` | 账户安全、语言、SMTP、面板 HTTPS、通道等。 |

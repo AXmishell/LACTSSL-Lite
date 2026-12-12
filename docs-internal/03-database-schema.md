@@ -334,7 +334,8 @@ SM2 双证书订单的附加材料，`order_id` 主键；签名/加密两套
 写入数据库，关闭后操作日志与执行记录照常写入。
 
 清理边界：清空操作日志删除 `category='operation'`；清空系统日志删除
-`category='runtime'`（执行记录与进程日志）；任务日志清理只删除该任务关联的
+`category='runtime'`（执行记录与进程日志）；清空通知日志只删除
+`category='runtime' AND kind='execution' AND source='notify'`；任务日志清理只删除该任务关联的
 `kind='execution'` 记录，保留操作审计记录。
 
 启动时 `MigrateExecutionLogs` 把旧 `operation` 中的任务、部署、监控、通知执行事件

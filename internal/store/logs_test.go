@@ -109,6 +109,37 @@ func TestLogClassificationAndTaskTimeline(t *testing.T) {
 	}
 }
 
+func TestClearNotifyLogsRemovesOnlyNotifyExecutionLogs(t *testing.T) {
+	st := openLogTestStore(t)
+	st.AddExecutionLogKey("notify", 0, "info", "log.notify.sent", map[string]any{"subject": "demo"})
+	st.AddExecutionLogKey("notify", 5, "error", "log.notify.channel_failed", nil)
+	st.AddExecutionLogKey("task", 1, "info", "log.task.started", nil)
+	if err := st.AddSystemLogs([]model.SystemLogEntry{{
+		Level:     "info",
+		Component: "notify",
+		Message:   "notify process",
+		CreatedAt: time.Now().UTC(),
+	}}); err != nil {
+		t.Fatalf("写入进程日志失败: %v", err)
+	}
+
+	deleted, err := st.ClearNotifyLogs()
+	if err != nil {
+		t.Fatalf("清空通知日志失败: %v", err)
+	}
+	if deleted != 2 {
+		t.Fatalf("清空条数 = %d, want 2", deleted)
+	}
+	executions := listByKind(t, st, model.LogCategoryRuntime, model.LogKindExecution)
+	if len(executions) != 1 || executions[0].Source != "task" {
+		t.Fatalf("其它执行记录被误删: %+v", executions)
+	}
+	processes := listByKind(t, st, model.LogCategoryRuntime, model.LogKindProcess)
+	if len(processes) != 1 || processes[0].Source != "notify" {
+		t.Fatalf("进程日志被误删: %+v", processes)
+	}
+}
+
 func TestOperationLogResolvesActorEmail(t *testing.T) {
 	st := openLogTestStore(t)
 	user, err := st.CreateUser("admin@example.com", "hash")

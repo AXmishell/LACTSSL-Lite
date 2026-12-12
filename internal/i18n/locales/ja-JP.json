@@ -842,6 +842,7 @@
   "log.settings.logs_cleared": "{count} 件の操作ログを消去しました",
   "log.settings.database_vacuum": "データベースの空間最適化（VACUUM）を実行しました",
   "log.settings.system_logs_cleared": "{count} 件のシステムログを消去しました",
+  "log.settings.notify_logs_cleared": "{count} 件の通知ログを消去しました",
   "log.settings.task_logs_cleared": "タスク「{name}」の実行ログを {count} 件消去しました",
   "log.settings.system_logs_exported": "{count} 件のシステムログをエクスポートしました",
   "api.error.logs_level_invalid": "ログレベルが正しくありません",

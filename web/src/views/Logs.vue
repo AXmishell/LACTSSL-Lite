@@ -77,18 +77,15 @@
       </el-dropdown>
       <el-button :icon="Refresh" circle @click="load()" />
       <el-button
-        v-if="tab !== 'notify'"
         type="danger"
         plain
         :icon="Delete"
         :loading="clearing"
         @click="clearAll"
       >
-        {{ t(tab === 'operation' ? 'logs.clear' : 'systemLogs.clear') }}
-      </el-button>
-      <!-- 通知日志不支持清空，用隐藏按钮占位，避免切换页签时刷新按钮等横移。 -->
-      <el-button v-else class="logs-actions-placeholder-btn" type="danger" plain :icon="Delete" disabled aria-hidden="true">
-        {{ t('logs.clear') }}
+        {{
+          t(tab === 'operation' ? 'logs.clear' : tab === 'system' ? 'systemLogs.clear' : 'logs.notifyClear')
+        }}
       </el-button>
     </div>
 
@@ -554,25 +551,25 @@ function formatValue(value: unknown): string {
 
 async function clearAll(): Promise<void> {
   const isOperation = tab.value === 'operation'
+  const isNotify = tab.value === 'notify'
+  const confirmKey = isOperation ? 'logs.clearConfirm' : isNotify ? 'logs.notifyClearConfirm' : 'systemLogs.clearConfirm'
+  const titleKey = isOperation ? 'logs.clearTitle' : isNotify ? 'logs.notifyClearTitle' : 'systemLogs.clearTitle'
+  const buttonKey = isOperation ? 'logs.clear' : isNotify ? 'logs.notifyClear' : 'systemLogs.clear'
   try {
-    await ElMessageBox.confirm(
-      t(isOperation ? 'logs.clearConfirm' : 'systemLogs.clearConfirm'),
-      t(isOperation ? 'logs.clearTitle' : 'systemLogs.clearTitle'),
-      {
-        confirmButtonText: t(isOperation ? 'logs.clear' : 'systemLogs.clear'),
-        cancelButtonText: t('common.cancel'),
-        type: 'warning'
-      }
-    )
+    await ElMessageBox.confirm(t(confirmKey), t(titleKey), {
+      confirmButtonText: t(buttonKey),
+      cancelButtonText: t('common.cancel'),
+      type: 'warning'
+    })
   } catch (_) {
     return
   }
   clearing.value = true
   try {
-    const data = await api.delete<{ deleted: number }>(isOperation ? '/logs' : '/system-logs')
-    ElMessage.success(
-      t(isOperation ? 'logs.cleared' : 'systemLogs.cleared', { count: data?.deleted || 0 })
-    )
+    const endpoint = isOperation ? '/logs' : isNotify ? '/notify-logs' : '/system-logs'
+    const data = await api.delete<{ deleted: number }>(endpoint)
+    const clearedKey = isOperation ? 'logs.cleared' : isNotify ? 'logs.notifyCleared' : 'systemLogs.cleared'
+    ElMessage.success(t(clearedKey, { count: data?.deleted || 0 }))
     await load()
   } catch (error: unknown) {
     ElMessage.error(apiErrorMessage(error))
@@ -629,11 +626,6 @@ onUnmounted(() => {
   width: 140px;
   height: 32px;
   flex: 0 0 auto;
-  pointer-events: none;
-}
-
-.logs-actions-placeholder-btn {
-  visibility: hidden;
   pointer-events: none;
 }
 

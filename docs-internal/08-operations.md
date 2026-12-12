@@ -242,6 +242,9 @@ Remove-Item -Force config.yaml
 | 通知日志 | 页面「日志 → 通知日志」；`logs` 表 `category='runtime' AND kind='execution' AND source='notify'`。 |
 | 任务日志 | `/tasks/:id/logs`；该任务的执行记录（`kind='execution'`）与关联操作日志，页面按 `category`/`kind` 标记。 |
 
+各日志页签的「清空」只删除当前页签对应范围：操作日志、系统日志或通知日志；
+清空操作会以 `settings` 来源写入一条操作审计记录。
+
 全部日志默认保留 180 天，操作日志、执行记录、进程日志三类各最多保留 1,000,000 行；
 可在「系统设置 → 运行配置 → 日志」调整，保存后在线生效。
 

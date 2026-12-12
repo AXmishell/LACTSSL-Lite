@@ -94,6 +94,16 @@ func (s *Server) clearSystemLogs(c *gin.Context) {
 	})
 }
 
+// clearNotifyLogs 清空通知日志（通知投递执行记录）。该操作写入操作日志，便于事后追溯。
+func (s *Server) clearNotifyLogs(c *gin.Context) {
+	clearLogsWithAudit(s, c, clearLogSpec{
+		rateRule: ratelimit.NotifyLogClear,
+		rateKey:  "notify-logs:clear:",
+		auditKey: "log.settings.notify_logs_cleared",
+		clear:    s.Store.ClearNotifyLogs,
+	})
+}
+
 // parseSystemLogFilter 解析「系统日志」页面的筛选参数。
 func parseSystemLogFilter(c *gin.Context) (store.SystemLogFilter, error) {
 	filter := store.SystemLogFilter{

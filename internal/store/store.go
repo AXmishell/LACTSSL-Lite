@@ -2496,6 +2496,20 @@ func (s *Store) ClearSystemLogs() (int64, error) {
 	return s.clearLogs(model.LogCategoryRuntime)
 }
 
+// ClearNotifyLogs 清空通知投递的执行记录，返回删除行数。
+// 删除范围限定为通知日志视图（runtime + execution + notify），
+// 不影响其它执行记录、进程日志和操作日志。
+func (s *Store) ClearNotifyLogs() (int64, error) {
+	s.logClearMu.Lock()
+	defer s.logClearMu.Unlock()
+	result, err := s.DB.Exec(`DELETE FROM logs WHERE category=? AND kind=? AND source=?`,
+		model.LogCategoryRuntime, model.LogKindExecution, "notify")
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 // logBoundaryID 返回指定 category 与 kind 下“保留最新 keep 条”时最旧保留记录的 ID。
 // 返回 0 表示当前记录数不超过 keep。
 func (s *Store) logBoundaryID(category, kind string, keep int) (int64, error) {

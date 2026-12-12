@@ -404,6 +404,7 @@ func (s *Server) registerAPI(g *gin.RouterGroup) {
 	g.GET("/system-logs", s.listSystemLogs)
 	g.GET("/system-logs/export", s.exportSystemLogs)
 	g.DELETE("/system-logs", s.clearSystemLogs)
+	g.DELETE("/notify-logs", s.clearNotifyLogs)
 	g.GET("/settings", s.getSettings)
 	g.PUT("/settings", s.updateSettings)
 	// 运行配置：限流、插件、系统日志与会话策略已迁移到 settings 表。

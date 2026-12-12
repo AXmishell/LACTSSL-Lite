@@ -843,6 +843,7 @@
   "log.settings.logs_cleared": "Cleared {count} operation log entries",
   "log.settings.database_vacuum": "Database space reclamation (VACUUM) completed",
   "log.settings.system_logs_cleared": "Cleared {count} system log entries",
+  "log.settings.notify_logs_cleared": "Cleared {count} notification log entries",
   "log.settings.task_logs_cleared": "Cleared {count} execution log entries for task \"{name}\"",
   "log.settings.system_logs_exported": "Exported {count} system log entries",
   "api.error.logs_level_invalid": "Invalid log level",

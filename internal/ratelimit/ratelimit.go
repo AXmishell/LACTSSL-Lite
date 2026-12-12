@@ -55,6 +55,7 @@ const (
 	TaskLogClear           = "task_log_clear"
 	SystemLogExport        = "system_log_export"
 	SystemLogClear         = "system_log_clear"
+	NotifyLogClear         = "notify_log_clear"
 	NotifyTest             = "notify_test"
 	EntryChange            = "entry_change"
 	DeploymentsClear       = "deployments_clear"
@@ -90,6 +91,7 @@ var defaultRules = map[string]Rule{
 	TaskLogClear:           {Max: 10, Window: 10 * time.Minute},
 	SystemLogExport:        {Max: 30, Window: 10 * time.Minute},
 	SystemLogClear:         {Max: 3, Window: 10 * time.Minute},
+	NotifyLogClear:         {Max: 3, Window: 10 * time.Minute},
 	NotifyTest:             {Max: 20, Window: time.Minute},
 	EntryChange:            {Max: 5, Window: time.Minute},
 	DeploymentsClear:       {Max: 3, Window: 10 * time.Minute},

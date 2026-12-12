@@ -844,6 +844,7 @@
   "log.settings.logs_cleared": "Очищено записей журнала операций: {count}",
   "log.settings.database_vacuum": "Сжатие базы данных (VACUUM) выполнено",
   "log.settings.system_logs_cleared": "Очищено записей системного журнала: {count}",
+  "log.settings.notify_logs_cleared": "Очищено записей журнала уведомлений: {count}",
   "log.settings.task_logs_cleared": "Очищено записей журнала выполнения задачи «{name}»: {count}",
   "log.settings.system_logs_exported": "Экспортировано записей системного журнала: {count}",
   "api.error.logs_level_invalid": "Неверный уровень журналирования",

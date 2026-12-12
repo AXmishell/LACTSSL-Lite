@@ -309,6 +309,7 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 | GET | `/system-logs` | 系统日志列表。 | 登录 |
 | GET | `/system-logs/export` | 导出系统日志。 | 登录 + `system_log_export` |
 | DELETE | `/system-logs` | 清空系统日志。 | 登录 + `system_log_clear` |
+| DELETE | `/notify-logs` | 清空通知日志。 | 登录 + `notify_log_clear` |
 
 `GET /logs` 返回操作日志，支持 `source`、`level`、`ref_type`、`ref_id`、
 `actor_id`、`action`、`result`、`q`、`from`、`to` 筛选；`level` 取
@@ -318,7 +319,8 @@ WebAuthn 的 RP ID/Origin 只取 `security.public_url`（或设置页保存的�
 `GET /system-logs` 返回系统日志，支持 `kind`、`component`、`level`、`q`、
 `from`、`to` 筛选；`kind` 取 `execution`（后台执行记录）或 `process`（进程日志），
 `level` 取 `debug`/`info`/`success`/`warn`/`error`。通知日志是
-`component=notify` 且 `kind=execution` 的系统日志视图。
+`component=notify` 且 `kind=execution` 的系统日志视图；`DELETE /notify-logs`
+只删除该视图内的记录，不影响其它执行记录与进程日志。
 
 `from`/`to` 为左闭右开区间。两类日志的列表与导出均带新增字段；
 `GET /tasks/:id/logs` 同时返回两类记录，前端按 `category`/`kind` 标记。

@@ -843,6 +843,7 @@
   "log.settings.logs_cleared": "已清空操作日志 {count} 条",
   "log.settings.database_vacuum": "已执行数据库空间回收（VACUUM）",
   "log.settings.system_logs_cleared": "已清空系统日志 {count} 条",
+  "log.settings.notify_logs_cleared": "已清空通知日志 {count} 条",
   "log.settings.task_logs_cleared": "已清理任务「{name}」的执行日志 {count} 条",
   "log.settings.system_logs_exported": "已导出系统日志 {count} 条",
   "api.error.logs_level_invalid": "无效的日志级别",
