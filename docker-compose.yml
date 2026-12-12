@@ -7,6 +7,7 @@ services:
       - ./data:/app/data
       - ./config:/app/config
     environment:
+      TZ: ${TZ:-Asia/Shanghai}
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
     restart: unless-stopped

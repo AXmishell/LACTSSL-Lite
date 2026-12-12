@@ -168,6 +168,7 @@ docker build \
 docker run -d --name lactssl -p 8080:8080 \
   -v "$PWD/data:/app/data" \
   -v "$PWD/config:/app/config" \
+  -e TZ="Asia/Shanghai" \
   -e PUID="$(id -u)" -e PGID="$(id -g)" \
   lactssl-lite:latest
 ```
@@ -187,6 +188,7 @@ docker run -d --name lactssl -p 8080:8080 \
 
 `docker-compose.yml` 使用
 `ghcr.io/axmishell/lactssl-lite:latest`，挂载 `./data` 与 `./config`，
+通过 `TZ` 环境变量设置容器时区（默认 `Asia/Shanghai`，镜像已安装 `tzdata`），
 `restart: unless-stopped`，并加入外部网络 `1panel-network`。
 直接使用前需确认该网络存在，或删除/修改 networks 配置。
 
